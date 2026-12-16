@@ -13,6 +13,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -66,14 +67,14 @@ class TransferService : Service() {
             if (errors.isEmpty() && cfg.ftpEnabled) {
                 runCatching { KanalFtp(cfg).also { it.start() } }
                     .onSuccess { ftp = it }
-                    .onFailure { errors += "FTP (port ${cfg.ftpPort}) : ${it.message ?: it.javaClass.simpleName}" }
+                    .onFailure { Log.e(TAG, "Démarrage FTP impossible", it); errors += "FTP (port ${cfg.ftpPort}) : ${describe(it)}" }
             }
             if (errors.isEmpty() || ftp != null) {
                 if (cfg.sftpEnabled) {
                     val key = File(filesDir, "sftp_host_key.pem").toPath()
                     runCatching { KanalSftp(cfg, key).also { it.start() } }
                         .onSuccess { sftp = it }
-                        .onFailure { errors += "SFTP (port ${cfg.sftpPort}) : ${it.message ?: it.javaClass.simpleName}" }
+                        .onFailure { Log.e(TAG, "Démarrage SFTP impossible", it); errors += "SFTP (port ${cfg.sftpPort}) : ${describe(it)}" }
                 }
             }
             val ok = ftp != null || sftp != null
@@ -98,6 +99,14 @@ class TransferService : Service() {
                 stopSelf()
             }
         }
+    }
+
+    /** Cause première lisible, ex. « BindException : Address already in use ». */
+    private fun describe(t: Throwable): String {
+        var root = t
+        while (root.cause != null && root.cause !== root) root = root.cause!!
+        val msg = root.message?.takeIf { it.isNotBlank() }
+        return if (msg != null) "${root.javaClass.simpleName} : $msg" else root.javaClass.simpleName
     }
 
     private fun refreshNotification() {
@@ -194,6 +203,7 @@ class TransferService : Service() {
 
     companion object {
         const val ACTION_STOP = "be.kanal.files.STOP_SERVER"
+        private const val TAG = "KanalServer"
         private const val NOTIFICATION_ID = 42
 
         fun start(context: Context) {

@@ -7,15 +7,41 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.video.VideoFrameDecoder
+import org.apache.sshd.common.util.OsUtils
+import org.apache.sshd.common.util.io.PathUtils
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.security.Security
 
 class KanalApp : Application(), SingletonImageLoader.Factory {
 
+    init {
+        // MINA SSHD sur Android (voir docs/android.md de SSHD) : à faire avant de charger la moindre classe SSHD.
+        runCatching {
+            OsUtils.setAndroid(true)
+            System.setProperty("user.name", "kanal")
+            OsUtils.setCurrentUser("kanal")
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        configureSshd()
         installBouncyCastle()
         createChannels()
+    }
+
+    /**
+     * SSHD lit `user.home` et `user.dir`, absents sur Android : sans ça, ServerBuilder plante à l'initialisation
+     * (ExceptionInInitializerError) et le serveur SFTP ne démarre pas. On les fait pointer vers le dossier privé de l'app.
+     */
+    private fun configureSshd() {
+        runCatching {
+            val home = filesDir.toPath()
+            System.setProperty("user.home", home.toString())
+            System.setProperty("user.dir", home.toString())
+            PathUtils.setUserHomeFolderResolver { home }
+            OsUtils.setCurrentWorkingDirectoryResolver { home }
+        }
     }
 
     /**
