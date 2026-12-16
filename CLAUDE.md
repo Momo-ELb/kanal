@@ -1,6 +1,6 @@
 # Kanal — explorateur de fichiers et transfert Wi-Fi
 
-App Android privée de Mohamed (dépôt GitHub `Momo-ELb/kanal`), écrite en Kotlin + Jetpack Compose.
+App Android de Mohamed (dépôt GitHub `Momo-ELb/kanal`), écrite en Kotlin + Jetpack Compose.
 Package `be.kanal.files`, minSdk 26, targetSdk 35. Les écrans de référence sont sur le canvas Claude Design
 « Kanal — explorateur et transfert Wi-Fi » : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 
