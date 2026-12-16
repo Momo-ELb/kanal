@@ -85,4 +85,22 @@ object KIcons {
     val Layers by lazy { stroke("layers", 1.8f, "M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5") }
     val Sparkle by lazy { stroke("sparkle", 1.8f, "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z", "M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z") }
     val Clock by lazy { stroke("clock", 1.8f, "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 7v5l3 2") }
+
+    // Phase 3, lot 1
+    val Pin by lazy { stroke("pin", 1.8f, "M9 4h6l-1 6 4 3v2H6v-2l4-3z", "M12 15v6") }
+    val Restore by lazy { stroke("restore", 1.8f, "M4 12a8 8 0 1 0 2.3-5.6L4 8.7", "M4 4v4.7h4.7", "M12 8v4l3 2") }
+    val Play by lazy { filled("play", "M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z") }
+    val Pause by lazy { filled("pause", "M7.5 5h3v14h-3zM13.5 5h3v14h-3z") }
+    val Back10 by lazy { stroke("back10", 1.8f, "M11 5L7 9l4 4", "M7 9h7a6 6 0 1 1-6 6") }
+    val Fwd10 by lazy { stroke("fwd10", 1.8f, "M13 5l4 4-4 4", "M17 9h-7a6 6 0 1 0 6 6") }
+    val ZoomIn by lazy { stroke("zoomIn", 1.8f, "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z", "M20 20l-4-4", "M11 8v6M8 11h6") }
+    val ZoomOut by lazy { stroke("zoomOut", 1.8f, "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z", "M20 20l-4-4", "M8 11h6") }
+    val Slides by lazy { stroke("slides", 1.8f, "M4 5h16v11H4z", "M10 9v4l3-2z", "M8 20h8") }
+    val Undo by lazy { stroke("undo", 1.8f, "M9 7L5 11l4 4", "M5 11h9a5 5 0 0 1 0 10h-2") }
+    val Redo by lazy { stroke("redo", 1.8f, "M15 7l4 4-4 4", "M19 11h-9a5 5 0 0 0 0 10h2") }
+    val Wrap by lazy { stroke("wrap", 1.8f, "M4 6h16", "M4 12h13a3 3 0 0 1 0 6h-4", "M15 16l-2 2 2 2", "M4 18h5") }
+    val Rename by lazy { stroke("rename", 1.8f, "M4 7h9M4 12h6M4 17h9", "M15 19l5-5-2-2-5 5v2z") }
+    val Apps by lazy { stroke("apps", 1.8f, "M5 4h5v5H5zM14 4h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z") }
+    val Uninstall by lazy { stroke("uninstall", 1.8f, "M4 7h16", "M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12", "M10 11l4 4M14 11l-4 4") }
+    val Speed by lazy { stroke("speed", 1.8f, "M12 20a8 8 0 1 1 8-8", "M12 12l4-3") }
 }

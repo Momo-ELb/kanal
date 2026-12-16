@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,10 @@ import be.kanal.files.ui.home.HomeScreen
 import be.kanal.files.ui.home.HomeViewModel
 import be.kanal.files.ui.home.Tool
 import be.kanal.files.ui.network.NetworkScreen
+import be.kanal.files.ui.apps.AppsScreen
+import be.kanal.files.ui.rename.BulkRenameScreen
+import be.kanal.files.ui.trash.TrashScreen
+import be.kanal.files.ui.viewer.ViewerScreen
 import be.kanal.files.ui.theme.K
 import be.kanal.files.ui.theme.KIcons
 import be.kanal.files.ui.theme.KType
@@ -69,7 +74,7 @@ import be.kanal.files.util.Perms
 enum class Tab(val label: String) { HOME("Accueil"), FILES("Fichiers"), TRANSFER("Transfert") }
 
 /** Écrans plein écran ouverts par-dessus les onglets. */
-enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK }
+enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK, TRASH, APPS, VIEWER, BULK_RENAME }
 
 @Composable
 fun KanalRoot(requestedTab: MutableState<String?>) {
@@ -95,6 +100,10 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
     val explorerUi by explorer.ui.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    // Contenu des écrans plein écran (chemins : survit à une rotation)
+    var viewPaths by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var viewIndex by rememberSaveable { mutableStateOf(0) }
+    var renamePaths by rememberSaveable { mutableStateOf(listOf<String>()) }
 
     LaunchedEffect(requestedTab.value) {
         if (requestedTab.value == MainActivity.TAB_TRANSFER) {
@@ -120,6 +129,26 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
                 onOpenServer = { s -> explorer.openSmb(s.id); overlay = Overlay.NONE; tab = Tab.FILES },
             )
             return
+        }
+        Overlay.TRASH -> { TrashScreen(onBack = close); return }
+        Overlay.APPS -> { AppsScreen(onBack = close); return }
+        Overlay.VIEWER -> {
+            if (viewPaths.isEmpty()) SideEffect { overlay = Overlay.NONE }
+            else {
+                ViewerScreen(viewPaths.map { java.io.File(it) }, viewIndex, onBack = close)
+                return
+            }
+        }
+        Overlay.BULK_RENAME -> {
+            if (renamePaths.isEmpty()) SideEffect { overlay = Overlay.NONE }
+            else {
+                BulkRenameScreen(
+                    renamePaths.map { java.io.File(it) },
+                    onBack = close,
+                    onDone = { overlay = Overlay.NONE; explorer.load(showSpinner = false) },
+                )
+                return
+            }
         }
     }
 
@@ -147,6 +176,8 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
                             Tool.DUPLICATES -> Overlay.DUPLICATES
                             Tool.CLEANER -> Overlay.CLEANER
                             Tool.NETWORK -> Overlay.NETWORK
+                            Tool.TRASH -> Overlay.TRASH
+                            Tool.APPS -> Overlay.APPS
                         }
                     },
                 )
@@ -157,6 +188,15 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
                         else tab = Tab.HOME
                     },
                     onOpenNetwork = { overlay = Overlay.NETWORK },
+                    onView = { files, index ->
+                        viewPaths = files.map { it.absolutePath }
+                        viewIndex = index
+                        overlay = Overlay.VIEWER
+                    },
+                    onBulkRename = { files ->
+                        renamePaths = files.map { it.absolutePath }
+                        overlay = Overlay.BULK_RENAME
+                    },
                 )
                 Tab.TRANSFER -> TransferScreen(onOpenSettings = { overlay = Overlay.SERVER_SETTINGS })
             }

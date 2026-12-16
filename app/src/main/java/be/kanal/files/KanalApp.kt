@@ -28,6 +28,10 @@ class KanalApp : Application(), SingletonImageLoader.Factory {
         configureSshd()
         installBouncyCastle()
         createChannels()
+        // Corbeille : efface ce qui y est depuis plus de 30 jours (si l'accès au stockage est déjà accordé).
+        Thread {
+            runCatching { if (be.kanal.files.util.Perms.hasAllFiles(this)) be.kanal.files.util.DeviceTrash.get(this).purgeExpired() }
+        }.apply { isDaemon = true; name = "kanal-trash-purge" }.start()
     }
 
     /**

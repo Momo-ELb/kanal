@@ -79,6 +79,8 @@ fun FileActionsSheet(
     onOpenFolder: (() -> Unit)?,
     onExtractHere: (() -> Unit)?,
     onCompress: (() -> Unit)?,
+    onPin: (() -> Unit)? = null,
+    pinned: Boolean = false,
 ) {
     val k = K.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -116,6 +118,7 @@ fun FileActionsSheet(
                 if (onMove != null) QuickAction(KIcons.Cut, "Déplacer", Modifier.weight(1f)) { act(onMove) }
             }
             Spacer(Modifier.height(8.dp))
+            if (onPin != null) SheetRow(KIcons.Pin, if (pinned) "Retirer des favoris" else "Épingler sur l’accueil", k.ink) { act(onPin) }
             if (onExtractHere != null) SheetRow(KIcons.Extract, "Extraire ici", k.ink) { act(onExtractHere) }
             if (onOpenFolder != null) SheetRow(KIcons.Folder, "Ouvrir le dossier", k.ink) { act(onOpenFolder) }
             if (onRename != null) SheetRow(KIcons.Edit, "Renommer", k.ink) { act(onRename) }
@@ -212,9 +215,15 @@ fun NameDialog(
     )
 }
 
+/**
+ * Confirmation de suppression. [canTrash] : les éléments peuvent aller à la corbeille (fichiers du téléphone) ;
+ * l'interrupteur « Supprimer définitivement » permet de passer outre.
+ */
 @Composable
-fun DeleteDialog(items: List<FileItem>, remote: Boolean = false, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun DeleteDialog(items: List<FileItem>, remote: Boolean = false, canTrash: Boolean = !remote, onDismiss: () -> Unit, onConfirm: (permanent: Boolean) -> Unit) {
     val k = K.c
+    var permanent by remember { mutableStateOf(false) }
+    val toTrash = canTrash && !permanent
     val what = if (items.size == 1) "« ${items[0].name} »" else "${items.size} éléments"
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -225,16 +234,36 @@ fun DeleteDialog(items: List<FileItem>, remote: Boolean = false, onDismiss: () -
                 Icon(KIcons.Trash, null, tint = k.dangerInk, modifier = Modifier.size(24.dp))
             }
         },
-        title = { Text("Supprimer $what ?", style = KType.title, color = k.ink) },
+        title = { Text(if (toTrash) "Mettre $what à la corbeille ?" else "Supprimer $what ?", style = KType.title, color = k.ink) },
         text = {
-            Text(
-                (if (remote) "Les fichiers seront supprimés du serveur, sans corbeille." else "La suppression est définitive : Android n’a pas de corbeille pour ces fichiers.") +
-                    if (items.any { it.isDir }) " Le contenu des dossiers sera supprimé aussi." else "",
-                style = KType.text, color = k.ink2,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    when {
+                        toTrash -> "Tu peux les restaurer pendant 30 jours depuis Accueil › Corbeille."
+                        remote -> "Les fichiers seront supprimés du serveur, sans corbeille."
+                        else -> "La suppression est définitive."
+                    } + if (!toTrash && items.any { it.isDir }) " Le contenu des dossiers sera supprimé aussi." else "",
+                    style = KType.text, color = k.ink2,
+                )
+                if (canTrash) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(k.surface2)
+                            .clickable(role = Role.Switch) { permanent = !permanent }.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Supprimer définitivement", style = KType.labelStrong, color = k.ink)
+                            Text("Sans passer par la corbeille", style = KType.meta, color = k.ink3)
+                        }
+                        be.kanal.files.ui.components.KSwitch(permanent, { permanent = it })
+                    }
+                }
+            }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text("Supprimer", style = KType.labelStrong, color = k.dangerInk) }
+            TextButton(onClick = { onConfirm(!toTrash) }) {
+                Text(if (toTrash) "Mettre à la corbeille" else "Supprimer", style = KType.labelStrong, color = k.dangerInk)
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) }

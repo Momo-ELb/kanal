@@ -185,11 +185,12 @@ object Junk {
         val ctx = currentCoroutineContext()
         val found = JunkKind.entries.associateWith { ArrayList<File>() }
         val walker = root.walkTopDown()
-            .onEnter { it == root || !(it.parentFile == root && it.name == "Android") }
+            // Ni Android/ (données des apps), ni la corbeille Kanal (gérée à part).
+            .onEnter { it == root || !((it.parentFile == root && it.name == "Android") || it.name == TrashStore.DIR) }
             .onFail { _, _ -> }
         for (f in walker) {
             ctx.ensureActive()
-            if (f == root) continue
+            if (f == root || f.name == TrashStore.DIR) continue
             if (f.isDirectory) {
                 val protectedDir = f.parentFile == root && f.name in standardRootDirs
                 if (!protectedDir && f.list()?.isEmpty() == true) found.getValue(JunkKind.EMPTY_DIRS) += f

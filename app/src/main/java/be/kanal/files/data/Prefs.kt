@@ -66,6 +66,18 @@ class Prefs(context: Context) {
         get() = SmbServer.listFromJson(sp.getString("smb_servers", "[]"))
         set(v) = sp.edit().putString("smb_servers", SmbServer.listToJson(v)).apply()
 
+    // Favoris : dossiers épinglés sur l'accueil (chemins absolus, dans l'ordre d'ajout)
+    var favorites: List<String>
+        get() = runCatching {
+            val a = org.json.JSONArray(sp.getString("favorites", "[]"))
+            (0 until a.length()).map { a.getString(it) }
+        }.getOrDefault(emptyList())
+        set(v) = sp.edit().putString("favorites", org.json.JSONArray(v).toString()).apply()
+
+    fun isFavorite(path: String) = path in favorites
+    fun addFavorite(path: String) { if (path !in favorites) favorites = favorites + path }
+    fun removeFavorite(path: String) { favorites = favorites - path }
+
     fun saveSmbServer(s: SmbServer) {
         smbServers = smbServers.filterNot { it.id == s.id } + s
     }

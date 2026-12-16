@@ -78,9 +78,16 @@ import be.kanal.files.ui.theme.KIcons
 import be.kanal.files.ui.theme.KType
 import be.kanal.files.util.Fmt
 import be.kanal.files.util.Intents
+import java.io.File
 
 @Composable
-fun ExplorerScreen(vm: ExplorerViewModel, onExit: (Source) -> Unit, onOpenNetwork: () -> Unit) {
+fun ExplorerScreen(
+    vm: ExplorerViewModel,
+    onExit: (Source) -> Unit,
+    onOpenNetwork: () -> Unit,
+    onView: (files: List<File>, index: Int) -> Unit = { _, _ -> },
+    onBulkRename: (List<File>) -> Unit = {},
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val k = K.c
     val context = LocalContext.current
@@ -103,8 +110,14 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExit: (Source) -> Unit, onOpenNetwor
         }
     }
     LaunchedEffect(ui.openFile) {
-        ui.openFile?.let {
-            Intents.open(context, it)
+        ui.openFile?.let { f ->
+            // Images, texte, PDF, audio et vidéo : visionneuses intégrées. Le reste : une autre app.
+            if (be.kanal.files.ui.viewer.Viewers.kindOf(f) != null) {
+                val list = ui.openSiblings.ifEmpty { listOf(f) }
+                onView(list, list.indexOf(f).coerceAtLeast(0))
+            } else {
+                Intents.open(context, f)
+            }
             vm.consumeOpenFile()
         }
     }
@@ -249,7 +262,16 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExit: (Source) -> Unit, onOpenNetwor
                 )
             }
             val more = buildList {
-                if (ui.source !is Source.Archive) add(MenuAction(KIcons.Edit, "Renommer", single) { renameFor = ui.selectedItems.firstOrNull() })
+                if (ui.source !is Source.Archive) {
+                    val bulk = !single && ui.source !is Source.Smb
+                    add(MenuAction(KIcons.Edit, if (bulk) "Renommer en masse" else "Renommer", single || bulk) {
+                        if (single) renameFor = ui.selectedItems.firstOrNull()
+                        else {
+                            onBulkRename(ui.selectedItems.map { it.file })
+                            vm.clearSelection()
+                        }
+                    })
+                }
                 add(MenuAction(KIcons.Info, "Détails", single) { detailsFor = ui.selectedItems.firstOrNull() })
                 if (ui.source is Source.Folder) add(MenuAction(KIcons.Archive, "Compresser", true) { compressFor = ui.selectedItems })
             }
@@ -275,6 +297,8 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExit: (Source) -> Unit, onOpenNetwor
             onOpenFolder = if (local && (ui.source is Source.Cat || ui.results != null)) ({ item.file.parentFile?.let(vm::openDir) }) else null,
             onExtractHere = if (isArchiveFile) ({ vm.extractHereWithPasswordCheck(item.file) }) else null,
             onCompress = if (local && ui.source is Source.Folder) ({ compressFor = listOf(item) }) else null,
+            onPin = if (local && item.isDir) ({ vm.toggleFavorite(item) }) else null,
+            pinned = item.path in ui.favorites,
         )
     }
     renameFor?.let { item ->
@@ -298,7 +322,13 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExit: (Source) -> Unit, onOpenNetwor
         )
     }
     deleteFor?.let { list ->
-        DeleteDialog(list, remote = ui.isSmb, onDismiss = { deleteFor = null }, onConfirm = { vm.delete(list); deleteFor = null })
+        DeleteDialog(
+            list,
+            remote = ui.isSmb,
+            canTrash = !ui.isSmb && list.all { it.origin == Origin.LOCAL },
+            onDismiss = { deleteFor = null },
+            onConfirm = { permanent -> vm.delete(list, permanent); deleteFor = null },
+        )
     }
     detailsFor?.let { item -> DetailsDialog(item, onDismiss = { detailsFor = null }) }
     compressFor?.let { list ->

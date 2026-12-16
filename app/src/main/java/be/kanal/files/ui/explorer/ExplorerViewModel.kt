@@ -11,6 +11,10 @@ import be.kanal.files.data.Category
 import be.kanal.files.data.Compression
 import be.kanal.files.data.FileItem
 import be.kanal.files.data.FileOps
+import be.kanal.files.data.Kind
+import be.kanal.files.data.TrashStore
+import be.kanal.files.util.DeviceTrash
+import be.kanal.files.util.MediaScan
 import be.kanal.files.data.Kinds
 import be.kanal.files.data.Origin
 import be.kanal.files.data.PasswordNeededException
@@ -80,6 +84,10 @@ data class ExplorerUi(
     val passwordWrong: Boolean = false,
     /** Fichier (local, extrait d'une archive ou téléchargé) à ouvrir dans une autre app. */
     val openFile: File? = null,
+    /** Pour la visionneuse d'images : les images du dossier, dans l'ordre affiché. */
+    val openSiblings: List<File> = emptyList(),
+    /** Dossiers épinglés sur l'accueil (chemins). */
+    val favorites: Set<String> = emptySet(),
 ) {
     val selectionMode: Boolean get() = selection.isNotEmpty()
     val shown: List<FileItem> get() = results ?: items
@@ -175,6 +183,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             showHidden = prefs.showHidden,
             foldersFirst = prefs.foldersFirst,
             servers = prefs.smbServers,
+            favorites = prefs.favorites.toSet(),
         )
     )
     val ui: StateFlow<ExplorerUi> = _ui.asStateFlow()
@@ -198,7 +207,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
     fun load(showSpinner: Boolean = true) {
         loadJob?.cancel()
         val s = _ui.value
-        _ui.update { it.copy(loading = showSpinner || it.items.isEmpty(), error = null, servers = prefs.smbServers) }
+        _ui.update { it.copy(loading = showSpinner || it.items.isEmpty(), error = null, servers = prefs.smbServers, favorites = prefs.favorites.toSet()) }
         loadJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -308,7 +317,10 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
                 when {
                     item.isDir -> openDir(item.file)
                     Archives.isArchive(item.name) -> openArchive(item.file)
-                    else -> _ui.update { it.copy(openFile = item.file) }
+                    else -> {
+                        val siblings = if (item.kind == Kind.IMAGE) s.shown.filter { !it.isDir && it.kind == Kind.IMAGE }.map { it.file } else emptyList()
+                        _ui.update { it.copy(openFile = item.file, openSiblings = siblings) }
+                    }
                 }
             Origin.ARCHIVE -> {
                 val src = s.source as? Source.Archive ?: return
@@ -321,7 +333,21 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun consumeOpenFile() = _ui.update { it.copy(openFile = null) }
+    fun consumeOpenFile() = _ui.update { it.copy(openFile = null, openSiblings = emptyList()) }
+
+    // --- Favoris ----------------------------------------------------------------------------------
+
+    fun toggleFavorite(item: FileItem) {
+        if (item.origin != Origin.LOCAL || !item.isDir) return
+        if (prefs.isFavorite(item.path)) {
+            prefs.removeFavorite(item.path)
+            toast("« ${item.name} » retiré des favoris")
+        } else {
+            prefs.addFavorite(item.path)
+            toast("« ${item.name} » épinglé sur l’accueil")
+        }
+        _ui.update { it.copy(favorites = prefs.favorites.toSet()) }
+    }
 
     private fun cacheDir(name: String): File = File(getApplication<Application>().cacheDir, name).apply { mkdirs() }
 
@@ -595,19 +621,43 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Autres opérations ------------------------------------------------------------------------
 
-    fun delete(items: List<FileItem>) {
+    /**
+     * Supprime [items]. Les fichiers du téléphone vont à la corbeille Kanal (30 jours), sauf si [permanent].
+     * Les éléments d'un partage SMB sont toujours supprimés pour de bon.
+     */
+    fun delete(items: List<FileItem>, permanent: Boolean = false) {
         val src = _ui.value.source
+        val app = getApplication<Application>()
         viewModelScope.launch {
+            val toTrash = !permanent && src !is Source.Smb && items.all { it.origin == Origin.LOCAL }
             val n = withContext(Dispatchers.IO) {
                 runCatching {
-                    if (src is Source.Smb) {
-                        val srv = server(src.serverId) ?: error("Serveur introuvable")
-                        items.count { runCatching { SmbRepo.delete(srv, it.ref, it.isDir) }.isSuccess }
-                    } else FileOps.delete(items.map { it.file })
+                    when {
+                        src is Source.Smb -> {
+                            val srv = server(src.serverId) ?: error("Serveur introuvable")
+                            items.count { runCatching { SmbRepo.delete(srv, it.ref, it.isDir) }.isSuccess }
+                        }
+                        else -> {
+                            val files = items.map { it.file }
+                            val paths = MediaScan.filesUnder(files)
+                            val done = if (toTrash) DeviceTrash.get(app).moveToTrash(files).size + files.count { TrashStore.isInsideTrash(it) }
+                            else FileOps.delete(files)
+                            MediaScan.scan(app, paths)
+                            done
+                        }
+                    }
                 }.getOrElse { 0 }
             }
             _ui.update { it.copy(selection = emptySet()) }
-            toast(if (n == items.size) "${plural(n)} supprimé${if (n > 1) "s" else ""}" else "$n sur ${items.size} supprimés")
+            val what = if (n > 1) "$n éléments" else "1 élément"
+            toast(
+                when {
+                    n == 0 -> "Rien n’a pu être supprimé"
+                    n < items.size -> "$n sur ${items.size} supprimés"
+                    toTrash -> "$what mis à la corbeille"
+                    else -> "${plural(n)} supprimé${if (n > 1) "s" else ""}"
+                }
+            )
             refreshAfterChange()
         }
     }

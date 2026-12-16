@@ -22,12 +22,14 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29"
         tools:ignore="ScopedStorage" />
-    <!-- Nettoyage : reconnaître les APK déjà installés (et, en phase 3, le gestionnaire d'apps) -->
+    <!-- Nettoyage (APK déjà installés) et gestionnaire d'apps -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
     <!-- Ouvrir un fichier .apk depuis l'explorateur -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Gestionnaire d'apps : bouton « Désinstaller » (Android demande toujours confirmation) -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <application
         android:name=".KanalApp"

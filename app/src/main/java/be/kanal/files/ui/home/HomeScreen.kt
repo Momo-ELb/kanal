@@ -29,6 +29,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -71,6 +74,7 @@ import be.kanal.files.ui.theme.KIcons
 import be.kanal.files.ui.theme.KType
 import be.kanal.files.ui.tools.ToolTile
 import be.kanal.files.ui.tools.ToolsCache
+import be.kanal.files.util.DeviceTrash
 import be.kanal.files.util.Fmt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,10 +86,19 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Outils de l'accueil (écrans plein écran ouverts par KanalRoot). */
-enum class Tool(val label: String) { ANALYSIS("Analyse"), DUPLICATES("Doublons"), CLEANER("Nettoyage"), NETWORK("Réseau") }
+enum class Tool(val label: String) {
+    ANALYSIS("Analyse"), DUPLICATES("Doublons"), CLEANER("Nettoyage"), NETWORK("Réseau"), TRASH("Corbeille"), APPS("Apps")
+}
+
+/** Dossier épinglé sur l'accueil. */
+data class Favorite(val dir: File, val count: Int)
 
 data class HomeUi(
     val smbServers: Int = 0,
+    val favorites: List<Favorite> = emptyList(),
+    val trashCount: Int? = null,
+    val trashSize: Long = 0,
+    val userApps: Int? = null,
     val volumes: List<Volume> = emptyList(),
     val stats: Map<Category, CategoryStat> = emptyMap(),
 )
@@ -99,11 +112,30 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() {
         _ui.update { it.copy(smbServers = prefs.smbServers.size) }
         viewModelScope.launch {
+            val favs = withContext(Dispatchers.IO) {
+                prefs.favorites.map { File(it) }.filter { it.isDirectory }.map { Favorite(it, it.list()?.count { n -> !n.startsWith(".") } ?: 0) }
+            }
+            _ui.update { it.copy(favorites = favs) }
             val v = withContext(Dispatchers.IO) { Storage.volumes(getApplication()) }
             _ui.update { it.copy(volumes = v) }
+            val trash = withContext(Dispatchers.IO) { runCatching { DeviceTrash.get(getApplication()).list() }.getOrDefault(emptyList()) }
+            _ui.update { it.copy(trashCount = trash.size, trashSize = trash.sumOf { e -> e.size }) }
+            val apps = withContext(Dispatchers.IO) {
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    getApplication<Application>().packageManager.getInstalledApplications(0)
+                        .count { a -> (a.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 || (a.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0 }
+                }.getOrNull()
+            }
+            _ui.update { it.copy(userApps = apps) }
             val s = withContext(Dispatchers.IO) { Categories.stats(getApplication()) }
             _ui.update { it.copy(stats = s) }
         }
+    }
+
+    fun removeFavorite(dir: File) {
+        prefs.removeFavorite(dir.absolutePath)
+        _ui.update { it.copy(favorites = it.favorites.filterNot { f -> f.dir == dir }) }
     }
 }
 
@@ -183,6 +215,22 @@ fun HomeScreen(
             }
         }
 
+        // Favoris (dossiers épinglés depuis l'explorateur)
+        if (ui.favorites.isNotEmpty()) {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Favoris", style = KType.section, color = k.ink, modifier = Modifier.weight(1f))
+                Icon(KIcons.Pin, null, tint = k.ink3, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Épinglés depuis l’explorateur", style = KType.meta, color = k.ink3)
+            }
+            KCard(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).fillMaxWidth()) {
+                ui.favorites.forEachIndexed { i, fav ->
+                    if (i > 0) KDivider(Modifier.padding(horizontal = 16.dp))
+                    FavoriteRow(fav, onOpen = { onOpenDir(fav.dir) }, onRemove = { vm.removeFavorite(fav.dir) })
+                }
+            }
+        }
+
         // Outils
         Text("Outils", style = KType.section, color = k.ink, modifier = Modifier.padding(start = 20.dp, top = 24.dp))
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -196,6 +244,11 @@ fun HomeScreen(
                     Tool.NETWORK, KIcons.Network,
                     if (ui.smbServers > 0) "${ui.smbServers} serveur${if (ui.smbServers > 1) "s" else ""} SMB" else "Partages SMB",
                 ),
+                Triple(
+                    Tool.TRASH, KIcons.Trash,
+                    ui.trashCount?.let { n -> if (n == 0) "Vide" else "${if (n > 1) "$n éléments" else "1 élément"} · ${Fmt.size(ui.trashSize)}" } ?: "30 jours pour restaurer",
+                ),
+                Triple(Tool.APPS, KIcons.Apps, ui.userApps?.let { "$it apps installées" } ?: "Extraire, partager"),
             )
             tiles.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -204,7 +257,9 @@ fun HomeScreen(
                             Tool.ANALYSIS -> k.accentSoft to k.accentInk
                             Tool.DUPLICATES -> k.cats.getValue(Kind.VIDEO)
                             Tool.CLEANER -> k.okSoft to k.okInk
-                            Tool.NETWORK -> k.cats.getValue(Kind.ARCHIVE)
+                            Tool.NETWORK -> k.cats.getValue(Kind.AUDIO)
+                            Tool.TRASH -> k.dangerSoft to k.dangerInk
+                            Tool.APPS -> k.cats.getValue(Kind.APK)
                         }
                         ToolTile(icon, tool.label, sub, tint, Modifier.weight(1f)) { onTool(tool) }
                     }
@@ -317,5 +372,34 @@ private fun CategoryTile(cat: Category, stat: CategoryStat?, modifier: Modifier,
             },
             style = KType.meta, color = k.ink3, maxLines = 1,
         )
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun FavoriteRow(fav: Favorite, onOpen: () -> Unit, onRemove: () -> Unit) {
+    val k = K.c
+    var menu by remember { mutableStateOf(false) }
+    val root = Storage.internalRoot.absolutePath
+    val rel = fav.dir.absolutePath.removePrefix(root).trim('/').ifEmpty { "Stockage interne" }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().height(60.dp)
+                .combinedClickable(onClick = onOpen, onLongClick = { menu = true }, onLongClickLabel = "Options du favori")
+                .padding(start = 16.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            KindTile(Kind.DIR, 40.dp, 12.dp, 20.dp)
+            Column(Modifier.weight(1f)) {
+                Text(fav.dir.name, style = KType.bodyStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(rel, style = KType.meta.copy(fontFamily = KType.mono.fontFamily), color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(Fmt.count(fav.count), style = KType.meta, color = k.ink3)
+            Icon(KIcons.Chevron, null, tint = k.ink3, modifier = Modifier.size(20.dp))
+        }
+        DropdownMenu(menu, { menu = false }, containerColor = k.surface) {
+            DropdownMenuItem(text = { Text("Retirer des favoris", style = KType.label) }, onClick = { menu = false; onRemove() })
+        }
     }
 }

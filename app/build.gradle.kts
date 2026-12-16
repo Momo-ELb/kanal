@@ -12,8 +12,8 @@ android {
         applicationId = "be.kanal.files"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -130,12 +130,18 @@ dependencies {
     implementation(libs.xz)
     implementation(libs.junrar)
     implementation(libs.jcifs.ng)
+    // Phase 3 : dates de prise de vue (renommage en masse), lecteur audio et vidéo
+    implementation(libs.androidx.exifinterface)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     // Tests d'intégration JVM (couche fichiers, serveurs FTP/SFTP avec de vrais clients)
     testImplementation(libs.junit)
     testImplementation(libs.commons.net)
+    // Le vrai org.json (l'android.jar des tests JVM n'en a que des bouchons)
+    testImplementation(libs.org.json)
 
     // Tests E2E sur émulateur (interface Compose + serveurs + clients FTP/SFTP)
     androidTestImplementation(platform(libs.androidx.compose.bom))

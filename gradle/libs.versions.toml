@@ -16,6 +16,9 @@ commonsCompress = "1.27.1"
 xz = "1.10"
 junrar = "7.5.5"
 jcifs = "2.1.10"
+exifinterface = "1.3.7"
+media3 = "1.5.1"
+orgJson = "20240303"
 androidxTestRunner = "1.6.2"
 androidxTestRules = "1.6.1"
 androidxTestExt = "1.2.1"
@@ -45,6 +48,10 @@ commons-compress = { group = "org.apache.commons", name = "commons-compress", ve
 xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 junrar = { group = "com.github.junrar", name = "junrar", version.ref = "junrar" }
 jcifs-ng = { group = "eu.agno3.jcifs", name = "jcifs-ng", version.ref = "jcifs" }
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
+media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 junit = { group = "junit", name = "junit", version = "4.13.2" }
 commons-net = { group = "commons-net", name = "commons-net", version.ref = "commonsNet" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
