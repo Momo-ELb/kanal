@@ -219,7 +219,7 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
                 onValueChange = ::change,
                 textStyle = KType.mono.copy(color = k.ink, fontSize = KType.mono.fontSize * 0.93f, lineHeight = KType.mono.lineHeight * 1.1f),
                 cursorBrush = SolidColor(k.accent),
-                softWrap = wrap,
+                // Sans retour à la ligne, le champ est dans un défilement horizontal (largeur non bornée).
                 modifier = (if (wrap) Modifier.fillMaxSize() else Modifier.widthIn(min = 360.dp).fillMaxSize())
                     .padding(top = 8.dp, bottom = 8.dp)
                     .semantics { contentDescription = "Contenu de ${file.name}" },

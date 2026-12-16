@@ -128,7 +128,7 @@ class ExplorerE2ETest {
         compose.waitForText("a.txt")
         longPress("a.txt")
         compose.onNode(clickable("Supprimer")).performClick()
-        compose.onNode(dialogButton("Supprimer")).performClick()
+        compose.onNode(dialogButton("Mettre à la corbeille")).performClick()
         compose.waitUntil(5_000) { !File(dir, "Cible/a.txt").exists() }
         compose.waitForText("Ce dossier est vide")
     }
