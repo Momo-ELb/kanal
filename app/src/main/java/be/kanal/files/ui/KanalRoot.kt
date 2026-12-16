@@ -51,16 +51,25 @@ import be.kanal.files.ui.components.KanalGlyph
 import be.kanal.files.ui.components.PrimaryButton
 import be.kanal.files.ui.explorer.ExplorerScreen
 import be.kanal.files.ui.explorer.ExplorerViewModel
+import be.kanal.files.ui.explorer.Source
 import be.kanal.files.ui.home.HomeScreen
 import be.kanal.files.ui.home.HomeViewModel
+import be.kanal.files.ui.home.Tool
+import be.kanal.files.ui.network.NetworkScreen
 import be.kanal.files.ui.theme.K
 import be.kanal.files.ui.theme.KIcons
 import be.kanal.files.ui.theme.KType
+import be.kanal.files.ui.tools.AnalysisScreen
+import be.kanal.files.ui.tools.CleanerScreen
+import be.kanal.files.ui.tools.DuplicatesScreen
 import be.kanal.files.ui.transfer.TransferScreen
 import be.kanal.files.ui.transfer.TransferSettingsScreen
 import be.kanal.files.util.Perms
 
 enum class Tab(val label: String) { HOME("Accueil"), FILES("Fichiers"), TRANSFER("Transfert") }
+
+/** Écrans plein écran ouverts par-dessus les onglets. */
+enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK }
 
 @Composable
 fun KanalRoot(requestedTab: MutableState<String?>) {
@@ -85,19 +94,33 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
     val home: HomeViewModel = viewModel()
     val explorerUi by explorer.ui.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
-    var serverSettings by rememberSaveable { mutableStateOf(false) }
+    var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
 
     LaunchedEffect(requestedTab.value) {
         if (requestedTab.value == MainActivity.TAB_TRANSFER) {
             tab = Tab.TRANSFER
-            serverSettings = false
+            overlay = Overlay.NONE
         }
         requestedTab.value = null
     }
 
-    if (serverSettings) {
-        TransferSettingsScreen(onBack = { serverSettings = false })
-        return
+    val close = { overlay = Overlay.NONE }
+    when (overlay) {
+        Overlay.NONE -> Unit
+        Overlay.SERVER_SETTINGS -> { TransferSettingsScreen(onBack = close); return }
+        Overlay.ANALYSIS -> {
+            AnalysisScreen(onBack = close, onOpenDir = { explorer.openFromHome(it); overlay = Overlay.NONE; tab = Tab.FILES })
+            return
+        }
+        Overlay.DUPLICATES -> { DuplicatesScreen(onBack = close); return }
+        Overlay.CLEANER -> { CleanerScreen(onBack = close); return }
+        Overlay.NETWORK -> {
+            NetworkScreen(
+                onBack = close,
+                onOpenServer = { s -> explorer.openSmb(s.id); overlay = Overlay.NONE; tab = Tab.FILES },
+            )
+            return
+        }
     }
 
     BackHandler(enabled = tab == Tab.TRANSFER) { tab = Tab.HOME }
@@ -118,9 +141,24 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
                         explorer.openSearch()
                         tab = Tab.FILES
                     },
+                    onTool = { t ->
+                        overlay = when (t) {
+                            Tool.ANALYSIS -> Overlay.ANALYSIS
+                            Tool.DUPLICATES -> Overlay.DUPLICATES
+                            Tool.CLEANER -> Overlay.CLEANER
+                            Tool.NETWORK -> Overlay.NETWORK
+                        }
+                    },
                 )
-                Tab.FILES -> ExplorerScreen(explorer, onExitToHome = { tab = Tab.HOME })
-                Tab.TRANSFER -> TransferScreen(onOpenSettings = { serverSettings = true })
+                Tab.FILES -> ExplorerScreen(
+                    explorer,
+                    onExit = { src ->
+                        if (src is Source.Smb) overlay = Overlay.NETWORK
+                        else tab = Tab.HOME
+                    },
+                    onOpenNetwork = { overlay = Overlay.NETWORK },
+                )
+                Tab.TRANSFER -> TransferScreen(onOpenSettings = { overlay = Overlay.SERVER_SETTINGS })
             }
         }
         if (!(tab == Tab.FILES && explorerUi.selectionMode)) {

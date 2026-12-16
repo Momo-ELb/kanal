@@ -106,6 +106,11 @@ private val apkIcons = LruCache<String, ImageBitmap>(64)
 @Composable
 fun FileThumb(item: FileItem, size: Dp = 44.dp, radius: Dp = 14.dp, iconSize: Dp = 22.dp) {
     val k = K.c
+    // Archives et partages réseau : pas de miniature (il faudrait extraire ou télécharger le fichier).
+    if (item.origin != be.kanal.files.data.Origin.LOCAL) {
+        KindTile(item.kind, size, radius, iconSize)
+        return
+    }
     when (item.kind) {
         Kind.IMAGE, Kind.VIDEO -> Box(Modifier.size(size).clip(RoundedCornerShape(radius)).background(k.cats[item.kind]!!.first)) {
             Icon(

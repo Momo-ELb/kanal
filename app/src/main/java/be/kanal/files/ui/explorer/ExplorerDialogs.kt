@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,6 +49,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import be.kanal.files.data.ArchiveFormat
+import be.kanal.files.data.Compression
 import be.kanal.files.data.FileItem
 import be.kanal.files.data.FileOps
 import be.kanal.files.data.Kinds
@@ -64,15 +67,18 @@ import kotlinx.coroutines.withContext
 fun FileActionsSheet(
     item: FileItem,
     onDismiss: () -> Unit,
-    onOpen: () -> Unit,
-    onOpenWith: () -> Unit,
-    onShare: () -> Unit,
+    onOpen: (() -> Unit)?,
+    onOpenWith: (() -> Unit)?,
+    onShare: (() -> Unit)?,
     onCopy: () -> Unit,
-    onMove: () -> Unit,
-    onRename: () -> Unit,
+    copyLabel: String,
+    onMove: (() -> Unit)?,
+    onRename: (() -> Unit)?,
     onDetails: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)?,
     onOpenFolder: (() -> Unit)?,
+    onExtractHere: (() -> Unit)?,
+    onCompress: (() -> Unit)?,
 ) {
     val k = K.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -98,23 +104,25 @@ fun FileActionsSheet(
                 FileThumb(item, size = 48.dp, radius = 14.dp, iconSize = 24.dp)
                 Column(Modifier.weight(1f)) {
                     Text(item.name, style = KType.sheetTitle, color = k.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val meta = if (item.isDir) "Dossier · ${Fmt.count(item.childCount)}"
-                    else "${Kinds.label(item.kind, item.extension)} · ${Fmt.size(item.size)} · modifié ${Fmt.date(item.modified)}"
+                    val meta = if (item.isDir) "Dossier" + (if (item.childCount > 0) " · ${Fmt.count(item.childCount)}" else "")
+                    else "${Kinds.label(item.kind, item.extension)} · ${Fmt.size(item.size)}" + (if (item.modified > 0) " · modifié ${Fmt.date(item.modified)}" else "")
                     Text(meta, style = KType.small, color = k.ink3)
                 }
             }
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!item.isDir) QuickAction(KIcons.External, "Ouvrir", Modifier.weight(1f)) { act(onOpen) }
-                if (!item.isDir) QuickAction(KIcons.Share, "Partager", Modifier.weight(1f)) { act(onShare) }
-                QuickAction(KIcons.Copy, "Copier", Modifier.weight(1f)) { act(onCopy) }
-                QuickAction(KIcons.Cut, "Déplacer", Modifier.weight(1f)) { act(onMove) }
+                if (onOpen != null) QuickAction(KIcons.External, if (onExtractHere != null) "Parcourir" else "Ouvrir", Modifier.weight(1f)) { act(onOpen) }
+                if (onShare != null) QuickAction(KIcons.Share, "Partager", Modifier.weight(1f)) { act(onShare) }
+                QuickAction(if (copyLabel == "Extraire") KIcons.Extract else KIcons.Copy, copyLabel, Modifier.weight(1f)) { act(onCopy) }
+                if (onMove != null) QuickAction(KIcons.Cut, "Déplacer", Modifier.weight(1f)) { act(onMove) }
             }
             Spacer(Modifier.height(8.dp))
+            if (onExtractHere != null) SheetRow(KIcons.Extract, "Extraire ici", k.ink) { act(onExtractHere) }
             if (onOpenFolder != null) SheetRow(KIcons.Folder, "Ouvrir le dossier", k.ink) { act(onOpenFolder) }
-            SheetRow(KIcons.Edit, "Renommer", k.ink) { act(onRename) }
-            if (!item.isDir) SheetRow(KIcons.Phone, "Ouvrir avec…", k.ink) { act(onOpenWith) }
+            if (onRename != null) SheetRow(KIcons.Edit, "Renommer", k.ink) { act(onRename) }
+            if (onCompress != null) SheetRow(KIcons.Archive, "Compresser", k.ink) { act(onCompress) }
+            if (onOpenWith != null) SheetRow(KIcons.Phone, "Ouvrir avec…", k.ink) { act(onOpenWith) }
             SheetRow(KIcons.Info, "Détails", k.ink) { act(onDetails) }
-            SheetRow(KIcons.Trash, "Supprimer", k.dangerInk) { act(onDelete) }
+            if (onDelete != null) SheetRow(KIcons.Trash, "Supprimer", k.dangerInk) { act(onDelete) }
         }
     }
 }
@@ -205,7 +213,7 @@ fun NameDialog(
 }
 
 @Composable
-fun DeleteDialog(items: List<FileItem>, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun DeleteDialog(items: List<FileItem>, remote: Boolean = false, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val k = K.c
     val what = if (items.size == 1) "« ${items[0].name} »" else "${items.size} éléments"
     AlertDialog(
@@ -220,7 +228,7 @@ fun DeleteDialog(items: List<FileItem>, onDismiss: () -> Unit, onConfirm: () -> 
         title = { Text("Supprimer $what ?", style = KType.title, color = k.ink) },
         text = {
             Text(
-                "La suppression est définitive : Android n’a pas de corbeille pour ces fichiers." +
+                (if (remote) "Les fichiers seront supprimés du serveur, sans corbeille." else "La suppression est définitive : Android n’a pas de corbeille pour ces fichiers.") +
                     if (items.any { it.isDir }) " Le contenu des dossiers sera supprimé aussi." else "",
                 style = KType.text, color = k.ink2,
             )
@@ -238,7 +246,7 @@ fun DeleteDialog(items: List<FileItem>, onDismiss: () -> Unit, onConfirm: () -> 
 fun DetailsDialog(item: FileItem, onDismiss: () -> Unit) {
     val k = K.c
     val size by produceState(if (item.isDir) -1L else item.size, item.path) {
-        if (item.isDir) value = withContext(Dispatchers.IO) { FileOps.totalSize(listOf(item.file)) }
+        if (item.isDir && item.origin == be.kanal.files.data.Origin.LOCAL) value = withContext(Dispatchers.IO) { FileOps.totalSize(listOf(item.file)) }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -248,10 +256,14 @@ fun DetailsDialog(item: FileItem, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Detail("Type", Kinds.label(item.kind, item.extension))
-                Detail("Taille", if (size < 0) "Calcul…" else "${Fmt.size(size)} (${"%,d".format(size).replace(',', ' ')} octets)")
+                Detail("Taille", if (size < 0 && item.origin != be.kanal.files.data.Origin.LOCAL) "—" else if (size < 0) "Calcul…" else "${Fmt.size(size)} (${"%,d".format(size).replace(',', ' ')} octets)")
                 if (item.isDir) Detail("Contenu", Fmt.count(item.childCount))
-                Detail("Modifié", Fmt.dateTime(item.modified))
-                Detail("Emplacement", item.file.parent ?: "/")
+                if (item.modified > 0) Detail("Modifié", Fmt.dateTime(item.modified))
+                Detail("Emplacement", when (item.origin) {
+                    be.kanal.files.data.Origin.LOCAL -> item.file.parent ?: "/"
+                    be.kanal.files.data.Origin.ARCHIVE -> "Dans l’archive : /" + item.ref.substringBeforeLast('/', "")
+                    be.kanal.files.data.Origin.SMB -> "Sur le serveur : /" + item.ref.substringBeforeLast('/', "")
+                })
                 if (!item.isDir) Detail("Type MIME", Kinds.mime(item.file))
             }
         },
@@ -268,4 +280,136 @@ private fun Detail(label: String, value: String) {
         Text(label, style = KType.meta, color = k.ink3)
         Text(value, style = KType.label, color = k.ink)
     }
+}
+
+/** Fenêtre « Compresser » : nom, format, niveau, mot de passe. */
+@Composable
+fun CompressSheet(
+    items: List<FileItem>,
+    destName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String, ArchiveFormat, Compression, String?) -> Unit,
+) {
+    val k = K.c
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val defaultName = if (items.size == 1) items[0].name.substringBeforeLast('.', items[0].name) else destName.ifBlank { "archive" }
+    var name by remember { mutableStateOf(defaultName) }
+    var format by remember { mutableStateOf(ArchiveFormat.ZIP) }
+    var level by remember { mutableStateOf(Compression.NORMAL) }
+    var protect by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    val total = items.sumOf { it.size }
+    val passwordOk = !protect || !format.canEncrypt || password.length >= 4
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = k.surface, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+        Column(
+            Modifier.navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column {
+                Text(if (items.size > 1) "Compresser ${items.size} éléments" else "Compresser « ${items[0].name} »", style = KType.sheetTitle.copy(fontSize = KType.title.fontSize * 0.9f), color = k.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${Fmt.size(total)} · enregistré dans $destName", style = KType.small, color = k.ink3)
+            }
+            OutlinedTextField(
+                value = name, onValueChange = { name = it.replace("/", "") }, singleLine = true,
+                label = { Text("Nom de l’archive") },
+                suffix = { Text(".${format.extension}", style = KType.mono, color = k.ink3) },
+                textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Choice("Format", ArchiveFormat.entries.filter { it.canCreate }, format, { it.label }) { format = it }
+            Choice("Compression", Compression.entries, level, { it.label }) { level = it }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Protéger par mot de passe", style = KType.bodyStrong, color = if (format.canEncrypt) k.ink else k.ink3)
+                    Text(if (format.canEncrypt) "Chiffrement AES-256" else "Pas de mot de passe en ${format.label}", style = KType.small, color = k.ink3)
+                }
+                be.kanal.files.ui.components.KSwitch(protect && format.canEncrypt, { protect = it }, enabled = format.canEncrypt)
+            }
+            if (protect && format.canEncrypt) {
+                OutlinedTextField(
+                    value = password, onValueChange = { password = it }, singleLine = true,
+                    label = { Text("Mot de passe de l’archive") },
+                    isError = password.isNotEmpty() && password.length < 4,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                    textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            be.kanal.files.ui.components.PrimaryButton(
+                text = "Compresser",
+                icon = KIcons.Archive,
+                enabled = name.isNotBlank() && passwordOk,
+                onClick = { onConfirm(name.trim(), format, level, if (protect && format.canEncrypt) password else null) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun <T> Choice(label: String, options: List<T>, selected: T, text: (T) -> String, onSelect: (T) -> Unit) {
+    val k = K.c
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = KType.small.copy(fontWeight = KType.label.fontWeight), color = k.ink2)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(k.surface2).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEach { o ->
+                val on = o == selected
+                Box(
+                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp))
+                        .background(if (on) k.surface else Color.Transparent)
+                        .clickable(role = Role.RadioButton) { onSelect(o) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text(o), style = if (on) KType.labelStrong else KType.label, color = if (on) k.ink else k.ink2)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PasswordDialog(archiveName: String, wrong: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    val k = K.c
+    var value by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = k.surface,
+        shape = RoundedCornerShape(24.dp),
+        icon = {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
+                Icon(KIcons.Lock, null, tint = k.accentInk, modifier = Modifier.size(24.dp))
+            }
+        },
+        title = { Text("Archive protégée", style = KType.title, color = k.ink) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("« $archiveName » demande un mot de passe.", style = KType.text, color = k.ink2)
+                OutlinedTextField(
+                    value = value, onValueChange = { value = it }, singleLine = true,
+                    label = { Text("Mot de passe") },
+                    isError = wrong,
+                    supportingText = if (wrong) ({ Text("Mot de passe incorrect, réessaie.") }) else null,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (value.isNotEmpty()) onConfirm(value) }),
+                    textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(value) }, enabled = value.isNotEmpty()) {
+                Text("Déverrouiller", style = KType.labelStrong, color = if (value.isNotEmpty()) k.accentInk else k.ink3)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+    )
 }

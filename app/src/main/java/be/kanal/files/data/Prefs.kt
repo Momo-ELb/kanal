@@ -61,6 +61,19 @@ class Prefs(context: Context) {
         get() = sp.getString("root_path", null) ?: Storage.internalRoot.absolutePath
         set(v) = sp.edit().putString("root_path", v).apply()
 
+    // Réseau : serveurs SMB enregistrés (JSON). Le mot de passe reste dans le stockage privé de l'app.
+    var smbServers: List<SmbServer>
+        get() = SmbServer.listFromJson(sp.getString("smb_servers", "[]"))
+        set(v) = sp.edit().putString("smb_servers", SmbServer.listToJson(v)).apply()
+
+    fun saveSmbServer(s: SmbServer) {
+        smbServers = smbServers.filterNot { it.id == s.id } + s
+    }
+
+    fun deleteSmbServer(id: String) {
+        smbServers = smbServers.filterNot { it.id == id }
+    }
+
     fun serverConfig() = ServerConfig(
         ftpEnabled = ftpEnabled,
         sftpEnabled = sftpEnabled,

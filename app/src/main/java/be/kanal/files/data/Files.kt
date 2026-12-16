@@ -11,6 +11,9 @@ enum class Kind { DIR, IMAGE, VIDEO, AUDIO, DOC, APK, ARCHIVE, OTHER }
 
 enum class SortBy(val label: String) { NAME("Nom"), DATE("Date"), SIZE("Taille"), TYPE("Type") }
 
+/** D'où vient un élément : stockage du téléphone, intérieur d'une archive, ou partage SMB. */
+enum class Origin { LOCAL, ARCHIVE, SMB }
+
 data class FileItem(
     val file: File,
     val name: String,
@@ -20,6 +23,9 @@ data class FileItem(
     val kind: Kind,
     val childCount: Int,
     val hidden: Boolean,
+    val origin: Origin = Origin.LOCAL,
+    /** Chemin dans l'archive (« Toiture/IMG.jpg ») ou sur le serveur SMB (« Photos/2026/IMG.jpg »). */
+    val ref: String = "",
 ) {
     val path: String get() = file.absolutePath
     val extension: String get() = if (isDir) "" else name.substringAfterLast('.', "").lowercase(Locale.ROOT)

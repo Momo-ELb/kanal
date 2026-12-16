@@ -12,8 +12,8 @@ android {
         applicationId = "be.kanal.files"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -124,6 +124,12 @@ dependencies {
     implementation(libs.sshd.core)
     implementation(libs.sshd.sftp)
     implementation(libs.bouncycastle.prov)
+    // Phase 2 : archives (ZIP chiffré, 7z, TAR.GZ, RAR) et partages SMB 2/3
+    implementation(libs.zip4j)
+    implementation(libs.commons.compress)
+    implementation(libs.xz)
+    implementation(libs.junrar)
+    implementation(libs.jcifs.ng)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

@@ -79,5 +79,10 @@ object KIcons {
     val SelectAll by lazy { stroke("selectAll", 1.8f, "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M8 12l3 3 5-6") }
     val External by lazy { stroke("external", 1.8f, "M14 4h6v6", "M20 4l-9 9", "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5") }
     val Refresh by lazy { stroke("refresh", 1.8f, "M20 11a8 8 0 0 0-14.5-4.5L4 8", "M4 4v4h4", "M4 13a8 8 0 0 0 14.5 4.5L20 16", "M20 20v-4h-4") }
+    val Extract by lazy { stroke("extract", 1.8f, "M12 3v11", "M7 9l5 5 5-5", "M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4") }
+    val Network by lazy { stroke("network", 1.8f, "M4 4h16a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M12 14v4", "M5 20h14", "M12 18v2") }
+    val Pie by lazy { stroke("pie", 1.8f, "M12 3a9 9 0 1 0 9 9h-9z", "M15 3.3A9 9 0 0 1 20.7 9H15z") }
+    val Layers by lazy { stroke("layers", 1.8f, "M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5") }
+    val Sparkle by lazy { stroke("sparkle", 1.8f, "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z", "M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z") }
     val Clock by lazy { stroke("clock", 1.8f, "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 7v5l3 2") }
 }

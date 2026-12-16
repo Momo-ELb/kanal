@@ -63,7 +63,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import be.kanal.files.data.Archives
 import be.kanal.files.data.FileItem
+import be.kanal.files.data.Origin
 import be.kanal.files.data.Kind
 import be.kanal.files.data.SortBy
 import be.kanal.files.ui.components.FileThumb
@@ -76,7 +78,7 @@ import be.kanal.files.util.Fmt
 import be.kanal.files.util.Intents
 
 @Composable
-fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
+fun ExplorerScreen(vm: ExplorerViewModel, onExit: (Source) -> Unit, onOpenNetwork: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val k = K.c
     val context = LocalContext.current
@@ -85,6 +87,7 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
     var renameFor by remember { mutableStateOf<FileItem?>(null) }
     var deleteFor by remember { mutableStateOf<List<FileItem>?>(null) }
     var detailsFor by remember { mutableStateOf<FileItem?>(null) }
+    var compressFor by remember { mutableStateOf<List<FileItem>?>(null) }
     var newFolder by remember { mutableStateOf(false) }
 
     LaunchedEffect(ui.message) {
@@ -93,15 +96,15 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
             vm.consumeMessage()
         }
     }
-
-    BackHandler(enabled = true) {
-        if (!vm.back()) onExitToHome()
+    LaunchedEffect(ui.openFile) {
+        ui.openFile?.let {
+            Intents.open(context, it)
+            vm.consumeOpenFile()
+        }
     }
 
-    fun open(item: FileItem) {
-        if (ui.selectionMode) vm.toggleSelect(item)
-        else if (item.isDir) vm.openDir(item.file)
-        else Intents.open(context, item.file)
+    BackHandler(enabled = true) {
+        if (!vm.back()) onExit(ui.source)
     }
 
     Box(Modifier.fillMaxSize().background(k.surface)) {
@@ -112,7 +115,7 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
                 else -> MainHeader(
                     ui = ui,
                     canGoBack = vm.canGoBack,
-                    onBack = { if (!vm.back()) onExitToHome() },
+                    onBack = { if (!vm.back()) onExit(ui.source) },
                     onSearch = vm::openSearch,
                     onNewFolder = { newFolder = true },
                     onToggleHidden = { vm.setShowHidden(!ui.showHidden) },
@@ -120,7 +123,9 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
                     onRefresh = { vm.load() },
                 )
             }
-            if (ui.crumbs.isNotEmpty() && !ui.searching) Crumbs(ui.crumbs, vm::openCrumb)
+            if (ui.crumbs.isNotEmpty() && !ui.searching) {
+                Crumbs(ui.crumbs) { c -> if (c.kind == CrumbKind.NETWORK) onOpenNetwork() else vm.openCrumb(c) }
+            }
             Toolbar(ui, onSort = vm::setSort, onGrid = vm::setGrid)
 
             PullToRefreshBox(
@@ -128,14 +133,20 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
                 onRefresh = { vm.refreshVolumes(); vm.load() },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
-                val bottomPad = if (ui.clip != null || ui.op != null) 150.dp else 96.dp
+                val bottomPad = if (ui.clip != null || ui.op != null || ui.isArchive) 170.dp else 96.dp
+                val error = ui.error
                 when {
                     ui.loading && ui.shown.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
                     }
+                    error != null -> EmptyState(
+                        if (ui.isSmb) "Connexion impossible : $error" else error,
+                        actionLabel = "Réessayer", onAction = { vm.load() },
+                    )
                     ui.shown.isEmpty() -> EmptyState(
                         if (ui.searching && ui.query.isNotBlank()) "Aucun résultat pour « ${ui.query} »"
                         else if (ui.searching) "Tape un nom de fichier"
+                        else if (ui.isSmb && (ui.source as Source.Smb).path.isEmpty()) "Aucun partage visible sur ce serveur"
                         else "Ce dossier est vide"
                     )
                     ui.grid -> LazyVerticalGrid(
@@ -150,7 +161,7 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
                                 item = item,
                                 selected = item.path in ui.selection,
                                 selectionMode = ui.selectionMode,
-                                onClick = { open(item) },
+                                onClick = { vm.open(item) },
                                 onLongClick = { vm.toggleSelect(item) },
                             )
                         }
@@ -166,7 +177,7 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
                                 showParent = ui.results != null || ui.source is Source.Cat,
                                 selected = item.path in ui.selection,
                                 selectionMode = ui.selectionMode,
-                                onClick = { open(item) },
+                                onClick = { vm.open(item) },
                                 onLongClick = { vm.toggleSelect(item) },
                                 onMore = { sheetFor = item },
                             )
@@ -176,8 +187,8 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
             }
         }
 
-        // Nouveau dossier
-        if (!ui.selectionMode && ui.clip == null && ui.op == null && ui.currentDir != null && !ui.searching) {
+        // Nouveau dossier (téléphone ou dossier d'un partage)
+        if (!ui.selectionMode && ui.clip == null && ui.op == null && ui.canCreateFolder && !ui.searching) {
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -193,47 +204,71 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
             }
         }
 
-        // Presse-papiers ou opération en cours
+        // Opération en cours, presse-papiers ou barre d'archive
         val op = ui.op
         val clip = ui.clip
-        if (op != null) {
-            OperationBar(op, onCancel = vm::cancelOp, modifier = Modifier.align(Alignment.BottomCenter))
-        } else if (clip != null && !ui.selectionMode) {
-            ClipBar(
+        val archiveSource = ui.source as? Source.Archive
+        when {
+            op != null -> OperationBar(op, onCancel = vm::cancelOp, modifier = Modifier.align(Alignment.BottomCenter))
+            clip != null && !ui.selectionMode -> ClipBar(
                 clip = clip,
-                canPaste = ui.currentDir != null,
+                canPaste = ui.canPasteHere,
                 onCancel = vm::cancelClip,
                 onPaste = vm::paste,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+            archiveSource != null && !ui.selectionMode -> ArchiveBar(
+                onExtractHere = { vm.extractHere(archiveSource.file) },
+                onExtractTo = { vm.extractTo(archiveSource.file) },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
 
         if (ui.selectionMode) {
-            SelectionBar(
-                modifier = Modifier.align(Alignment.BottomCenter),
-                onCopy = { vm.putInClip(ui.selectedItems, move = false) },
-                onMove = { vm.putInClip(ui.selectedItems, move = true) },
-                onShare = { Intents.share(context, ui.selectedItems.map { it.file }) },
-                onDelete = { deleteFor = ui.selectedItems },
-                onRename = if (ui.selection.size == 1) ({ renameFor = ui.selectedItems.firstOrNull() }) else null,
-                onDetails = if (ui.selection.size == 1) ({ detailsFor = ui.selectedItems.firstOrNull() }) else null,
-            )
+            val single = ui.selection.size == 1
+            val actions = when (ui.source) {
+                is Source.Archive -> listOf(
+                    BarItem(KIcons.Extract, "Extraire") { vm.putInClip(ui.selectedItems, move = false) },
+                )
+                is Source.Smb -> listOf(
+                    BarItem(KIcons.Copy, "Copier") { vm.putInClip(ui.selectedItems, move = false) },
+                    BarItem(KIcons.Cut, "Déplacer") { vm.putInClip(ui.selectedItems, move = true) },
+                    BarItem(KIcons.Trash, "Supprimer", danger = true) { deleteFor = ui.selectedItems },
+                )
+                else -> listOf(
+                    BarItem(KIcons.Copy, "Copier") { vm.putInClip(ui.selectedItems, move = false) },
+                    BarItem(KIcons.Cut, "Déplacer") { vm.putInClip(ui.selectedItems, move = true) },
+                    BarItem(KIcons.Share, "Partager") { Intents.share(context, ui.selectedItems.map { it.file }) },
+                    BarItem(KIcons.Trash, "Supprimer", danger = true) { deleteFor = ui.selectedItems },
+                )
+            }
+            val more = buildList {
+                if (ui.source !is Source.Archive) add(MenuAction(KIcons.Edit, "Renommer", single) { renameFor = ui.selectedItems.firstOrNull() })
+                add(MenuAction(KIcons.Info, "Détails", single) { detailsFor = ui.selectedItems.firstOrNull() })
+                if (ui.source is Source.Folder) add(MenuAction(KIcons.Archive, "Compresser", true) { compressFor = ui.selectedItems })
+            }
+            SelectionBar(modifier = Modifier.align(Alignment.BottomCenter), actions = actions, more = more)
         }
     }
 
     sheetFor?.let { item ->
+        val local = item.origin == Origin.LOCAL
+        val isArchiveFile = local && !item.isDir && Archives.isArchive(item.name)
         FileActionsSheet(
             item = item,
             onDismiss = { sheetFor = null },
-            onOpen = { Intents.open(context, item.file) },
-            onOpenWith = { Intents.open(context, item.file, chooser = true) },
-            onShare = { Intents.share(context, listOf(item.file)) },
+            onOpen = if (!item.isDir) ({ vm.open(item) }) else null,
+            onOpenWith = if (local && !item.isDir) ({ Intents.open(context, item.file, chooser = true) }) else null,
+            onShare = if (local && !item.isDir) ({ Intents.share(context, listOf(item.file)) }) else null,
             onCopy = { vm.putInClip(listOf(item), move = false) },
-            onMove = { vm.putInClip(listOf(item), move = true) },
-            onRename = { renameFor = item },
+            copyLabel = if (item.origin == Origin.ARCHIVE) "Extraire" else "Copier",
+            onMove = if (item.origin != Origin.ARCHIVE) ({ vm.putInClip(listOf(item), move = true) }) else null,
+            onRename = if (item.origin != Origin.ARCHIVE) ({ renameFor = item }) else null,
             onDetails = { detailsFor = item },
-            onDelete = { deleteFor = listOf(item) },
-            onOpenFolder = if (ui.source is Source.Cat || ui.results != null) ({ item.file.parentFile?.let(vm::openDir) }) else null,
+            onDelete = if (item.origin != Origin.ARCHIVE) ({ deleteFor = listOf(item) }) else null,
+            onOpenFolder = if (local && (ui.source is Source.Cat || ui.results != null)) ({ item.file.parentFile?.let(vm::openDir) }) else null,
+            onExtractHere = if (isArchiveFile) ({ vm.extractHereWithPasswordCheck(item.file) }) else null,
+            onCompress = if (local && ui.source is Source.Folder) ({ compressFor = listOf(item) }) else null,
         )
     }
     renameFor?.let { item ->
@@ -257,9 +292,23 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExitToHome: () -> Unit) {
         )
     }
     deleteFor?.let { list ->
-        DeleteDialog(list, onDismiss = { deleteFor = null }, onConfirm = { vm.delete(list); deleteFor = null })
+        DeleteDialog(list, remote = ui.isSmb, onDismiss = { deleteFor = null }, onConfirm = { vm.delete(list); deleteFor = null })
     }
     detailsFor?.let { item -> DetailsDialog(item, onDismiss = { detailsFor = null }) }
+    compressFor?.let { list ->
+        CompressSheet(
+            items = list,
+            destName = ui.title,
+            onDismiss = { compressFor = null },
+            onConfirm = { name, format, level, password ->
+                vm.compress(list, name, format, level, password)
+                compressFor = null
+            },
+        )
+    }
+    ui.passwordFor?.let { name ->
+        PasswordDialog(archiveName = name, wrong = ui.passwordWrong, onDismiss = vm::dismissPassword, onConfirm = vm::providePassword)
+    }
 }
 
 @Composable
@@ -283,10 +332,13 @@ private fun MainHeader(
         if (canGoBack) KIconButton(KIcons.Back, "Retour", onBack, tint = k.ink) else Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(ui.title, style = KType.title, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                if (ui.loading && ui.items.isEmpty()) "Chargement…" else Fmt.count(ui.items.size),
-                style = KType.meta, color = k.ink3,
-            )
+            val count = if (ui.loading && ui.items.isEmpty()) "Chargement…" else Fmt.count(ui.items.size)
+            val sub = when (val src = ui.source) {
+                is Source.Archive -> "Archive ${be.kanal.files.data.ArchiveFormat.of(src.file.name)?.label ?: ""} · $count"
+                is Source.Smb -> if (src.path.isEmpty()) "smb://${ui.server?.host ?: ""}" else count
+                else -> count
+            }
+            Text(sub, style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         KIconButton(KIcons.Search, "Rechercher", onSearch)
         Box {
@@ -416,11 +468,11 @@ private fun Crumbs(crumbs: List<Crumb>, onOpen: (Crumb) -> Unit) {
                         .clip(RoundedCornerShape(16.dp))
                         .background(if (last) k.accentSoft else k.surface2)
                         .clickable(enabled = !last, role = Role.Button) { onOpen(c) }
-                        .padding(start = if (c.isVolume) 10.dp else 12.dp, end = 12.dp),
+                        .padding(start = if (crumbIcon(c.kind) != null) 10.dp else 12.dp, end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (c.isVolume) Icon(KIcons.Phone, null, tint = if (last) k.accentInk else k.ink2, modifier = Modifier.size(16.dp))
+                    crumbIcon(c.kind)?.let { Icon(it, null, tint = if (last) k.accentInk else k.ink2, modifier = Modifier.size(16.dp)) }
                     Text(
                         c.label, style = if (last) KType.smallStrong else KType.small.copy(fontWeight = KType.label.fontWeight),
                         color = if (last) k.accentInk else k.ink2, maxLines = 1,
@@ -429,6 +481,13 @@ private fun Crumbs(crumbs: List<Crumb>, onOpen: (Crumb) -> Unit) {
             }
         }
     }
+}
+
+private fun crumbIcon(kind: CrumbKind) = when (kind) {
+    CrumbKind.VOLUME -> KIcons.Phone
+    CrumbKind.ARCHIVE -> KIcons.Archive
+    CrumbKind.NETWORK -> KIcons.Network
+    else -> null
 }
 
 @Composable
@@ -576,7 +635,7 @@ private fun GridTile(item: FileItem, selected: Boolean, selectionMode: Boolean, 
 }
 
 @Composable
-private fun EmptyState(text: String) {
+private fun EmptyState(text: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     val k = K.c
     // LazyColumn pour garder le tirer-pour-actualiser actif même quand c'est vide.
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 96.dp)) {
@@ -586,7 +645,15 @@ private fun EmptyState(text: String) {
                     Icon(KIcons.Folder, null, tint = k.ink3, modifier = Modifier.size(32.dp))
                 }
                 Spacer(Modifier.height(16.dp))
-                Text(text, style = KType.label, color = k.ink2)
+                Text(text, style = KType.label, color = k.ink2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+                if (actionLabel != null && onAction != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Box(
+                        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(k.accentSoft)
+                            .clickable(role = Role.Button, onClick = onAction).padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(actionLabel, style = KType.labelStrong, color = k.accentInk) }
+                }
             }
         }
     }
@@ -595,9 +662,19 @@ private fun EmptyState(text: String) {
 @Composable
 private fun ClipBar(clip: Clip, canPaste: Boolean, onCancel: () -> Unit, onPaste: () -> Unit, modifier: Modifier) {
     val k = K.c
-    val n = clip.files.size
-    val what = if (n > 1) "$n éléments" else "1 élément"
-    val verb = if (clip.move) (if (n > 1) "à déplacer" else "à déplacer") else (if (n > 1) "copiés" else "copié")
+    val n = clip.items.size
+    val extracting = clip.extractAll != null || clip.source is Source.Archive
+    val title = when {
+        clip.extractAll != null -> "Archive à extraire"
+        extracting -> if (n > 1) "$n éléments à extraire" else "1 élément à extraire"
+        clip.move -> if (n > 1) "$n éléments à déplacer" else "1 élément à déplacer"
+        else -> if (n > 1) "$n éléments copiés" else "1 élément copié"
+    }
+    val action = when {
+        extracting -> "Extraire ici"
+        clip.move -> "Déplacer ici"
+        else -> "Coller ici"
+    }
     Column(
         modifier
             .padding(horizontal = 12.dp, vertical = 12.dp)
@@ -609,11 +686,11 @@ private fun ClipBar(clip: Clip, canPaste: Boolean, onCancel: () -> Unit, onPaste
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Icon(if (clip.move) KIcons.Cut else KIcons.Copy, null, tint = k.onBar, modifier = Modifier.size(20.dp))
+                Icon(if (extracting) KIcons.Archive else if (clip.move) KIcons.Cut else KIcons.Copy, null, tint = k.onBar, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("$what $verb", style = KType.bodyStrong, color = k.onBar)
+                Text(title, style = KType.bodyStrong, color = k.onBar)
                 Text("depuis ${clip.fromName} · ${Fmt.size(clip.totalSize)}", style = KType.meta, color = k.onBar2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             KIconButton(KIcons.Close, "Annuler", onCancel, tint = k.onBar, iconSize = 20.dp)
@@ -630,10 +707,10 @@ private fun ClipBar(clip: Clip, canPaste: Boolean, onCancel: () -> Unit, onPaste
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(KIcons.Paste, null, tint = k.onAccent, modifier = Modifier.size(18.dp))
+            Icon(if (extracting) KIcons.Extract else KIcons.Paste, null, tint = k.onAccent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                if (!canPaste) "Ouvre un dossier pour coller" else if (clip.move) "Déplacer ici" else "Coller ici",
+                if (!canPaste) "Ouvre un dossier pour coller" else action,
                 style = KType.bodyStrong, color = k.onAccent,
             )
         }
@@ -670,44 +747,81 @@ private fun OperationBar(op: OpProgress, onCancel: () -> Unit, modifier: Modifie
     }
 }
 
+/** Action de la barre de sélection. */
+private class BarItem(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
+
+/** Entrée du menu « Plus » de la barre de sélection. */
+private class MenuAction(val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String, val enabled: Boolean, val onClick: () -> Unit)
+
 @Composable
-private fun SelectionBar(
-    modifier: Modifier,
-    onCopy: () -> Unit,
-    onMove: () -> Unit,
-    onShare: () -> Unit,
-    onDelete: () -> Unit,
-    onRename: (() -> Unit)?,
-    onDetails: (() -> Unit)?,
-) {
+private fun SelectionBar(modifier: Modifier, actions: List<BarItem>, more: List<MenuAction>) {
     val k = K.c
-    var more by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth().background(k.surface)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(k.border))
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
-            BarAction(KIcons.Copy, "Copier", k.ink, onCopy)
-            BarAction(KIcons.Cut, "Déplacer", k.ink, onMove)
-            BarAction(KIcons.Share, "Partager", k.ink, onShare)
-            BarAction(KIcons.Trash, "Supprimer", k.dangerInk, onDelete)
-            Box {
-                BarAction(KIcons.More, "Plus", k.ink) { more = true }
-                DropdownMenu(expanded = more, onDismissRequest = { more = false }, containerColor = k.surface) {
-                    DropdownMenuItem(
-                        text = { Text("Renommer", style = KType.label) },
-                        leadingIcon = { Icon(KIcons.Edit, null, modifier = Modifier.size(20.dp)) },
-                        enabled = onRename != null,
-                        onClick = { more = false; onRename?.invoke() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Détails", style = KType.label) },
-                        leadingIcon = { Icon(KIcons.Info, null, modifier = Modifier.size(20.dp)) },
-                        enabled = onDetails != null,
-                        onClick = { more = false; onDetails?.invoke() },
-                    )
+            actions.forEach { a -> BarAction(a.icon, a.label, if (a.danger) k.dangerInk else k.ink, a.onClick) }
+            if (more.isNotEmpty()) {
+                Box {
+                    BarAction(KIcons.More, "Plus", k.ink) { open = true }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = k.surface) {
+                        more.forEach { m ->
+                            DropdownMenuItem(
+                                text = { Text(m.label, style = KType.label) },
+                                leadingIcon = { Icon(m.icon, null, modifier = Modifier.size(20.dp)) },
+                                enabled = m.enabled,
+                                onClick = { open = false; m.onClick() },
+                            )
+                        }
+                    }
                 }
+            }
+        }
+    }
+}
+
+/** Barre d'une archive ouverte : lecture seule, extraire ici ou ailleurs. */
+@Composable
+private fun ArchiveBar(onExtractHere: () -> Unit, onExtractTo: () -> Unit, modifier: Modifier) {
+    val k = K.c
+    Column(
+        modifier
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .fillMaxWidth()
+            .shadow(16.dp, RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(22.dp))
+            .background(k.bar)
+            .padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                Icon(KIcons.Lock, null, tint = k.onBar, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Archive en lecture seule", style = KType.bodyStrong, color = k.onBar)
+                Text("Extrais-la pour modifier les fichiers", style = KType.meta, color = k.onBar2)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f))
+                    .clickable(role = Role.Button, onClick = onExtractTo),
+                contentAlignment = Alignment.Center,
+            ) { Text("Extraire vers…", style = KType.labelStrong, color = k.onBar) }
+            Row(
+                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(k.accent)
+                    .clickable(role = Role.Button, onClick = onExtractHere),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(KIcons.Extract, null, tint = k.onAccent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Extraire ici", style = KType.labelStrong, color = k.onAccent)
             }
         }
     }

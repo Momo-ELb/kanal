@@ -5,6 +5,11 @@
 -keep class org.apache.sshd.** { *; }
 -keep class org.bouncycastle.** { *; }
 -keep class org.slf4j.** { *; }
+-keep class net.lingala.zip4j.** { *; }
+-keep class org.apache.commons.compress.** { *; }
+-keep class org.tukaani.xz.** { *; }
+-keep class com.github.junrar.** { *; }
+-keep class jcifs.** { *; }
 
 # Dépendances optionnelles référencées mais absentes sur Android.
 -dontwarn org.apache.ftpserver.**
@@ -22,4 +27,12 @@
 -dontwarn javax.security.auth.**
 -dontwarn org.apache.log4j.**
 -dontwarn org.osgi.**
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.apache.commons.io.**
+-dontwarn org.apache.commons.lang3.**
+-dontwarn org.objectweb.asm.**
+-dontwarn org.brotli.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn jcifs.**
+-dontwarn javax.servlet.**
 -ignorewarnings

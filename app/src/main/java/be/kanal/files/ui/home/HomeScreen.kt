@@ -55,6 +55,8 @@ import be.kanal.files.BuildConfig
 import be.kanal.files.data.Categories
 import be.kanal.files.data.Category
 import be.kanal.files.data.CategoryStat
+import be.kanal.files.data.Kind
+import be.kanal.files.data.Prefs
 import be.kanal.files.data.Storage
 import be.kanal.files.data.Volume
 import be.kanal.files.ui.components.KCard
@@ -67,6 +69,8 @@ import be.kanal.files.ui.components.SettingRow
 import be.kanal.files.ui.theme.K
 import be.kanal.files.ui.theme.KIcons
 import be.kanal.files.ui.theme.KType
+import be.kanal.files.ui.tools.ToolTile
+import be.kanal.files.ui.tools.ToolsCache
 import be.kanal.files.util.Fmt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,7 +81,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** Outils de l'accueil (écrans plein écran ouverts par KanalRoot). */
+enum class Tool(val label: String) { ANALYSIS("Analyse"), DUPLICATES("Doublons"), CLEANER("Nettoyage"), NETWORK("Réseau") }
+
 data class HomeUi(
+    val smbServers: Int = 0,
     val volumes: List<Volume> = emptyList(),
     val stats: Map<Category, CategoryStat> = emptyMap(),
 )
@@ -86,7 +94,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(HomeUi())
     val ui: StateFlow<HomeUi> = _ui.asStateFlow()
 
+    private val prefs = Prefs(app)
+
     fun refresh() {
+        _ui.update { it.copy(smbServers = prefs.smbServers.size) }
         viewModelScope.launch {
             val v = withContext(Dispatchers.IO) { Storage.volumes(getApplication()) }
             _ui.update { it.copy(volumes = v) }
@@ -108,6 +119,7 @@ fun HomeScreen(
     onOpenDir: (File) -> Unit,
     onOpenCategory: (Category) -> Unit,
     onSearch: () -> Unit,
+    onTool: (Tool) -> Unit,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val k = K.c
@@ -167,6 +179,35 @@ fun HomeScreen(
                 ui.volumes.drop(1).forEach { v ->
                     KDivider(Modifier.padding(vertical = 16.dp))
                     VolumeHeader(v, KIcons.Sd, primary = false) { onOpenDir(v.root) }
+                }
+            }
+        }
+
+        // Outils
+        Text("Outils", style = KType.section, color = k.ink, modifier = Modifier.padding(start = 20.dp, top = 24.dp))
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val wasted = ToolsCache.duplicatesWasted
+            val junk = ToolsCache.junkBytes
+            val tiles = listOf(
+                Triple(Tool.ANALYSIS, KIcons.Pie, internal?.let { "${Fmt.size(it.used)} utilisés" } ?: "Espace utilisé"),
+                Triple(Tool.DUPLICATES, KIcons.Layers, wasted?.let { if (it > 0) "${Fmt.size(it)} à récupérer" else "Aucun doublon" } ?: "Fichiers en double"),
+                Triple(Tool.CLEANER, KIcons.Sparkle, junk?.let { if (it > 0) "${Fmt.size(it)} à libérer" else "Tout est propre" } ?: "Fichiers inutiles"),
+                Triple(
+                    Tool.NETWORK, KIcons.Network,
+                    if (ui.smbServers > 0) "${ui.smbServers} serveur${if (ui.smbServers > 1) "s" else ""} SMB" else "Partages SMB",
+                ),
+            )
+            tiles.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { (tool, icon, sub) ->
+                        val tint = when (tool) {
+                            Tool.ANALYSIS -> k.accentSoft to k.accentInk
+                            Tool.DUPLICATES -> k.cats.getValue(Kind.VIDEO)
+                            Tool.CLEANER -> k.okSoft to k.okInk
+                            Tool.NETWORK -> k.cats.getValue(Kind.ARCHIVE)
+                        }
+                        ToolTile(icon, tool.label, sub, tint, Modifier.weight(1f)) { onTool(tool) }
+                    }
                 }
             }
         }
