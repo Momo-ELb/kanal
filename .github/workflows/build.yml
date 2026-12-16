@@ -32,8 +32,24 @@ jobs:
         if: env.KANAL_KEYSTORE_B64 != ''
         run: echo "$KANAL_KEYSTORE_B64" | base64 -d > app/release.keystore
 
+      # Tests unitaires et d'intégration JVM : couche fichiers + vrais serveurs FTP/SFTP avec de vrais clients.
+      # S'ils échouent, aucun APK n'est publié.
+      - name: Tests d'intégration (JVM)
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Rapport des tests JVM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-jvm
+          path: app/build/reports/tests/testDebugUnitTest/
+
       - name: Debug APK
         run: ./gradlew assembleDebug --stacktrace
+
+      # Les tests E2E doivent au moins compiler (ils tournent sur émulateur dans e2e.yml).
+      - name: Compile E2E tests
+        run: ./gradlew :app:compileDebugAndroidTestKotlin --stacktrace
 
       # La release (R8) ne bloque pas la publication de l'APK de debug si l'optimisation échoue.
       - name: Release APK (R8)

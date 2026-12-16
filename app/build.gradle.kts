@@ -14,6 +14,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Clé de debug stable (dans le dépôt) : les APK compilés par GitHub Actions
@@ -83,6 +84,11 @@ android {
             )
         }
     }
+    testOptions {
+        // Tests JVM : les classes Android non simulées renvoient des valeurs par défaut au lieu de planter.
+        unitTests.isReturnDefaultValues = true
+        animationsDisabled = true
+    }
     lint {
         abortOnError = false
         checkReleaseBuilds = false
@@ -110,5 +116,18 @@ dependencies {
     implementation(libs.sshd.sftp)
     implementation(libs.bouncycastle.prov)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    // Tests d'intégration JVM (couche fichiers, serveurs FTP/SFTP avec de vrais clients)
     testImplementation(libs.junit)
+    testImplementation(libs.commons.net)
+
+    // Tests E2E sur émulateur (interface Compose + serveurs + clients FTP/SFTP)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.commons.net)
 }

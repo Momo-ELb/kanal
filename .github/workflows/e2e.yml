@@ -1,0 +1,78 @@
+name: Tests E2E (émulateur)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      # Les runners ont peu de place libre : on retire ce qui ne sert pas.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/share/boost /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/lib/node_modules /usr/share/swift /usr/local/.ghcup || true
+          sudo docker image prune --all --force || true
+          df -h / | tail -1
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Interface réelle + stockage réel + serveurs FTP/SFTP + clients FTP/SFTP, sur Android 14.
+      - name: Tests E2E sur émulateur Android 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 4096M
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            ./gradlew :app:connectedDebugAndroidTest --stacktrace || echo "TESTS_FAILED=1" >> $GITHUB_ENV
+            adb logcat -d -s AndroidRuntime:E TestRunner:* System.err:W > logcat.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests-e2e
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+            logcat.txt
+
+      # Rapport aussi attaché à une pré-release (téléchargeable sans passer par le stockage des artefacts).
+      - name: Attach report to a pre-release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip -qr tests-e2e.zip app/build/reports/androidTests/connected app/build/outputs/androidTest-results/connected logcat.txt || true
+          TAG="e2e-build${{ github.run_number }}"
+          gh release create "$TAG" tests-e2e.zip --prerelease --target "$GITHUB_SHA" \
+            --title "Tests E2E (build ${{ github.run_number }})" \
+            --notes "Rapport des tests de bout en bout sur émulateur Android 14 (commit ${GITHUB_SHA:0:7})." || true
+
+      - name: Result
+        if: always()
+        run: |
+          if [ "${TESTS_FAILED:-0}" = "1" ]; then echo "::error::Des tests E2E ont échoué (voir le rapport)"; exit 1; fi

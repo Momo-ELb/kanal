@@ -17,6 +17,26 @@ Package `be.kanal.files`, minSdk 26, targetSdk 35. Les écrans de référence so
 - Signature : `app/debug.keystore` (dans le dépôt) pour que les builds s'installent l'un sur l'autre.
   Clé de production : secrets `KANAL_KEYSTORE_B64`, `KANAL_STORE_PASSWORD`, `KANAL_KEY_ALIAS`, `KANAL_KEY_PASSWORD`.
 
+## Tests (obligatoires à la fin de chaque phase et de chaque lot)
+
+Aucune phase n'est livrée tant que les deux niveaux de tests ne passent pas, et chaque nouvelle fonction
+arrive avec ses tests (intégration + parcours E2E).
+
+- **Intégration (JVM)** — `app/src/test/`, lancés par `build.yml` avant la compilation (`./gradlew testDebugUnitTest`).
+  S'ils échouent, aucun APK n'est publié.
+  - `FileOpsTest` : lister, trier, copier/déplacer récursif avec progression, doublons numérotés, renommer, supprimer, rechercher.
+  - `ServersIntegrationTest` : vrais serveurs Kanal + vrais clients (Commons Net, MINA SSHD) : envoi/réception,
+    UTF-8, anonyme en lecture seule, mauvais mot de passe, impossible de sortir du dossier partagé, clé d'hôte stable.
+  - `FormatTest` : tailles et dates en français, mot de passe généré.
+- **E2E (émulateur Android 14)** — `app/src/androidTest/`, lancés par `e2e.yml` (`./gradlew connectedDebugAndroidTest`).
+  Autorisations accordées par le shell (`TestEnv`), dossier de test `/sdcard/0-KanalTest`.
+  - `ExplorerE2ETest` : naviguer, créer, renommer, copier-coller, déplacer, supprimer, sélection multiple, grille, tri,
+    recherche, menu d'un fichier.
+  - `TransferE2ETest` : démarrer le serveur depuis l'interface, se connecter en FTP et SFTP depuis le téléphone,
+    vérifier les fichiers sur le disque, l'activité et les appareils connectés à l'écran, arrêter le serveur.
+  - Rapport : artefact `tests-e2e` et pré-release `e2e-buildN`.
+- Les tests trouvent les éléments par leur texte et leurs descriptions d'accessibilité : changer un libellé = mettre à jour le test.
+
 ## Architecture
 
 ```
@@ -46,6 +66,7 @@ be.kanal.files
 ## Feuille de route
 
 ### Phase 1 — v0.1 (livrée)
+- [x] Tests d'intégration JVM et tests E2E sur émulateur (voir « Tests »)
 - [x] Explorateur : stockage interne + cartes SD, fil d'Ariane, liste et grille, tri (nom, date, taille, type), fichiers cachés
 - [x] Miniatures (photos, vidéos, icônes d'APK), catégories MediaStore, accès rapide
 - [x] Sélection multiple, copier / déplacer / coller avec progression et annulation, renommer, supprimer, nouveau dossier
