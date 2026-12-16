@@ -64,7 +64,7 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(status = it.status + (s.id to ServerStatus.Checking)) }
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { SmbRepo.test(s) }
-            val st: ServerStatus = r.fold({ ServerStatus.Online(it) }, { ServerStatus.Offline(smbError(it)) })
+            val st: ServerStatus = r.fold({ ServerStatus.Online(it) }, { ServerStatus.Offline(SmbRepo.describe(it)) })
             _ui.update { it.copy(status = it.status + (s.id to st)) }
         }
     }
@@ -100,7 +100,7 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
             val r = withContext(Dispatchers.IO) { SmbRepo.test(s) }
             val t = r.fold(
                 { n -> TestResult(true, "Connexion réussie · $n partage${if (n > 1) "s" else ""}") },
-                { e -> TestResult(false, smbError(e)) },
+                { e -> TestResult(false, SmbRepo.describe(e)) },
             )
             _ui.update { it.copy(testing = false, test = t) }
         }
@@ -122,20 +122,4 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun consumeMessage() = _ui.update { it.copy(message = null) }
-
-    companion object {
-        /** Message lisible pour une erreur jcifs. */
-        fun smbError(t: Throwable): String {
-            val chain = generateSequence(t) { it.cause }.take(8).toList()
-            val names = chain.map { it::class.java.simpleName }
-            val text = chain.mapNotNull { it.message }.joinToString(" ").lowercase()
-            return when {
-                "SmbAuthException" in names || "logon failure" in text || "access is denied" in text -> "Utilisateur ou mot de passe refusé"
-                "UnknownHostException" in names || "unknown host" in text -> "Adresse introuvable"
-                "SocketTimeoutException" in names || "ConnectException" in names || "NoRouteToHostException" in names ||
-                    "failed to connect" in text || "timed out" in text -> "Serveur injoignable"
-                else -> chain.lastOrNull()?.message?.take(120) ?: "Connexion impossible"
-            }
-        }
-    }
 }

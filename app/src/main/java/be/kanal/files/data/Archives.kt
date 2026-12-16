@@ -117,11 +117,21 @@ object Archives {
             ArchiveFormat.RAR -> com.github.junrar.Archive(file).use { it.isEncrypted || it.isPasswordProtected }
             ArchiveFormat.SEVEN_Z -> try {
                 sevenZ(file, null).use { z ->
-                    val e = z.nextEntry ?: return@use false
-                    if (!e.isDirectory && e.hasStream()) z.read(ByteArray(16))
-                    false
+                    var encrypted = false
+                    while (true) {
+                        val e = z.nextEntry ?: break
+                        if (e.isDirectory || !e.hasStream()) continue
+                        encrypted = runCatching { e.contentMethods.any { it.method == SevenZMethod.AES256SHA256 } }.getOrDefault(false)
+                        if (!encrypted) z.read(ByteArray(16)) // lève PasswordRequiredException si chiffré
+                        break
+                    }
+                    encrypted
                 }
-            } catch (_: PasswordNeededException) { true }
+            } catch (_: PasswordNeededException) {
+                true
+            } catch (_: PasswordRequiredException) {
+                true
+            }
             else -> false
         }
     }.getOrDefault(false)
@@ -204,6 +214,7 @@ object Archives {
                         }, if (e.hasLastModifiedDate) e.lastModifiedDate.time else 0L)
                     } catch (ex: IOException) {
                         if (ex is PasswordNeededException) throw ex
+                        if (ex is PasswordRequiredException) throw PasswordNeededException(wrong = false)
                         if (password != null) throw PasswordNeededException(wrong = true)
                         throw ex
                     }
@@ -286,8 +297,10 @@ object Archives {
                         }
                         // Dossiers vides
                         files.filter { it.first.isDirectory && it.first.list()?.isEmpty() == true }.forEach { (_, name) ->
-                            params.setFileNameInZip("$name/")
-                            z.addStream(java.io.ByteArrayInputStream(ByteArray(0)), params)
+                            val dirParams = ZipParameters()
+                            dirParams.setCompressionMethod(CompressionMethod.STORE)
+                            dirParams.setFileNameInZip("$name/")
+                            z.addStream(java.io.ByteArrayInputStream(ByteArray(0)), dirParams)
                         }
                     }
                 }
@@ -378,7 +391,8 @@ object Archives {
     }
 
     private fun mapZip(e: ZipException, password: String?): IOException = when (e.type) {
-        ZipException.Type.WRONG_PASSWORD -> PasswordNeededException(wrong = true)
+        // zip4j signale aussi « pas de mot de passe » avec WRONG_PASSWORD.
+        ZipException.Type.WRONG_PASSWORD -> PasswordNeededException(wrong = !password.isNullOrEmpty())
         else -> if (e.message?.contains("password", ignoreCase = true) == true) PasswordNeededException(wrong = password != null) else e
     }
 

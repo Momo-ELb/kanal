@@ -120,6 +120,20 @@ object SmbRepo {
     fun size(s: SmbServer, path: String): Long =
         if (isDir(s, path)) list(s, path).sumOf { if (it.isDir) size(s, it.path) else it.size } else file(s, path, false).length()
 
+    /** Message lisible (en français) pour une erreur jcifs. */
+    fun describe(t: Throwable): String {
+        val chain = generateSequence(t) { it.cause }.take(8).toList()
+        val names = chain.map { it::class.java.simpleName }
+        val text = chain.mapNotNull { it.message }.joinToString(" ").lowercase()
+        return when {
+            "SmbAuthException" in names || "logon failure" in text || "access is denied" in text -> "Utilisateur ou mot de passe refusé"
+            "UnknownHostException" in names || "unknown host" in text -> "Adresse introuvable"
+            "SocketTimeoutException" in names || "ConnectException" in names || "NoRouteToHostException" in names ||
+                "failed to connect" in text || "timed out" in text -> "Serveur injoignable"
+            else -> chain.lastOrNull()?.message?.take(120) ?: "Connexion impossible"
+        }
+    }
+
     /** Test de connexion : nombre de partages visibles. */
     fun test(s: SmbServer): Result<Int> = runCatching { shares(s).size }
 

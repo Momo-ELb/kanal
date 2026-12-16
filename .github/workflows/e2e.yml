@@ -35,7 +35,11 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # Interface réelle + stockage réel + serveurs FTP/SFTP + clients FTP/SFTP, sur Android 14.
+      # Serveur Samba sur le runner : l'émulateur le voit à l'adresse 10.0.2.2.
+      - name: Serveur Samba de test
+        run: .github/scripts/samba.sh
+
+      # Interface réelle + stockage réel + serveurs FTP/SFTP + clients FTP/SFTP + partage SMB, sur Android 14.
       - name: Tests E2E sur émulateur Android 14
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -48,7 +52,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            ./gradlew :app:connectedDebugAndroidTest --stacktrace || echo "TESTS_FAILED=1" >> $GITHUB_ENV
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.smbHost=10.0.2.2 --stacktrace || echo "TESTS_FAILED=1" >> $GITHUB_ENV
             adb logcat -d -s AndroidRuntime:E TestRunner:* System.err:W KanalServer:* > logcat.txt || true
 
       - uses: actions/upload-artifact@v4
