@@ -45,6 +45,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,6 +91,10 @@ fun ExplorerScreen(vm: ExplorerViewModel, onExit: (Source) -> Unit, onOpenNetwor
     var detailsFor by remember { mutableStateOf<FileItem?>(null) }
     var compressFor by remember { mutableStateOf<List<FileItem>?>(null) }
     var newFolder by remember { mutableStateOf(false) }
+
+    // Relit le dossier à chaque arrivée sur l'onglet et à chaque retour dans l'app
+    // (fichiers ajoutés entre-temps par une autre app, par le PC en FTP / SFTP, etc.).
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.load(showSpinner = false) }
 
     LaunchedEffect(ui.message) {
         ui.message?.let {

@@ -40,6 +40,7 @@ class SmbE2ETest {
 
         @JvmStatic @BeforeClass fun grant() {
             TestEnv.grantPermissions()
+            TestEnv.freshTestDir() // avant le lancement de l'activité, comme un dossier déjà présent sur le téléphone
         }
 
         @JvmStatic @AfterClass fun cleanup() {

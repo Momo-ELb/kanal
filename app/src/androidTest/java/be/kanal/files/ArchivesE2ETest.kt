@@ -33,6 +33,7 @@ class ArchivesE2ETest {
     companion object {
         @JvmStatic @BeforeClass fun grant() {
             TestEnv.grantPermissions()
+            TestEnv.freshTestDir() // avant le lancement de l'activité, comme un dossier déjà présent sur le téléphone
             Prefs(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext).apply {
                 grid = false
                 showHidden = false
