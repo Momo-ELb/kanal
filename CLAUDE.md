@@ -28,12 +28,26 @@ arrive avec ses tests (intégration + parcours E2E).
   - `ServersIntegrationTest` : vrais serveurs Kanal + vrais clients (Commons Net, MINA SSHD) : envoi/réception,
     UTF-8, anonyme en lecture seule, mauvais mot de passe, impossible de sortir du dossier partagé, clé d'hôte stable.
   - `FormatTest` : tailles et dates en français, mot de passe généré.
+  - `ToolsTest` : analyse (par type, par dossier, plus gros fichiers), doublons (taille → empreinte partielle → SHA-256,
+    faux doublons de même taille écartés, dossiers cachés ignorés, règle « garder le plus ancien / récent »),
+    nettoyage (vides, journaux, miniatures, APK installés ; `.nomedia`, dossiers standard et `Android/` jamais touchés).
+  - `ArchivesTest` : aller-retour ZIP / 7z / TAR.GZ avec noms UTF-8 et dossier vide, ZIP AES-256 et 7z protégés
+    (sans / faux / bon mot de passe), extraction partielle, RAR 4 (fixture junrar), RAR 5 refusé proprement, zip slip refusé.
+  - `SmbIntegrationTest` : vrai serveur Samba (`.github/scripts/samba.sh`, variable `KANAL_SMB_HOST`) : partages,
+    mauvais mot de passe, serveur injoignable, envoi / réception d'un dossier aux noms accentués, renommer, copier,
+    déplacer, supprimer sur le serveur. Ignoré si la variable n'est pas définie.
 - **E2E (émulateur Android 14)** — `app/src/androidTest/`, lancés par `e2e.yml` (`./gradlew connectedDebugAndroidTest`).
   Autorisations accordées par le shell (`TestEnv`), dossier de test `/sdcard/0-KanalTest`.
   - `ExplorerE2ETest` : naviguer, créer, renommer, copier-coller, déplacer, supprimer, sélection multiple, grille, tri,
     recherche, menu d'un fichier.
   - `TransferE2ETest` : démarrer le serveur depuis l'interface, se connecter en FTP et SFTP depuis le téléphone,
     vérifier les fichiers sur le disque, l'activité et les appareils connectés à l'écran, arrêter le serveur.
+  - `ToolsE2ETest` : analyse (gros fichier repéré), doublons (copie supprimée, original gardé), nettoyage (cases à cocher).
+  - `ArchivesE2ETest` : compresser une sélection, parcourir l'archive, « Extraire ici », extraire un fichier ailleurs
+    par le presse-papiers, ZIP protégé (mauvais puis bon mot de passe).
+  - `SmbE2ETest` : écran Réseau → ajouter un serveur, tester, enregistrer, envoyer un fichier dans le partage,
+    le rapatrier dans un dossier du téléphone, retirer le serveur ; mauvais mot de passe. Samba tourne sur le runner
+    et l'émulateur le voit en `10.0.2.2` (argument d'instrumentation `smbHost`).
   - Rapport : artefact `tests-e2e` et pré-release `e2e-buildN`.
 - Les tests trouvent les éléments par leur texte et leurs descriptions d'accessibilité : changer un libellé = mettre à jour le test.
 
@@ -47,16 +61,22 @@ be.kanal.files
 │   ├── Files.kt             FileItem, Kind, SortBy, FileOps (lister, trier, copier/déplacer avec progression, rechercher)
 │   ├── Storage.kt           Volumes (interne, cartes SD, USB) via StorageManager + StatFs
 │   ├── Categories.kt        Images, vidéos, audio, documents, APK, archives via MediaStore
-│   └── Prefs.kt             SharedPreferences : affichage + configuration du serveur
+│   ├── Tools.kt             Analyzer (espace par type et par dossier), Duplicates, Junk (fichiers inutiles)
+│   ├── Archives.kt          ZIP (zip4j, AES-256), 7z / TAR.GZ (Commons Compress + xz), RAR 4 (junrar) : lister, extraire, créer
+│   ├── Smb.kt               SmbServer, SmbRepo (jcifs-ng, SMB 2 et 3), LanScanner (port 445 sur le /24)
+│   └── Prefs.kt             SharedPreferences : affichage, configuration du serveur, serveurs SMB enregistrés
 ├── server/
 │   ├── TransferService.kt   Foreground service (type specialUse) : démarre FTP et SFTP, Wi-Fi lock, wake lock
 │   ├── KanalFtp.kt          Apache FtpServer 1.2 : un compte + anonymous en lecture seule, passive ports 50000-50040
 │   ├── KanalSftp.kt         Apache MINA SSHD 2.14 : sous-système SFTP seul, VirtualFileSystemFactory sur le dossier partagé
 │   └── ServerState.kt       StateFlow partagé (clients connectés, activité), détection de l'IP locale
 ├── ui/
-│   ├── KanalRoot.kt         Onglets Accueil / Fichiers / Transfert, écran d'autorisation
-│   ├── home/                Accueil : stockage, catégories, accès rapide, réglages
-│   ├── explorer/            Explorateur : liste/grille, fil d'Ariane, tri, recherche, sélection, presse-papiers, dialogues
+│   ├── KanalRoot.kt         Onglets Accueil / Fichiers / Transfert, écrans plein écran (Overlay), écran d'autorisation
+│   ├── home/                Accueil : stockage, outils, catégories, accès rapide, réglages
+│   ├── explorer/            Explorateur : sources Folder / Cat / Archive / Smb, liste/grille, fil d'Ariane, tri, recherche,
+│   │                        sélection, presse-papiers (copier, extraire, envoyer, rapatrier), compresser, mot de passe
+│   ├── tools/               Analyse (anneau), Doublons, Nettoyage
+│   ├── network/             Réseau local : serveurs SMB, appareils trouvés, formulaire d'ajout
 │   ├── transfer/            Transfert Wi-Fi (arrêté / actif) et réglages du serveur
 │   ├── components/          Composants partagés (tuiles, boutons, cartes, interrupteurs)
 │   └── theme/               Couleurs, typo, icônes
@@ -75,13 +95,16 @@ be.kanal.files
 - [x] Appareils connectés et activité récente en direct, notification avec bouton « Arrêter »
 - [x] Thème clair et sombre, fiche Play Store dessinée sur le canvas
 
-### Phase 2 — analyse et formats
-- [ ] Analyse du stockage : graphique par catégorie (anneau), treemap des dossiers, 50 plus gros fichiers
-- [ ] Doublons : regroupement par taille puis hash (SHA-1 partiel puis complet), sélection automatique des copies
-- [ ] Fichiers inutiles : caches d'apps accessibles, APK déjà installés, fichiers vides, dossiers vides
-- [ ] Compression ZIP et décompression ZIP / 7z / RAR / TAR.GZ (Apache Commons Compress, junrar), archives protégées
-- [ ] Parcourir une archive comme un dossier
-- [ ] Partages SMB du réseau local (smbj) : découverte, connexion, copie dans les deux sens
+### Phase 2 — v0.2 (livrée)
+- [x] Tests d'intégration JVM et E2E de la phase (voir « Tests »), Samba réel en CI
+- [x] Analyse du stockage : anneau par catégorie, barres des dossiers les plus lourds, 50 plus gros fichiers
+      (treemap pas faite : les barres se lisent mieux sur un téléphone)
+- [x] Doublons : regroupement par taille puis SHA-256 partiel (début + fin) puis complet, sélection automatique des copies
+- [x] Fichiers inutiles : APK déjà installés, miniatures `.thumbnails`, fichiers vides, dossiers vides, journaux
+      (les caches des autres apps ne sont plus lisibles depuis Android 11)
+- [x] Compression ZIP / 7z / TAR.GZ, décompression ZIP / 7z / TAR / TAR.GZ / RAR 4, archives protégées (ZIP AES-256, 7z)
+- [x] Parcourir une archive comme un dossier, extraire tout ou une partie (« Extraire ici », « Extraire vers… »)
+- [x] Partages SMB du réseau local (jcifs-ng, SMB 2/3) : découverte, connexion, copie dans les deux sens
 
 ### Phase 3 — confort et connexions
 - [ ] Corbeille Kanal (30 jours) avant suppression définitive, restauration à l'emplacement d'origine

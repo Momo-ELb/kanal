@@ -157,92 +157,98 @@ object Archives {
         val total = entries.filter { !it.isDir && wanted(it.path) }.sumOf { it.size }.coerceAtLeast(1L)
         var done = 0L
         var count = 0
+        // Dossier créé pour l'extraction : retiré si elle échoue (mot de passe faux, archive abîmée, annulation).
+        val createdDest = !dest.exists()
         dest.mkdirs()
         val destRoot = dest.canonicalFile
-
-        fun target(path: String): File {
-            val rel = if (stripPrefix.isNotEmpty() && path.startsWith("$stripPrefix/")) path.removePrefix("$stripPrefix/") else path
-            val t = File(destRoot, rel).canonicalFile
-            if (t != destRoot && !t.path.startsWith(destRoot.path + File.separator)) {
-                throw IOException("Chemin refusé dans l’archive : $path")
-            }
-            return t
-        }
-
-        suspend fun write(path: String, input: InputStream, modified: Long) {
-            val t = target(path)
-            t.parentFile?.mkdirs()
-            val buf = ByteArray(128 * 1024)
-            t.outputStream().use { out ->
-                while (true) {
-                    ctx.ensureActive()
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    done += n
-                    onProgress(done, total, path.substringAfterLast('/'))
+        try {
+            fun target(path: String): File {
+                val rel = if (stripPrefix.isNotEmpty() && path.startsWith("$stripPrefix/")) path.removePrefix("$stripPrefix/") else path
+                val t = File(destRoot, rel).canonicalFile
+                if (t != destRoot && !t.path.startsWith(destRoot.path + File.separator)) {
+                    throw IOException("Chemin refusé dans l’archive : $path")
                 }
+                return t
             }
-            if (modified > 0) t.setLastModified(modified)
-            count++
-        }
 
-        // Dossiers d'abord, pour que les dossiers vides existent aussi.
-        entries.filter { it.isDir && wanted(it.path) }.forEach { target(it.path).mkdirs() }
-
-        when (ArchiveFormat.of(file.name)!!) {
-            ArchiveFormat.ZIP -> zip(file, password).use { z ->
-                for (h in z.fileHeaders) {
-                    val p = clean(h.fileName)
-                    if (h.isDirectory || p.isEmpty() || !wanted(p)) continue
-                    try {
-                        z.getInputStream(h).use { write(p, it, h.lastModifiedTimeEpoch) }
-                    } catch (e: ZipException) {
-                        throw mapZip(e, password)
+            suspend fun write(path: String, input: InputStream, modified: Long) {
+                val t = target(path)
+                t.parentFile?.mkdirs()
+                val buf = ByteArray(128 * 1024)
+                t.outputStream().use { out ->
+                    while (true) {
+                        ctx.ensureActive()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        onProgress(done, total, path.substringAfterLast('/'))
                     }
                 }
+                if (modified > 0) t.setLastModified(modified)
+                count++
             }
-            ArchiveFormat.SEVEN_Z -> sevenZ(file, password).use { z ->
-                while (true) {
-                    val e = z.nextEntry ?: break
-                    val p = clean(e.name)
-                    if (e.isDirectory || p.isEmpty() || !wanted(p) || !e.hasStream()) continue
-                    try {
+
+            // Dossiers d'abord, pour que les dossiers vides existent aussi.
+            entries.filter { it.isDir && wanted(it.path) }.forEach { target(it.path).mkdirs() }
+
+            when (ArchiveFormat.of(file.name)!!) {
+                ArchiveFormat.ZIP -> zip(file, password).use { z ->
+                    for (h in z.fileHeaders) {
+                        val p = clean(h.fileName)
+                        if (h.isDirectory || p.isEmpty() || !wanted(p)) continue
+                        try {
+                            z.getInputStream(h).use { write(p, it, h.lastModifiedTimeEpoch) }
+                        } catch (e: ZipException) {
+                            throw mapZip(e, password)
+                        }
+                    }
+                }
+                ArchiveFormat.SEVEN_Z -> sevenZ(file, password).use { z ->
+                    while (true) {
+                        val e = z.nextEntry ?: break
+                        val p = clean(e.name)
+                        if (e.isDirectory || p.isEmpty() || !wanted(p) || !e.hasStream()) continue
+                        try {
+                            write(p, object : InputStream() {
+                                override fun read(): Int = z.read()
+                                override fun read(b: ByteArray, off: Int, len: Int): Int = z.read(b, off, len)
+                            }, if (e.hasLastModifiedDate) e.lastModifiedDate.time else 0L)
+                        } catch (ex: IOException) {
+                            if (ex is PasswordNeededException) throw ex
+                            if (ex is PasswordRequiredException) throw PasswordNeededException(wrong = false)
+                            if (password != null) throw PasswordNeededException(wrong = true)
+                            throw ex
+                        }
+                    }
+                }
+                ArchiveFormat.TAR, ArchiveFormat.TAR_GZ -> tar(file).use { t ->
+                    while (true) {
+                        val e = t.nextEntry ?: break
+                        val p = clean(e.name)
+                        if (e.isDirectory || p.isEmpty() || !wanted(p) || !e.isFile) continue
                         write(p, object : InputStream() {
-                            override fun read(): Int = z.read()
-                            override fun read(b: ByteArray, off: Int, len: Int): Int = z.read(b, off, len)
-                        }, if (e.hasLastModifiedDate) e.lastModifiedDate.time else 0L)
-                    } catch (ex: IOException) {
-                        if (ex is PasswordNeededException) throw ex
-                        if (ex is PasswordRequiredException) throw PasswordNeededException(wrong = false)
-                        if (password != null) throw PasswordNeededException(wrong = true)
-                        throw ex
+                            override fun read(): Int = t.read()
+                            override fun read(b: ByteArray, off: Int, len: Int): Int = t.read(b, off, len)
+                        }, e.modTime.time)
+                    }
+                }
+                ArchiveFormat.RAR -> rar(file, password).use { r ->
+                    for (h in r.fileHeaders) {
+                        val p = clean(h.fileName)
+                        if (h.isDirectory || p.isEmpty() || !wanted(p)) continue
+                        try {
+                            r.getInputStream(h).use { write(p, it, h.mTime?.time ?: 0L) }
+                        } catch (e: IOException) {
+                            if (h.isEncrypted) throw PasswordNeededException(wrong = password != null)
+                            throw e
+                        }
                     }
                 }
             }
-            ArchiveFormat.TAR, ArchiveFormat.TAR_GZ -> tar(file).use { t ->
-                while (true) {
-                    val e = t.nextEntry ?: break
-                    val p = clean(e.name)
-                    if (e.isDirectory || p.isEmpty() || !wanted(p) || !e.isFile) continue
-                    write(p, object : InputStream() {
-                        override fun read(): Int = t.read()
-                        override fun read(b: ByteArray, off: Int, len: Int): Int = t.read(b, off, len)
-                    }, e.modTime.time)
-                }
-            }
-            ArchiveFormat.RAR -> rar(file, password).use { r ->
-                for (h in r.fileHeaders) {
-                    val p = clean(h.fileName)
-                    if (h.isDirectory || p.isEmpty() || !wanted(p)) continue
-                    try {
-                        r.getInputStream(h).use { write(p, it, h.mTime?.time ?: 0L) }
-                    } catch (e: IOException) {
-                        if (h.isEncrypted) throw PasswordNeededException(wrong = password != null)
-                        throw e
-                    }
-                }
-            }
+        } catch (e: Throwable) {
+            if (createdDest) dest.deleteRecursively()
+            throw e
         }
         onProgress(total, total, "")
         return count

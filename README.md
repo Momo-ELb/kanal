@@ -3,6 +3,9 @@
 Explorateur de fichiers Android moderne, avec un serveur **FTP** et **SFTP** intégré pour transférer
 des fichiers entre le téléphone et le PC sur le Wi-Fi local (FileZilla, WinSCP, explorateur Windows).
 
+Depuis la 0.2 : analyse du stockage, doublons, nettoyage, archives (ZIP, 7z, TAR.GZ, RAR 4, mot de passe)
+et partages **SMB** du réseau local (PC Windows, Mac, NAS).
+
 - Écrans de référence (Claude Design) : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 - Feuille de route des phases 2 et 3 : `CLAUDE.md`
 
@@ -25,6 +28,14 @@ Les deux sont signées avec la même clé : une nouvelle version s'installe par-
 
 Le PC et le téléphone doivent être sur le même réseau Wi-Fi (ou le PC connecté au point d'accès du téléphone).
 
+## Ouvrir un partage SMB (PC, NAS)
+
+1. Accueil › **Réseau** : Kanal cherche les appareils qui partagent des dossiers sur le Wi-Fi.
+2. **Ajouter** sur l'appareil trouvé (ou **Ajouter un serveur à la main** avec son adresse IP),
+   puis l'utilisateur et le mot de passe du PC ou du NAS. **Tester**, puis **Enregistrer**.
+3. Touche le serveur pour parcourir ses partages. Copier, puis **Coller ici** dans un partage ou dans un dossier
+   du téléphone : les fichiers passent dans les deux sens.
+
 ## Compiler en local
 
 Android Studio Ladybug ou plus récent, JDK 17 :
@@ -35,5 +46,6 @@ Android Studio Ladybug ou plus récent, JDK 17 :
 
 ## Bibliothèques
 
-Jetpack Compose, Coil 3, Apache FtpServer 1.2, Apache MINA SSHD 2.14, BouncyCastle.
+Jetpack Compose, Coil 3, Apache FtpServer 1.2, Apache MINA SSHD 2.14, BouncyCastle,
+zip4j, Apache Commons Compress + XZ for Java, junrar, jcifs-ng.
 Polices Inter, Space Grotesk et JetBrains Mono (licence SIL OFL, voir `licenses/`).
