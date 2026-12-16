@@ -142,6 +142,7 @@ class SmbE2ETest {
         compose.waitForText("Modifier le serveur")
         compose.onNode(clickable("Retirer ce serveur")).performScrollTo().performClick()
         compose.waitUntil(10_000) { prefs.smbServers.isEmpty() }
+        compose.waitForText("Réseau local") // formulaire fermé, retour à la liste
         back()
         compose.waitForText("Catégories")
     }
