@@ -34,6 +34,7 @@ object KIcons {
 
     val Folder by lazy { stroke("folder", 1.8f, FOLDER_PATH) }
     val FolderFilled by lazy { filled("folderFilled", FOLDER_PATH) }
+    val FolderRing by lazy { stroke("folderRing", 1.2f, FOLDER_PATH) }
     val FolderPlus by lazy { stroke("folderPlus", 1.8f, FOLDER_PATH, "M12 11v5M9.5 13.5h5") }
     val GlyphArrows by lazy { stroke("glyphArrows", 1.6f, "M9.5 16.6v-5.2M7.7 13.1l1.8-1.8 1.8 1.8M14.5 11.4v5.2M12.7 14.9l1.8 1.8 1.8-1.8") }
     val File by lazy { stroke("file", 1.8f, FILE_PATH, "M14 3v5h5") }

@@ -176,7 +176,7 @@ private fun PermissionScreen(onGrant: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().padding(top = 32.dp).height(240.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(width = 220.dp, height = 176.dp).clip(RoundedCornerShape(40.dp)).background(k.accentSoft))
-                KanalGlyph(172.dp, folder = k.accent, arrows = k.onAccent)
+                KanalGlyph(150.dp, ring = k.accentSoft)
                 Box(
                     Modifier.offset(x = 90.dp, y = 62.dp).size(56.dp).clip(CircleShape).background(k.surface).padding(4.dp)
                         .clip(CircleShape).background(k.ok),

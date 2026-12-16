@@ -43,6 +43,9 @@ data class KColors(
     val bar: Color,
     val onBar: Color,
     val onBar2: Color,
+    val logoBg: Color,
+    val logoBack: Color,
+    val logoFront: Color,
     val isDark: Boolean,
     val cats: Map<Kind, Pair<Color, Color>>,
 )
@@ -56,6 +59,7 @@ val LightK = KColors(
     ok = c(0x0E9F6E), okSoft = c(0xE2F5EC), okInk = c(0x087150),
     danger = c(0xD93036), dangerSoft = c(0xFDECEC), dangerInk = c(0xB4232A),
     off = c(0xC9CED8), bar = c(0x0F1218), onBar = c(0xFFFFFF), onBar2 = c(0xC3C8D2),
+    logoBg = c(0xE7EDFF), logoBack = c(0x2B59FF), logoFront = c(0xF26B1D),
     isDark = false,
     cats = mapOf(
         Kind.IMAGE to (c(0xE7EDFF) to c(0x2B59FF)),
@@ -76,6 +80,7 @@ val DarkK = KColors(
     ok = c(0x3DD39A), okSoft = c(0x12302A), okInk = c(0x7BE3BB),
     danger = c(0xFF6B6F), dangerSoft = c(0x3A1A1C), dangerInk = c(0xFFA3A6),
     off = c(0x3A404C), bar = c(0x262B36), onBar = c(0xF1F3F7), onBar2 = c(0xB3BAC7),
+    logoBg = c(0x1E2547), logoBack = c(0x6F8BFF), logoFront = c(0xFF7A33),
     isDark = true,
     cats = mapOf(
         Kind.IMAGE to (c(0x1E2547) to c(0x8EA6FF)),

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -228,12 +229,29 @@ fun SettingRow(title: String, description: String?, checked: Boolean, onChange: 
     }
 }
 
-/** Logo de Kanal : dossier + flèches. */
+/** Logo de Kanal (icône E) : dossier bleu derrière, dossier orange devant avec les flèches. */
 @Composable
-fun KanalGlyph(size: Dp, folder: Color, arrows: Color) {
+fun KanalGlyph(size: Dp, ring: Color = K.c.logoBg) {
+    val k = K.c
+    val u = size / 24f
     Box(Modifier.size(size)) {
-        Icon(KIcons.FolderFilled, null, tint = folder, modifier = Modifier.size(size))
-        Icon(KIcons.GlyphArrows, null, tint = arrows, modifier = Modifier.size(size))
+        Icon(KIcons.FolderFilled, null, tint = k.logoBack, modifier = Modifier.size(size).offset(x = u * -2.2f, y = u * -2.6f))
+        Box(Modifier.size(size).offset(x = u * 1.6f, y = u * 1.4f)) {
+            Icon(KIcons.FolderFilled, null, tint = k.logoFront, modifier = Modifier.size(size))
+            Icon(KIcons.FolderRing, null, tint = ring, modifier = Modifier.size(size))
+            Icon(KIcons.GlyphArrows, null, tint = Color.White, modifier = Modifier.size(size))
+        }
+    }
+}
+
+/** Icône de l'app : le logo sur sa tuile bleu clair. */
+@Composable
+fun KanalTile(size: Dp, radius: Dp) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(radius)).background(K.c.logoBg),
+        contentAlignment = Alignment.Center,
+    ) {
+        KanalGlyph(size * 0.62f)
     }
 }
 

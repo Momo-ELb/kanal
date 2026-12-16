@@ -7,6 +7,8 @@ Package `be.kanal.files`, minSdk 26, targetSdk 35. Les écrans de référence so
 ## Règles du projet
 
 - Interface en français, tutoiement. Termes techniques gardés en anglais dans les docs (FTP, SFTP, passive mode, R8…).
+- Icône : piste E « Duo de dossiers » (dossier bleu `#2B59FF` derrière, dossier orange `#F26B1D` devant, fond `#E7EDFF`),
+  dans `res/drawable/ic_launcher_*.xml` et `KanalGlyph` / `KanalTile` pour l'interface.
 - Style visuel : celui du canvas (fond `#F3F4F7`, cartes blanches bordées, accent `#2B59FF`, titres Space Grotesk,
   texte Inter, adresses en JetBrains Mono, icônes au trait de `KIcons`). Pas de Material icons, pas de dégradés.
 - Couleurs et styles : `ui/theme/Theme.kt` (`K.c`, `KType`). Thème sombre automatique.
@@ -59,9 +61,9 @@ be.kanal.files
 - [ ] Compression ZIP et décompression ZIP / 7z / RAR / TAR.GZ (Apache Commons Compress, junrar), archives protégées
 - [ ] Parcourir une archive comme un dossier
 - [ ] Partages SMB du réseau local (smbj) : découverte, connexion, copie dans les deux sens
-- [ ] Corbeille Kanal (30 jours) avant suppression définitive
 
 ### Phase 3 — confort et connexions
+- [ ] Corbeille Kanal (30 jours) avant suppression définitive, restauration à l'emplacement d'origine
 - [ ] Cloud : Google Drive, OneDrive, Dropbox, WebDAV (Nextcloud) comme des volumes de l'explorateur
 - [ ] Double volet (tablette, paysage, ou deux fenêtres) avec glisser-déposer entre les volets
 - [ ] Onglets et favoris épinglés sur l'accueil
@@ -70,7 +72,7 @@ be.kanal.files
 - [ ] Visionneuses intégrées : images (zoom, diaporama), vidéo, audio, PDF, texte et éditeur de texte
 - [ ] Gestionnaire d'apps : extraire l'APK d'une app installée, partager, désinstaller
 - [ ] Coffre chiffré (AES, déverrouillage biométrique)
-- [ ] Renommage par lot (motifs, numérotation, dates EXIF)
+- [ ] Renommage en masse (motifs, numérotation, dates EXIF), utile pour les photos de chantier
 - [ ] Clé SSH pour le SFTP, démarrage auto sur un Wi-Fi choisi, envoi au PC par « Partager vers Kanal »
 - [ ] Traductions néerlandais, anglais et turc (passer les textes dans `strings.xml`)
 - [ ] Widget d'accueil (espace libre, bouton serveur) et tuile de réglages rapides

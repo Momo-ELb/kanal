@@ -61,7 +61,7 @@ import be.kanal.files.ui.components.KCard
 import be.kanal.files.ui.components.KChip
 import be.kanal.files.ui.components.KDivider
 import be.kanal.files.ui.components.KIconButton
-import be.kanal.files.ui.components.KanalGlyph
+import be.kanal.files.ui.components.KanalTile
 import be.kanal.files.ui.components.KindTile
 import be.kanal.files.ui.components.SettingRow
 import be.kanal.files.ui.theme.K
@@ -137,9 +137,7 @@ fun HomeScreen(
             Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(k.accent), contentAlignment = Alignment.Center) {
-                KanalGlyph(24.dp, folder = k.onAccent, arrows = k.accent)
-            }
+            KanalTile(34.dp, 11.dp)
             Spacer(Modifier.width(10.dp))
             Text("Kanal", style = KType.display, color = k.ink, modifier = Modifier.weight(1f))
             KIconButton(KIcons.Search, "Rechercher", onSearch)
