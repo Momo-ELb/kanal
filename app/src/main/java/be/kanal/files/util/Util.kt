@@ -1,0 +1,168 @@
+package be.kanal.files.util
+
+import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import be.kanal.files.data.Kinds
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+object Fmt {
+    private val units = arrayOf("o", "Ko", "Mo", "Go", "To")
+
+    /** 2516582 → « 2,4 Mo » */
+    fun size(bytes: Long): String {
+        if (bytes < 1024) return "$bytes o"
+        var v = bytes.toDouble()
+        var i = 0
+        while (v >= 1024 && i < units.lastIndex) {
+            v /= 1024
+            i++
+        }
+        val s = if (v >= 100) String.format(Locale.FRANCE, "%.0f", v)
+        else String.format(Locale.FRANCE, "%.1f", v).removeSuffix(",0")
+        return "$s ${units[i]}"
+    }
+
+    fun count(n: Int): String = if (n <= 1) "$n élément" else "$n éléments"
+
+    /** « aujourd’hui », « hier », « 15 déc. » ou « 15 déc. 2025 ». */
+    fun date(ms: Long): String {
+        if (ms <= 0) return ""
+        val now = Calendar.getInstance()
+        val then = Calendar.getInstance().apply { timeInMillis = ms }
+        val sameYear = now.get(Calendar.YEAR) == then.get(Calendar.YEAR)
+        val dayDiff = now.get(Calendar.DAY_OF_YEAR) - then.get(Calendar.DAY_OF_YEAR)
+        return when {
+            sameYear && dayDiff == 0 -> "aujourd’hui"
+            sameYear && dayDiff == 1 -> "hier"
+            sameYear -> SimpleDateFormat("d MMM", Locale.FRENCH).format(Date(ms))
+            else -> SimpleDateFormat("d MMM yyyy", Locale.FRENCH).format(Date(ms))
+        }
+    }
+
+    fun dateTime(ms: Long): String = SimpleDateFormat("d MMMM yyyy 'à' HH:mm", Locale.FRENCH).format(Date(ms))
+
+    /** « à l’instant », « il y a 3 min », « il y a 2 h ». */
+    fun ago(ms: Long, now: Long = System.currentTimeMillis()): String {
+        val s = ((now - ms) / 1000).coerceAtLeast(0)
+        return when {
+            s < 45 -> "à l’instant"
+            s < 3600 -> "il y a ${(s + 30) / 60} min"
+            s < 86400 -> "il y a ${s / 3600} h"
+            else -> "il y a ${s / 86400} j"
+        }
+    }
+
+    fun since(ms: Long, now: Long = System.currentTimeMillis()): String {
+        val s = ((now - ms) / 1000).coerceAtLeast(0)
+        return when {
+            s < 60 -> "depuis quelques secondes"
+            s < 3600 -> "depuis ${s / 60} min"
+            else -> "depuis ${s / 3600} h ${(s % 3600) / 60} min"
+        }
+    }
+}
+
+object Intents {
+    private fun uri(context: Context, file: File): Uri =
+        FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+
+    fun open(context: Context, file: File, chooser: Boolean = false) {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri(context, file), Kinds.mime(file))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val toStart = if (chooser) Intent.createChooser(intent, "Ouvrir avec") else intent
+        try {
+            context.startActivity(toStart.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            if (!chooser) {
+                // Type inconnu : proposer toutes les apps.
+                val any = Intent(Intent.ACTION_VIEW).setDataAndType(uri(context, file), "*/*")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                try {
+                    context.startActivity(Intent.createChooser(any, "Ouvrir avec").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: ActivityNotFoundException) {
+                    toast(context, "Aucune app ne peut ouvrir ce fichier")
+                }
+            } else {
+                toast(context, "Aucune app ne peut ouvrir ce fichier")
+            }
+        } catch (e: IllegalArgumentException) {
+            toast(context, "Ce fichier ne peut pas être partagé avec une autre app")
+        }
+    }
+
+    fun share(context: Context, files: List<File>) {
+        val only = files.filter { it.isFile }
+        if (only.isEmpty()) {
+            toast(context, "Seuls les fichiers peuvent être partagés")
+            return
+        }
+        try {
+            val uris = ArrayList(only.map { uri(context, it) })
+            val mimes = only.map { Kinds.mime(it) }.distinct()
+            val type = when {
+                mimes.size == 1 -> mimes[0]
+                mimes.all { it.substringBefore('/') == mimes[0].substringBefore('/') } -> mimes[0].substringBefore('/') + "/*"
+                else -> "*/*"
+            }
+            val intent = if (uris.size == 1) {
+                Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            }
+            intent.type = type
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(Intent.createChooser(intent, "Partager").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            toast(context, "Partage impossible : ${e.message}")
+        }
+    }
+
+    fun toast(context: Context, text: String) {
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    }
+}
+
+object Perms {
+    fun hasAllFiles(context: Context): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+
+    /** Android 11+ : ouvre l'écran « Accès à tous les fichiers » pour Kanal. */
+    fun openAllFilesSettings(activity: Activity) {
+        val pkg = Uri.parse("package:${activity.packageName}")
+        try {
+            activity.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg))
+        } catch (_: Exception) {
+            try {
+                activity.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            } catch (_: Exception) {
+                activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+            }
+        }
+    }
+
+    val legacyStoragePermissions = arrayOf(
+        Manifest.permission.READ_EXTERNAL_STORAGE,
+        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+    )
+}

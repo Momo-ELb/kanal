@@ -1,0 +1,207 @@
+package be.kanal.files.server
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import be.kanal.files.KanalApp
+import be.kanal.files.MainActivity
+import be.kanal.files.R
+import be.kanal.files.data.Prefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.io.File
+
+/** Service au premier plan qui fait tourner les serveurs FTP et SFTP tant que l'utilisateur ne les arrête pas. */
+class TransferService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var ftp: KanalFtp? = null
+    private var sftp: KanalSftp? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopEverything()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        goForeground(buildNotification("Démarrage du serveur…"))
+        val state = ServerState.ui.value
+        if (!state.running && !state.starting) startServers()
+        return START_NOT_STICKY
+    }
+
+    private fun goForeground(notification: Notification) {
+        val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+    }
+
+    private fun startServers() {
+        ServerState.update { it.copy(starting = true, error = null) }
+        scope.launch {
+            val cfg = Prefs(this@TransferService).serverConfig()
+            val errors = ArrayList<String>()
+            if (!File(cfg.root).isDirectory) errors += "Le dossier partagé n'existe plus : ${cfg.root}"
+            if (errors.isEmpty() && cfg.ftpEnabled) {
+                runCatching { KanalFtp(cfg).also { it.start() } }
+                    .onSuccess { ftp = it }
+                    .onFailure { errors += "FTP (port ${cfg.ftpPort}) : ${it.message ?: it.javaClass.simpleName}" }
+            }
+            if (errors.isEmpty() || ftp != null) {
+                if (cfg.sftpEnabled) {
+                    val key = File(filesDir, "sftp_host_key.pem").toPath()
+                    runCatching { KanalSftp(cfg, key).also { it.start() } }
+                        .onSuccess { sftp = it }
+                        .onFailure { errors += "SFTP (port ${cfg.sftpPort}) : ${it.message ?: it.javaClass.simpleName}" }
+                }
+            }
+            val ok = ftp != null || sftp != null
+            ServerState.update {
+                it.copy(
+                    running = ok,
+                    starting = false,
+                    ip = Net.localIp(),
+                    ftpPort = if (ftp != null) cfg.ftpPort else null,
+                    sftpPort = if (sftp != null) cfg.sftpPort else null,
+                    startedAt = System.currentTimeMillis(),
+                    error = errors.joinToString("\n").ifEmpty { null },
+                    clients = emptyList(),
+                )
+            }
+            if (ok) {
+                acquireLocks()
+                watchNetwork()
+                refreshNotification()
+            } else {
+                stopForegroundCompat()
+                stopSelf()
+            }
+        }
+    }
+
+    private fun refreshNotification() {
+        val s = ServerState.ui.value
+        val ip = s.ip ?: "pas de réseau local"
+        val parts = buildList {
+            s.ftpPort?.let { add("ftp://$ip:$it") }
+            s.sftpPort?.let { add("sftp://$ip:$it") }
+        }
+        val n = buildNotification(parts.joinToString("  ·  "))
+        if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            runCatching { NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, n) }
+        }
+    }
+
+    private fun buildNotification(text: String): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_TRANSFER),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val stop = PendingIntent.getService(
+            this, 1,
+            Intent(this, TransferService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return NotificationCompat.Builder(this, KanalApp.CHANNEL_SERVER)
+            .setSmallIcon(R.drawable.ic_stat_kanal)
+            .setContentTitle("Serveur Kanal actif")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setColor(ContextCompat.getColor(this, R.color.kanal_accent))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .addAction(0, "Arrêter", stop)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun acquireLocks() {
+        val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        wifiLock = wm?.createWifiLock(mode, "kanal:server")?.apply { setReferenceCounted(false); acquire() }
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kanal:server").apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+    }
+
+    private fun watchNetwork() {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) = onNetworkChange()
+            override fun onAvailable(network: Network) = onNetworkChange()
+            override fun onLost(network: Network) = onNetworkChange()
+        }
+        runCatching { cm.registerDefaultNetworkCallback(cb) }.onSuccess { networkCallback = cb }
+    }
+
+    private fun onNetworkChange() {
+        val ip = Net.localIp()
+        if (ip != ServerState.ui.value.ip) {
+            ServerState.update { it.copy(ip = ip) }
+            refreshNotification()
+        }
+    }
+
+    private fun stopEverything() {
+        ftp?.stop(); ftp = null
+        sftp?.stop(); sftp = null
+        runCatching { wifiLock?.release() }; wifiLock = null
+        runCatching { wakeLock?.release() }; wakeLock = null
+        networkCallback?.let { cb ->
+            runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
+        }
+        networkCallback = null
+        ServerState.reset()
+        stopForegroundCompat()
+    }
+
+    private fun stopForegroundCompat() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+    }
+
+    override fun onDestroy() {
+        stopEverything()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_STOP = "be.kanal.files.STOP_SERVER"
+        private const val NOTIFICATION_ID = 42
+
+        fun start(context: Context) {
+            ContextCompat.startForegroundService(context, Intent(context, TransferService::class.java))
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, TransferService::class.java))
+        }
+    }
+}

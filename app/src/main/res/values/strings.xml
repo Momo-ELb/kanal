@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kanal</string>
+    <string name="channel_server">Serveur Wi-Fi</string>
+    <string name="channel_server_desc">Indique que le serveur FTP / SFTP est en marche</string>
+</resources>

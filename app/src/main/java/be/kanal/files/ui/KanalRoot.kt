@@ -1,0 +1,224 @@
+package be.kanal.files.ui
+
+import android.app.Activity
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import be.kanal.files.MainActivity
+import be.kanal.files.ui.components.KanalGlyph
+import be.kanal.files.ui.components.PrimaryButton
+import be.kanal.files.ui.explorer.ExplorerScreen
+import be.kanal.files.ui.explorer.ExplorerViewModel
+import be.kanal.files.ui.home.HomeScreen
+import be.kanal.files.ui.home.HomeViewModel
+import be.kanal.files.ui.theme.K
+import be.kanal.files.ui.theme.KIcons
+import be.kanal.files.ui.theme.KType
+import be.kanal.files.ui.transfer.TransferScreen
+import be.kanal.files.ui.transfer.TransferSettingsScreen
+import be.kanal.files.util.Perms
+
+enum class Tab(val label: String) { HOME("Accueil"), FILES("Fichiers"), TRANSFER("Transfert") }
+
+@Composable
+fun KanalRoot(requestedTab: MutableState<String?>) {
+    val context = LocalContext.current
+    val activity = context as Activity
+    var hasAccess by remember { mutableStateOf(Perms.hasAllFiles(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasAccess = Perms.hasAllFiles(context) }
+
+    val legacyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        hasAccess = Perms.hasAllFiles(context)
+    }
+
+    if (!hasAccess) {
+        PermissionScreen(onGrant = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Perms.openAllFilesSettings(activity)
+            else legacyLauncher.launch(Perms.legacyStoragePermissions)
+        })
+        return
+    }
+
+    val explorer: ExplorerViewModel = viewModel()
+    val home: HomeViewModel = viewModel()
+    val explorerUi by explorer.ui.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var serverSettings by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(requestedTab.value) {
+        if (requestedTab.value == MainActivity.TAB_TRANSFER) {
+            tab = Tab.TRANSFER
+            serverSettings = false
+        }
+        requestedTab.value = null
+    }
+
+    if (serverSettings) {
+        TransferSettingsScreen(onBack = { serverSettings = false })
+        return
+    }
+
+    BackHandler(enabled = tab == Tab.TRANSFER) { tab = Tab.HOME }
+
+    Column(Modifier.fillMaxSize().background(K.c.bg)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (tab) {
+                Tab.HOME -> HomeScreen(
+                    vm = home,
+                    showHidden = explorerUi.showHidden,
+                    foldersFirst = explorerUi.foldersFirst,
+                    onShowHidden = explorer::setShowHidden,
+                    onFoldersFirst = explorer::setFoldersFirst,
+                    onOpenDir = { explorer.openFromHome(it); tab = Tab.FILES },
+                    onOpenCategory = { explorer.openCategory(it); tab = Tab.FILES },
+                    onSearch = {
+                        explorer.openFromHome(be.kanal.files.data.Storage.internalRoot)
+                        explorer.openSearch()
+                        tab = Tab.FILES
+                    },
+                )
+                Tab.FILES -> ExplorerScreen(explorer, onExitToHome = { tab = Tab.HOME })
+                Tab.TRANSFER -> TransferScreen(onOpenSettings = { serverSettings = true })
+            }
+        }
+        if (!(tab == Tab.FILES && explorerUi.selectionMode)) {
+            BottomNav(tab) { tab = it }
+        }
+    }
+}
+
+@Composable
+private fun BottomNav(current: Tab, onSelect: (Tab) -> Unit) {
+    val k = K.c
+    Column(Modifier.fillMaxWidth().background(k.surface)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(k.border))
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 10.dp, bottom = 10.dp, start = 12.dp, end = 12.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+        ) {
+            Tab.entries.forEach { t ->
+                val on = t == current
+                val icon = when (t) {
+                    Tab.HOME -> KIcons.Home
+                    Tab.FILES -> KIcons.Folder
+                    Tab.TRANSFER -> KIcons.Wifi
+                }
+                Column(
+                    Modifier
+                        .width(96.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Tab, onClickLabel = t.label) { onSelect(t) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.size(width = 64.dp, height = 32.dp).clip(RoundedCornerShape(16.dp))
+                            .background(if (on) k.accentSoft else k.surface),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, t.label, tint = if (on) k.accentInk else k.ink2, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(t.label, style = if (on) KType.tab.copy(fontWeight = KType.labelStrong.fontWeight) else KType.tab, color = if (on) k.ink else k.ink2)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionScreen(onGrant: () -> Unit) {
+    val k = K.c
+    Column(
+        Modifier.fillMaxSize().background(k.surface).statusBarsPadding().navigationBarsPadding().padding(24.dp),
+    ) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().padding(top = 32.dp).height(240.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 220.dp, height = 176.dp).clip(RoundedCornerShape(40.dp)).background(k.accentSoft))
+                KanalGlyph(172.dp, folder = k.accent, arrows = k.onAccent)
+                Box(
+                    Modifier.offset(x = 90.dp, y = 62.dp).size(56.dp).clip(CircleShape).background(k.surface).padding(4.dp)
+                        .clip(CircleShape).background(k.ok),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(KIcons.Lock, null, tint = k.surface, modifier = Modifier.size(24.dp))
+                }
+            }
+            Text(
+                "Kanal a besoin d’accéder à tes fichiers",
+                style = KType.display, color = k.ink, modifier = Modifier.padding(top = 40.dp),
+            )
+            Text(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                    "Android demande l’autorisation « Accès à tous les fichiers » pour qu’un explorateur puisse parcourir, copier et partager ton stockage."
+                else
+                    "Android demande l’accès au stockage pour qu’un explorateur puisse parcourir, copier et partager tes fichiers.",
+                style = KType.text.copy(fontSize = KType.body.fontSize, lineHeight = KType.body.lineHeight * 1.1f),
+                color = k.ink2, modifier = Modifier.padding(top = 12.dp),
+            )
+            Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "Tes fichiers restent sur ton téléphone",
+                    "Aucune publicité, aucun traceur",
+                    "Le serveur Wi-Fi ne démarre que si tu le lances",
+                ).forEach { line ->
+                    Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(32.dp).clip(CircleShape).background(k.okSoft), contentAlignment = Alignment.Center) {
+                            Icon(KIcons.Check, null, tint = k.okInk, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(line, style = KType.label, color = k.ink)
+                    }
+                }
+            }
+        }
+        PrimaryButton("Autoriser l’accès", onGrant, modifier = Modifier.padding(top = 16.dp))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Text(
+                "Dans l’écran qui s’ouvre, active « Autoriser l’accès pour gérer tous les fichiers », puis reviens ici.",
+                style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+    }
+}

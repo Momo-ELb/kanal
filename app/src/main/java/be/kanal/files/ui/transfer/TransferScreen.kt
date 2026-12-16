@@ -1,0 +1,401 @@
+package be.kanal.files.ui.transfer
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import be.kanal.files.data.Prefs
+import be.kanal.files.server.Net
+import be.kanal.files.server.ServerState
+import be.kanal.files.server.TransferService
+import be.kanal.files.ui.components.KCard
+import be.kanal.files.ui.components.KDivider
+import be.kanal.files.ui.components.KIconButton
+import be.kanal.files.ui.components.KSwitch
+import be.kanal.files.ui.components.PrimaryButton
+import be.kanal.files.ui.theme.K
+import be.kanal.files.ui.theme.KIcons
+import be.kanal.files.ui.theme.KType
+import be.kanal.files.util.Fmt
+import be.kanal.files.util.Intents
+import kotlinx.coroutines.delay
+
+@Composable
+fun TransferScreen(onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { Prefs(context) }
+    val state by ServerState.ui.collectAsStateWithLifecycle()
+    val k = K.c
+
+    var ip by remember { mutableStateOf(Net.localIp()) }
+    var onWifi by remember { mutableStateOf(Net.onWifi(context)) }
+    var ftpOn by remember { mutableStateOf(prefs.ftpEnabled) }
+    var sftpOn by remember { mutableStateOf(prefs.sftpEnabled) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        ip = Net.localIp()
+        onWifi = Net.onWifi(context)
+        ftpOn = prefs.ftpEnabled
+        sftpOn = prefs.sftpEnabled
+    }
+
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        TransferService.start(context)
+    }
+    fun start() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            TransferService.start(context)
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(k.bg)
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Transfert Wi-Fi", style = KType.display, color = k.ink, modifier = Modifier.weight(1f))
+            KIconButton(KIcons.Settings, "Réglages du serveur", onOpenSettings)
+        }
+
+        if (state.running) {
+            Running(state = state, prefs = prefs, onStop = { TransferService.stop(context) })
+        } else {
+            Stopped(
+                ip = ip,
+                onWifi = onWifi,
+                starting = state.starting,
+                error = state.error,
+                ftpOn = ftpOn,
+                sftpOn = sftpOn,
+                ftpPort = prefs.ftpPort,
+                sftpPort = prefs.sftpPort,
+                onFtp = { ftpOn = it; prefs.ftpEnabled = it },
+                onSftp = { sftpOn = it; prefs.sftpEnabled = it },
+                onStart = ::start,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Stopped(
+    ip: String?,
+    onWifi: Boolean,
+    starting: Boolean,
+    error: String?,
+    ftpOn: Boolean,
+    sftpOn: Boolean,
+    ftpPort: Int,
+    sftpPort: Int,
+    onFtp: (Boolean) -> Unit,
+    onSftp: (Boolean) -> Unit,
+    onStart: () -> Unit,
+) {
+    val k = K.c
+    KCard(Modifier.padding(top = 16.dp).fillMaxWidth(), padding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val good = ip != null
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (good) k.okSoft else k.dangerSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(KIcons.Wifi, null, tint = if (good) k.okInk else k.dangerInk, modifier = Modifier.size(22.dp))
+            }
+            Column {
+                Text(
+                    when {
+                        ip == null -> "Aucun réseau local"
+                        onWifi -> "Connecté au réseau local"
+                        else -> "Point d’accès ou réseau partagé"
+                    },
+                    style = KType.bodyStrong, color = k.ink,
+                )
+                Text(
+                    if (ip != null) "Adresse IP : $ip" else "Connecte le téléphone au même Wi-Fi que ton PC",
+                    style = KType.small, color = k.ink3,
+                )
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(112.dp).clip(CircleShape).background(k.surface).border(1.dp, k.border, CircleShape)
+                .clickable(enabled = !starting && (ftpOn || sftpOn), role = Role.Button, onClickLabel = "Démarrer le serveur", onClick = onStart),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (starting) CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.size(40.dp))
+            else Icon(KIcons.Power, null, tint = k.ink2, modifier = Modifier.size(40.dp))
+        }
+        Text(
+            if (starting) "Démarrage…" else "Serveur arrêté",
+            style = KType.title, color = k.ink, modifier = Modifier.padding(top = 20.dp),
+        )
+        Text(
+            "Démarre le serveur pour ouvrir ton téléphone depuis FileZilla, WinSCP ou l’explorateur de ton PC.",
+            style = KType.text, color = k.ink2, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp).widthIn(max = 300.dp),
+        )
+        if (error != null) {
+            Text(
+                error, style = KType.small, color = k.dangerInk, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(k.dangerSoft).padding(12.dp),
+            )
+        }
+    }
+
+    Row(Modifier.padding(top = 32.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ProtocolCard(KIcons.Server, "FTP", "Port $ftpPort", ftpOn, onFtp, Modifier.weight(1f))
+        ProtocolCard(KIcons.Shield, "SFTP", "Port $sftpPort · chiffré", sftpOn, onSftp, Modifier.weight(1f))
+    }
+    PrimaryButton(
+        text = if (starting) "Démarrage…" else "Démarrer le serveur",
+        onClick = onStart,
+        icon = KIcons.Power,
+        enabled = !starting && (ftpOn || sftpOn),
+        modifier = Modifier.padding(top = 20.dp),
+    )
+    if (!ftpOn && !sftpOn) {
+        Text(
+            "Active au moins un protocole.", style = KType.small, color = k.ink3,
+            modifier = Modifier.padding(top = 8.dp).fillMaxWidth(), textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun ProtocolCard(icon: ImageVector, name: String, desc: String, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier) {
+    val k = K.c
+    KCard(modifier, padding = 16.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = k.accent, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            KSwitch(on, onChange)
+        }
+        Text(name, style = KType.section, color = k.ink, modifier = Modifier.padding(top = 12.dp))
+        Text(desc, style = KType.small, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun Running(state: be.kanal.files.server.ServerUi, prefs: Prefs, onStop: () -> Unit) {
+    val k = K.c
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var showPassword by remember { mutableStateOf(false) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) { delay(20_000); now = System.currentTimeMillis() }
+    }
+    fun copy(text: String, what: String) {
+        clipboard.setText(AnnotatedString(text))
+        if (Build.VERSION.SDK_INT < 33) Intents.toast(context, "$what copié")
+    }
+    val ip = state.ip
+
+    Row(Modifier.padding(top = 12.dp).fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(if (ip != null) k.okSoft else k.dangerSoft).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (ip != null) k.ok else k.danger))
+            Text(
+                if (ip != null) "En ligne · ${Fmt.since(state.startedAt, now)}" else "En ligne · pas de réseau",
+                style = KType.smallStrong, color = if (ip != null) k.okInk else k.dangerInk,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Row(
+            Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(k.dangerSoft)
+                .clickable(role = Role.Button, onClick = onStop).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(KIcons.Power, null, tint = k.dangerInk, modifier = Modifier.size(18.dp))
+            Text("Arrêter", style = KType.labelStrong, color = k.dangerInk)
+        }
+    }
+
+    KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp, padding = 20.dp) {
+        Text("Connecte-toi depuis ton PC", style = KType.section, color = k.ink)
+        Text("Avec FileZilla, WinSCP ou ton explorateur", style = KType.small, color = k.ink3)
+        Spacer(Modifier.height(16.dp))
+        val host = ip ?: "—"
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.ftpPort?.let { p -> AddressRow("FTP", "$host:$p") { copy("ftp://$host:$p", "Adresse FTP") } }
+            state.sftpPort?.let { p -> AddressRow("SFTP", "$host:$p") { copy("sftp://$host:$p", "Adresse SFTP") } }
+        }
+        if (state.error != null) {
+            Text(state.error, style = KType.small, color = k.dangerInk, modifier = Modifier.padding(top = 12.dp))
+        }
+    }
+
+    KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp) {
+        CredentialRow("Utilisateur", prefs.user, onCopy = { copy(prefs.user, "Utilisateur") })
+        KDivider(Modifier.padding(start = 20.dp, end = 20.dp))
+        CredentialRow(
+            "Mot de passe",
+            if (showPassword) prefs.password else "•".repeat(prefs.password.length.coerceAtMost(12)),
+            onCopy = { copy(prefs.password, "Mot de passe") },
+            reveal = showPassword,
+            onReveal = { showPassword = !showPassword },
+        )
+    }
+    if (prefs.anonymous && state.ftpPort != null) {
+        Text(
+            "Connexion anonyme FTP active (lecture seule).", style = KType.small, color = k.ink3,
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+        )
+    }
+
+    Text(
+        if (state.clients.isEmpty()) "Appareils connectés" else "Appareils connectés · ${state.clients.size}",
+        style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp),
+    )
+    Spacer(Modifier.height(10.dp))
+    if (state.clients.isEmpty()) {
+        Text("Personne pour l’instant. Les appareils apparaissent ici dès qu’ils se connectent.", style = KType.small, color = k.ink3)
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.clients.forEach { c ->
+                KCard(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.height(64.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
+                            Icon(KIcons.Laptop, null, tint = k.accent, modifier = Modifier.size(22.dp))
+                        }
+                        Column {
+                            Text(c.address, style = KType.bodyStrong, color = k.ink)
+                            Text(
+                                listOfNotNull(c.protocol, c.software, Fmt.since(c.since, now)).joinToString(" · "),
+                                style = KType.small, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.events.isNotEmpty()) {
+        Text("Activité récente", style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp))
+        Spacer(Modifier.height(6.dp))
+        state.events.take(12).forEach { e ->
+            Row(
+                Modifier.fillMaxWidth().height(52.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(if (e.incoming) k.okSoft else k.accentSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (e.incoming) KIcons.Download else KIcons.Upload, null,
+                        tint = if (e.incoming) k.okInk else k.accentInk, modifier = Modifier.size(18.dp),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(e.name, style = KType.labelStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${if (e.incoming) "Reçu du PC" else "Envoyé au PC"} · ${Fmt.size(e.size)} · ${Fmt.ago(e.at, now)}",
+                        style = KType.meta, color = k.ink3, maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddressRow(tag: String, address: String, onCopy: () -> Unit) {
+    val k = K.c
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(k.surface2).padding(start = 12.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.width(48.dp).height(26.dp).clip(RoundedCornerShape(8.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
+            Text(tag, style = KType.meta.copy(fontWeight = KType.labelStrong.fontWeight), color = k.accentInk)
+        }
+        Text(address, style = KType.mono, color = k.ink, modifier = Modifier.weight(1f), maxLines = 1)
+        KIconButton(KIcons.Copy, "Copier l’adresse $tag", onCopy, iconSize = 20.dp)
+    }
+}
+
+@Composable
+private fun CredentialRow(label: String, value: String, onCopy: () -> Unit, reveal: Boolean? = null, onReveal: (() -> Unit)? = null) {
+    val k = K.c
+    Row(
+        Modifier.fillMaxWidth().height(60.dp).padding(start = 20.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = KType.meta, color = k.ink3)
+            Text(value, style = KType.mono, color = k.ink, maxLines = 1)
+        }
+        if (onReveal != null) {
+            KIconButton(if (reveal == true) KIcons.EyeOff else KIcons.Eye, if (reveal == true) "Masquer" else "Afficher", onReveal, iconSize = 20.dp)
+        }
+        KIconButton(KIcons.Copy, "Copier : $label", onCopy, iconSize = 20.dp)
+    }
+}

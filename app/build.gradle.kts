@@ -1,0 +1,114 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "be.kanal.files"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "be.kanal.files"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    // Clé de debug stable (dans le dépôt) : les APK compilés par GitHub Actions
+    // s'installent les uns par-dessus les autres sans désinstallation.
+    // Clé de production : secrets GitHub décodés dans app/release.keystore (voir le workflow).
+    val releaseKeystore = file(System.getenv("KANAL_KEYSTORE") ?: "release.keystore")
+    val hasReleaseKey = releaseKeystore.exists() && System.getenv("KANAL_STORE_PASSWORD") != null
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+        create("release") {
+            if (hasReleaseKey) {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("KANAL_STORE_PASSWORD")
+                keyAlias = System.getenv("KANAL_KEY_ALIAS") ?: "kanal"
+                keyPassword = System.getenv("KANAL_KEY_PASSWORD") ?: System.getenv("KANAL_STORE_PASSWORD")
+            } else {
+                storeFile = file("debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    packaging {
+        resources {
+            // Fichiers en double dans les jar d'Apache FtpServer, MINA SSHD et BouncyCastle.
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/LICENSE.md",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt",
+                "META-INF/NOTICE.md",
+                "META-INF/INDEX.LIST",
+                "META-INF/versions/**",
+            )
+        }
+    }
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.video)
+    // Serveurs embarqués : FTP (Apache FtpServer) et SFTP (Apache MINA SSHD).
+    implementation(libs.ftpserver.core)
+    implementation(libs.sshd.core)
+    implementation(libs.sshd.sftp)
+    implementation(libs.bouncycastle.prov)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    testImplementation(libs.junit)
+}
