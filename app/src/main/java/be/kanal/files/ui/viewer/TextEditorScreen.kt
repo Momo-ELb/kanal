@@ -145,10 +145,10 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
             saving = false
             r.onSuccess {
                 saved = text
-                Toast.makeText(context, "Enregistré", Toast.LENGTH_SHORT).show()
+                be.kanal.files.util.Intents.toast(context, "Enregistré")
                 then()
             }.onFailure {
-                Toast.makeText(context, "Enregistrement impossible : ${it.message}", Toast.LENGTH_LONG).show()
+                be.kanal.files.util.Intents.toast(context, "Enregistrement impossible : ${it.message}", long = true)
             }
         }
     }

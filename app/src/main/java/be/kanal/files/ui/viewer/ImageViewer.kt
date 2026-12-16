@@ -1,6 +1,5 @@
 package be.kanal.files.ui.viewer
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -132,11 +131,11 @@ fun ImageViewer(images: List<File>, start: File, onBack: () -> Unit) {
                             DeviceTrash.get(context).moveToTrash(listOf(f)).isNotEmpty().also { MediaScan.scan(context, listOf(f.absolutePath)) }
                         }
                         if (ok) {
-                            Toast.makeText(context, "« ${f.name} » mis à la corbeille", Toast.LENGTH_SHORT).show()
+                            Intents.toast(context, "« ${f.name} » mis à la corbeille")
                             list.remove(f)
                             if (list.isEmpty()) onBack()
                         } else {
-                            Toast.makeText(context, "Impossible de supprimer « ${f.name} »", Toast.LENGTH_SHORT).show()
+                            Intents.toast(context, "Impossible de supprimer « ${f.name} »")
                         }
                     }
                 }

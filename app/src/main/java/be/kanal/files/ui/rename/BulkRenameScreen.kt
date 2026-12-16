@@ -1,6 +1,5 @@
 package be.kanal.files.ui.rename
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -194,7 +193,7 @@ fun BulkRenameScreen(files: List<File>, onBack: () -> Unit, onDone: () -> Unit) 
                         }
                     }
                     working = false
-                    Toast.makeText(context, if (n > 1) "$n fichiers renommés" else "$n fichier renommé", Toast.LENGTH_SHORT).show()
+                    be.kanal.files.util.Intents.toast(context, if (n > 1) "$n fichiers renommés" else "$n fichier renommé")
                     onDone()
                 }
             },
@@ -224,6 +223,7 @@ private fun Field(label: String, value: TextFieldValue, onChange: (TextFieldValu
     OutlinedTextField(
         value = value, onValueChange = onChange, singleLine = true,
         label = { Text(label, style = KType.small) },
+        keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
         textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent, focusedLabelColor = k.accentInk),
         modifier = Modifier.fillMaxWidth(),
@@ -236,6 +236,7 @@ private fun TextField2(label: String, value: String, onChange: (String) -> Unit)
     OutlinedTextField(
         value = value, onValueChange = onChange, singleLine = true,
         label = { Text(label, style = KType.small) },
+        keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
         textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent, focusedLabelColor = k.accentInk),
         modifier = Modifier.fillMaxWidth(),

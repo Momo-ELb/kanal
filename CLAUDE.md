@@ -36,6 +36,11 @@ arrive avec ses tests (intégration + parcours E2E).
   - `SmbIntegrationTest` : vrai serveur Samba (`.github/scripts/samba.sh`, variable `KANAL_SMB_HOST`) : partages,
     mauvais mot de passe, serveur injoignable, envoi / réception d'un dossier aux noms accentués, renommer, copier,
     déplacer, supprimer sur le serveur. Ignoré si la variable n'est pas définie.
+  - `Lot31Test` (phase 3, lot 1) — `TrashTest` : mettre à la corbeille, index qui survit au redémarrage, restaurer
+    (dossier recréé, sans écraser), supprimer définitivement, vider, purge à 30 jours, une corbeille par volume,
+    le nettoyage n'y touche pas. `BulkRenameTest` : jetons {nom} {n} {date} {heure} {dossier}, remplacer, conflits
+    (doublons, nom existant, « / », nom vide), échange de noms. `TextDocTest` : UTF-8, BOM, CRLF, Windows-1252, UTF-16,
+    binaire et trop grand refusés. `ApkExportTest` : nom propre, APK simple ou .apks pour les APK partiels.
 - **E2E (émulateur Android 14)** — `app/src/androidTest/`, lancés par `e2e.yml` (`./gradlew connectedDebugAndroidTest`).
   Autorisations accordées par le shell (`TestEnv`), dossier de test `/sdcard/0-KanalTest`.
   - `ExplorerE2ETest` : naviguer, créer, renommer, copier-coller, déplacer, supprimer, sélection multiple, grille, tri,
@@ -48,6 +53,9 @@ arrive avec ses tests (intégration + parcours E2E).
   - `SmbE2ETest` : écran Réseau → ajouter un serveur, tester, enregistrer, envoyer un fichier dans le partage,
     le rapatrier dans un dossier du téléphone, retirer le serveur ; mauvais mot de passe. Samba tourne sur le runner
     et l'émulateur le voit en `10.0.2.2` (argument d'instrumentation `smbHost`).
+  - `Lot31E2ETest` : corbeille (mettre puis restaurer, supprimer définitivement, vider), renommage en masse,
+    épingler un dossier sur l'accueil, éditeur de texte (modifier, enregistrer), images (balayer), PDF, audio,
+    extraire l'APK de Kanal depuis le gestionnaire d'apps.
   - Rapport : artefact `tests-e2e` et pré-release `e2e-buildN`.
 - Les tests trouvent les éléments par leur texte et leurs descriptions d'accessibilité : changer un libellé = mettre à jour le test.
 
@@ -64,6 +72,10 @@ be.kanal.files
 │   ├── Tools.kt             Analyzer (espace par type et par dossier), Duplicates, Junk (fichiers inutiles)
 │   ├── Archives.kt          ZIP (zip4j, AES-256), 7z / TAR.GZ (Commons Compress + xz), RAR 4 (junrar) : lister, extraire, créer
 │   ├── Smb.kt               SmbServer, SmbRepo (jcifs-ng, SMB 2 et 3), LanScanner (port 445 sur le /24)
+│   ├── Trash.kt             TrashStore : `.KanalTrash` par volume + index.json, restauration, purge à 30 jours
+│   ├── BulkRename.kt        Règles de renommage en masse, aperçu, conflits, application en deux temps
+│   ├── TextDoc.kt           Lecture / écriture de texte (encodage, BOM, fins de ligne conservés)
+│   ├── Apps.kt              InstalledApp, ApkExport (APK ou .apks)
 │   └── Prefs.kt             SharedPreferences : affichage, configuration du serveur, serveurs SMB enregistrés
 ├── server/
 │   ├── TransferService.kt   Foreground service (type specialUse) : démarre FTP et SFTP, Wi-Fi lock, wake lock
@@ -77,10 +89,15 @@ be.kanal.files
 │   │                        sélection, presse-papiers (copier, extraire, envoyer, rapatrier), compresser, mot de passe
 │   ├── tools/               Analyse (anneau), Doublons, Nettoyage
 │   ├── network/             Réseau local : serveurs SMB, appareils trouvés, formulaire d'ajout
+│   ├── trash/               Corbeille
+│   ├── rename/              Renommage en masse
+│   ├── viewer/              Visionneuses : images (zoom, diaporama), éditeur de texte, PDF (PdfRenderer), audio/vidéo (Media3)
+│   ├── apps/                Gestionnaire d'apps
 │   ├── transfer/            Transfert Wi-Fi (arrêté / actif) et réglages du serveur
 │   ├── components/          Composants partagés (tuiles, boutons, cartes, interrupteurs)
 │   └── theme/               Couleurs, typo, icônes
-└── util/Util.kt             Formats français (tailles, dates), intents (ouvrir, partager), autorisations
+├── util/Util.kt             Formats français (tailles, dates), intents (ouvrir, partager), autorisations
+└── util/Media.kt            DeviceTrash, MediaScan (prévenir la galerie), TakenDates (EXIF / métadonnées vidéo)
 ```
 
 ## Feuille de route
@@ -107,16 +124,21 @@ be.kanal.files
 - [x] Partages SMB du réseau local (jcifs-ng, SMB 2/3) : découverte, connexion, copie dans les deux sens
 
 ### Phase 3 — confort et connexions
-- [ ] Corbeille Kanal (30 jours) avant suppression définitive, restauration à l'emplacement d'origine
+Livrée par lots (un APK par lot, avec ses tests).
+
+Lot 1 — v0.3 :
+- [x] Corbeille Kanal (30 jours) avant suppression définitive, restauration à l'emplacement d'origine
+- [x] Favoris épinglés sur l'accueil (les onglets viendront avec le double volet)
+- [x] Visionneuses intégrées : images (zoom, balayage, diaporama), audio et vidéo (Media3), PDF, texte et éditeur de texte
+- [x] Gestionnaire d'apps : extraire l'APK (ou .apks) d'une app installée, partager, infos, désinstaller
+- [x] Renommage en masse (motifs, numérotation, dates EXIF), utile pour les photos de chantier
+
+Lots suivants :
 - [ ] Cloud : Google Drive, OneDrive, Dropbox, WebDAV (Nextcloud) comme des volumes de l'explorateur
-- [ ] Double volet (tablette, paysage, ou deux fenêtres) avec glisser-déposer entre les volets
-- [ ] Onglets et favoris épinglés sur l'accueil
+- [ ] Double volet (tablette, paysage, ou deux fenêtres) avec glisser-déposer entre les volets, onglets
 - [ ] Client FTP / SFTP vers d'autres serveurs (NAS, VPS), connexions enregistrées
 - [ ] Serveur HTTP : page web pour envoyer et recevoir depuis n'importe quel navigateur, avec QR code
-- [ ] Visionneuses intégrées : images (zoom, diaporama), vidéo, audio, PDF, texte et éditeur de texte
-- [ ] Gestionnaire d'apps : extraire l'APK d'une app installée, partager, désinstaller
 - [ ] Coffre chiffré (AES, déverrouillage biométrique)
-- [ ] Renommage en masse (motifs, numérotation, dates EXIF), utile pour les photos de chantier
 - [ ] Clé SSH pour le SFTP, démarrage auto sur un Wi-Fi choisi, envoi au PC par « Partager vers Kanal »
 - [ ] Traductions néerlandais, anglais et turc (passer les textes dans `strings.xml`)
 - [ ] Widget d'accueil (espace libre, bouton serveur) et tuile de réglages rapides

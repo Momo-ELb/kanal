@@ -5,6 +5,8 @@ des fichiers entre le téléphone et le PC sur le Wi-Fi local (FileZilla, WinSCP
 
 Depuis la 0.2 : analyse du stockage, doublons, nettoyage, archives (ZIP, 7z, TAR.GZ, RAR 4, mot de passe)
 et partages **SMB** du réseau local (PC Windows, Mac, NAS).
+Depuis la 0.3 : corbeille (30 jours), renommage en masse, favoris sur l'accueil, visionneuses intégrées
+(photos, texte avec éditeur, PDF, audio et vidéo) et gestionnaire d'apps (extraire un APK).
 
 - Écrans de référence (Claude Design) : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 - Feuille de route des phases 2 et 3 : `CLAUDE.md`
@@ -47,5 +49,5 @@ Android Studio Ladybug ou plus récent, JDK 17 :
 ## Bibliothèques
 
 Jetpack Compose, Coil 3, Apache FtpServer 1.2, Apache MINA SSHD 2.14, BouncyCastle,
-zip4j, Apache Commons Compress + XZ for Java, junrar, jcifs-ng.
+zip4j, Apache Commons Compress + XZ for Java, junrar, jcifs-ng, AndroidX Media3, ExifInterface.
 Polices Inter, Space Grotesk et JetBrains Mono (licence SIL OFL, voir `licenses/`).

@@ -133,8 +133,12 @@ object Intents {
         }
     }
 
-    fun toast(context: Context, text: String) {
-        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    /** Toast affiché sur le fil principal, d'où qu'on l'appelle (coroutines, threads d'E/S). */
+    fun toast(context: Context, text: String, long: Boolean = false) {
+        val app = context.applicationContext
+        val show = { Toast.makeText(app, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show() }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) show()
+        else android.os.Handler(android.os.Looper.getMainLooper()).post(show)
     }
 }
 

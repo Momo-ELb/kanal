@@ -274,8 +274,10 @@ class Lot31E2ETest {
         compose.waitForText("Par toi", substring = true, timeout = 20_000)
         compose.onNodeWithContentDescription("Rechercher une app").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("Kanal")
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Kanal") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodes(hasText("Kanal") and hasClickAction()).onFirst().performClick()
+        // La ligne de l'app (et pas le champ de recherche, qui contient aussi « Kanal »)
+        val row = hasText("Kanal") and hasClickAction() and !hasSetTextAction()
+        compose.waitUntil(10_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(row).onFirst().performClick()
         compose.waitForText("Extraire l’APK")
         compose.onNode(clickable("Extraire l’APK")).performClick()
         compose.waitUntil(20_000) { out.listFiles()?.any { it.name.startsWith("Kanal_") && it.length() > 100_000 } == true }
