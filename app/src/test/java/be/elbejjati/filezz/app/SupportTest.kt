@@ -49,7 +49,7 @@ class SupportTest {
         assertTrue(SupportTips.purchaseStarted(ready, launched = false).failed)
     }
 
-    @Test fun `paiement en attente puis confirme : merci`() {
+    @Test fun `paiement en attente puis confirme puis merci`() {
         val ready = SupportTips.loaded(SupportTips.State(), ok = true, tips = listOf(small, large))
         val pending = SupportTips.purchasePending(ready)
         assertTrue(pending.pending)
