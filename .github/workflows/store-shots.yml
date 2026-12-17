@@ -31,6 +31,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build APKs
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      # Serveurs réels pour l'écran Connexions (l'émulateur les voit en 10.0.2.2).
+      - name: Serveurs Samba et WebDAV
+        run: |
+          .github/scripts/samba.sh
+          .github/scripts/webdav.sh
       - name: Captures sur téléphone (Android 14)
         uses: reactivecircus/android-emulator-runner@v2
         with:

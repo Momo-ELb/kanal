@@ -42,12 +42,13 @@ import java.io.File
  * Captures de la fiche Google Play, une langue par passage (workflow `store-shots.yml`, argument `shots`) :
  * 1) `StoreShotsSetup` enregistre la langue et prépare des fichiers de démonstration (sans ouvrir l'app),
  * 2) `StoreShotsTest`, lancé dans un nouveau processus, ouvre Filezz dans cette langue et prend les captures
- *    dans `/sdcard/.FilezzShots/<langue>/` (dossier caché : il ne paraît pas sur les captures). Ignorés par les tests E2E ordinaires.
+ *    dans `Android/data/be.elbejjati.filezz.app/files/shots/<langue>/`. Ignorés par les tests E2E ordinaires.
  */
 private val args get() = InstrumentationRegistry.getArguments()
 private val shotsLang: String? get() = args.getString("shots")
 private val ctx get() = InstrumentationRegistry.getInstrumentation().targetContext
-private val shotsRoot get() = File(Environment.getExternalStorageDirectory(), ".FilezzShots")
+/** Dans l'espace de l'app (Android/data) : ni l'explorateur ni l'analyse ne le montrent sur les captures. */
+private val shotsRoot get() = ctx.getExternalFilesDir("shots")!!
 
 @RunWith(AndroidJUnit4::class)
 class StoreShotsSetup {
@@ -73,12 +74,14 @@ class StoreShotsSetup {
             password = "Kx7p-2Qam"
             rootPath = Storage.internalRoot.absolutePath
             backup = BackupConfig()
+            // Connexions réelles pour que la liste affiche « en ligne » : le serveur de Filezz lui-même (FTP, SFTP, démarré
+            // à la capture 3) et, sur le runner (10.0.2.2), Samba et WebDAV lancés par le workflow.
             remotes = listOf(
-                RemoteConn(type = ConnType.SFTP, label = "PC", host = "192.168.1.20", user = "alex"),
-                RemoteConn(type = ConnType.WEBDAV, label = "Nextcloud", host = "cloud.example.com", user = "alex"),
-                RemoteConn(type = ConnType.FTP, label = "Raspberry Pi", host = "192.168.1.30", port = 21, user = "pi"),
+                RemoteConn(type = ConnType.SFTP, label = "PC", host = "127.0.0.1", port = 2222, user = "filezz", password = "Kx7p-2Qam"),
+                RemoteConn(type = ConnType.WEBDAV, label = "Nextcloud", host = "10.0.2.2", port = 8081, secure = false, user = "filezz", password = "filezz-dav"),
+                RemoteConn(type = ConnType.FTP, label = "Raspberry Pi", host = "127.0.0.1", port = 2121, user = "filezz", password = "Kx7p-2Qam"),
             )
-            smbServers = listOf(SmbServer(label = "NAS", host = "192.168.1.10", user = "alex"))
+            smbServers = listOf(SmbServer(label = "NAS", host = "10.0.2.2", user = "filezz", password = "filezz-smb"))
         }
         demoFiles()
     }
@@ -207,6 +210,7 @@ class StoreShotsTest {
         step("connections") {
             tap(tr("Connexions"))
             compose.waitForText("Nextcloud", timeout = 15_000)
+            compose.waitUntil(40_000) { !has(tr("Connexion…")) }
             shot("5-connections")
             back()
         }

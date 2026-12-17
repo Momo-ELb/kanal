@@ -32,5 +32,5 @@ for l in fr en nl tr ru ar pt es it; do
   adb shell am instrument -w -e shots "$l" -e class be.elbejjati.filezz.app.StoreShotsTest "$RUNNER" | grep -E "OK|FAIL|Error|at be\.|Exception|Tests run" | head -8
 done
 rm -rf "$OUT"; mkdir -p "$OUT"
-adb pull /sdcard/.FilezzShots/. "$OUT/"
+adb pull /sdcard/Android/data/be.elbejjati.filezz.app/files/shots/. "$OUT/"
 find "$OUT" -name '*.png' | sort
