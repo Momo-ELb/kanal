@@ -48,6 +48,12 @@ arrive avec ses tests (intégration + parcours E2E).
     jeton obligatoire (fichiers, télécommande, fin d'envoi), touches inconnues refusées, garde-fous des opérations
     à distance (racine, sortie du dossier, dossier dans lui-même, nom existant), appareil retiré = accès coupé.
     Dans `RemoteFsTest` : le parcours complet contre un autre Kanal appairé (`KanalLinkFs`), dossier d'arrivée.
+  - `Lot34Test` (phase 3, lot 4) — `QsCryptoTest` : HKDF contre le vecteur 1 de la RFC 5869, sels SHA256("D2D") et
+    SHA256("SecureMessage"), code à 4 chiffres (valeurs connues), nom de service mDNS et « endpoint info ».
+    `QuickShareReceiverTest` : le vrai récepteur contre `QuickShareTestSender` (`src/sharedTest`, l'expéditeur d'Android
+    refait d'après le protocole) : accepter (fichiers identiques, accents, fichier vide, code identique, keep-alive,
+    déconnexion), noms déjà pris et noms dangereux, refuser, annulation en cours (partiel supprimé), engagement UKEY2
+    non tenu, texte et lien, deux envois en parallèle.
   - `Lot31Test` (phase 3, lot 1) — `TrashTest` : mettre à la corbeille, index qui survit au redémarrage, restaurer
     (dossier recréé, sans écraser), supprimer définitivement, vider, purge à 30 jours, une corbeille par volume,
     le nettoyage n'y touche pas. `BulkRenameTest` : jetons {nom} {n} {date} {heure} {dossier}, remplacer, conflits
@@ -75,9 +81,12 @@ arrive avec ses tests (intégration + parcours E2E).
   - `Lot33E2ETest` : l'émulateur s'appaire avec lui-même (127.0.0.1) : code affiché par « Appairer un appareil »,
     saisie par Connexions › adresse, parcourir l'appareil, télécommande (« Accueil » reçue et appliquée), envoi depuis
     l'explorateur (Plus › Envoyer vers…) avec la bannière « fichier reçu » et « Ouvrir », retrait ; code faux refusé.
+  - `Lot34E2ETest` : Quick Share : annonce mDNS trouvée sur le réseau (nom de l'appareil), envoi par
+    `QuickShareTestSender` → dialogue (nom, code) → Accepter → fichiers sur le disque → bannière « reçus » → Ouvrir ;
+    Refuser.
   - `TvE2ETest` (job `e2e-tv`, émulateur Android TV 11) : lanceur leanback et bannière, navigation à gauche,
     double volet par défaut, focus au D-pad, transfert avec QR code, appairage d'un téléphone puis télécommande
-    (« Fichiers », D-pad, « Accueil »). Ignoré sur téléphone.
+    (« Fichiers », D-pad, « Accueil »), Quick Share accepté avec la touche OK. Ignoré sur téléphone.
   - Rapport : artefact `tests-e2e`, pré-releases `e2e-buildN` et `e2e-tv-buildN`.
 - Les tests trouvent les éléments par leur texte et leurs descriptions d'accessibilité : changer un libellé = mettre à jour le test.
 
@@ -114,6 +123,12 @@ be.kanal.files
 │   ├── LinkHub.kt           Kanal Link côté Android : identité, événements (touches, fichiers reçus + notification),
 │   │                        annonce et recherche sur le Wi-Fi (NSD « _kanal._tcp »)
 │   └── ServerState.kt       StateFlow partagé (clients connectés, activité), détection de l'IP locale
+├── quickshare/              Réception Quick Share (protocole Nearby Share de Google, refait d'après NearDrop)
+│   ├── QsCrypto.kt          UKEY2 (P-256, SHA-512), HKDF, SecureMessage (AES-256-CBC + HMAC), code à 4 chiffres
+│   ├── QsProtocol.kt        mDNS « _FC9F5ED42C8A._tcp », endpoint info, trames TCP, keep-alive, charges « bytes »
+│   ├── QuickShareReceiver.kt Récepteur (JVM pur) : demande → UKEY2 → canal chiffré → présentation → accord → fichiers
+│   └── QuickShareHub.kt     Côté Android : annonce NSD, dialogue / notification Accepter-Refuser, Download/Quick Share
+│                            (protos dans `src/main/proto`, classes « lite » générées par le plugin protobuf)
 ├── ui/
 │   ├── KanalRoot.kt         Accueil / Fichiers / Transfert (barre du bas, ou à gauche sur TV et grand écran), écrans
 │   │                        plein écran (Overlay), écran d'autorisation (commande adb si la TV n'a pas l'écran)
@@ -128,6 +143,7 @@ be.kanal.files
 │   ├── rename/              Renommage en masse
 │   ├── viewer/              Visionneuses : images (zoom, diaporama), éditeur de texte, PDF (PdfRenderer), audio/vidéo (Media3)
 │   ├── apps/                Gestionnaire d'apps
+│   ├── quickshare/          Dialogue « X veut t'envoyer… » (code, Accepter au focus) et progression
 │   ├── link/                Kanal Link : « Appairer un appareil » (code), appareil appairé (envoyer, parcourir),
 │   │                        télécommande, feuille « Envoyer vers… » ; `ShareActivity` pour « Partager › Envoyer avec Kanal »
 │   ├── transfer/            Transfert Wi-Fi (arrêté / actif) et réglages du serveur
@@ -187,6 +203,13 @@ Lot 3 — v0.5 : connexion directe téléphone ↔ TV (Kanal Link)
 - [x] Parcourir la TV depuis le téléphone (et inversement) : l'appareil appairé est une connexion de type KANAL
 - [x] Télécommande : D-pad, OK, Retour, Accueil, Fichiers, Transfert (pilote Kanal, pas les autres apps)
 - [x] Retirer un appareil coupe son accès
+
+Lot 4 — v0.6 : recevoir par Quick Share
+- [x] Kanal (sur la TV, ou tout appareil où on l'active) apparaît dans le Quick Share des téléphones Android du même
+      Wi-Fi, sans rien installer sur le téléphone (visibilité « Tout le monde » chez l'expéditeur)
+- [x] Demande avec nom, fichiers, taille et code à comparer ; Accepter / Refuser (dialogue, ou notification)
+- [x] Fichiers, texte et liens ; arrivée dans Download/Quick Share, bannière « Ouvrir », annulation des deux côtés
+- [ ] Pas encore : envoyer depuis Kanal vers Quick Share, Wi-Fi Direct (sans box), mode « Contacts » (comptes Google)
 
 Lots suivants :
 - [ ] Démarrage automatique du serveur sur la TV (au lancement de Kanal ou au démarrage de la TV) pour qu'elle soit

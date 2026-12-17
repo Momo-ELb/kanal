@@ -11,6 +11,7 @@ Depuis la 0.4 : onglets et double volet avec glisser-déposer, connexions **FTP 
 page web d'envoi avec QR code (n'importe quel navigateur) et version **Android TV**.
 Depuis la 0.5 : **connexion directe téléphone ↔ TV** (Kanal Link) : appairage par code, envoi vers la TV,
 parcourir la TV depuis le téléphone, télécommande.
+Depuis la 0.6 : **recevoir par Quick Share** : la TV apparaît dans le partage des téléphones Android.
 
 - Écrans de référence (Claude Design) : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 - Feuille de route des phases 2 et 3 : `CLAUDE.md`
@@ -70,6 +71,16 @@ un fichier puis glisser vers l'autre volet, ou **Plus › Vers l'autre volet**, 
 
 La TV doit avoir Kanal ouvert avec le serveur démarré pour être joignable.
 
+## Recevoir par Quick Share
+
+Sur la TV, **Quick Share** est activé d'office (ailleurs : Transfert, carte « Quick Share »). Démarre le serveur :
+la TV apparaît dans **Partager › Quick Share** de n'importe quel téléphone Android du même Wi-Fi, sans installer Kanal
+dessus. La TV affiche « X veut t'envoyer… » avec un code à 4 chiffres (le même que sur le téléphone) : **Accepter**
+(touche OK de la télécommande) ou **Refuser**. Les fichiers arrivent dans `Download/Quick Share`.
+Si la TV n'apparaît pas, règle la visibilité Quick Share du téléphone sur « Tout le monde » pendant l'envoi.
+
+Protocole refait d'après la documentation du projet NearDrop (fichiers .proto de Google, licence Apache 2.0).
+
 ## Android TV
 
 Le même APK s'installe sur Android TV / Google TV (il apparaît dans le lanceur TV) : navigation à gauche,
@@ -88,6 +99,6 @@ Android Studio Ladybug ou plus récent, JDK 17 :
 ## Bibliothèques
 
 Jetpack Compose, Coil 3, Apache FtpServer 1.2, Apache MINA SSHD 2.14, BouncyCastle,
-zip4j, Apache Commons Compress + XZ for Java, junrar, jcifs-ng, Apache Commons Net, OkHttp, ZXing,
+zip4j, Apache Commons Compress + XZ for Java, junrar, jcifs-ng, Apache Commons Net, OkHttp, ZXing, Protocol Buffers (lite),
 AndroidX Media3, ExifInterface.
 Polices Inter, Space Grotesk et JetBrains Mono (licence SIL OFL, voir `licenses/`).
