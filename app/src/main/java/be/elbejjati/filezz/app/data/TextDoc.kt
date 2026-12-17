@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -16,11 +18,11 @@ data class TextDoc(val text: String, val charset: Charset, val bom: Boolean, val
             "UTF-16LE", "UTF-16BE" -> "UTF-16"
             "WINDOWS-1252" -> "Windows-1252"
             else -> charset.name()
-        } + if (lineSeparator == "\r\n") " · CRLF" else ""
+        } + if (lineSeparator == "\r\n") tr(" · CRLF") else ""
 }
 
-class TooLargeForEditorException(val size: Long) : IOException("Fichier trop grand pour l’éditeur")
-class BinaryFileException : IOException("Ce fichier n’est pas du texte")
+class TooLargeForEditorException(val size: Long) : IOException(tr("Fichier trop grand pour l’éditeur"))
+class BinaryFileException : IOException(tr("Ce fichier n’est pas du texte"))
 
 object TextDocs {
     /** Au-delà, l'éditeur propose d'ouvrir le fichier dans une autre app. */

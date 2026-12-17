@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import jcifs.CIFSContext
 import jcifs.config.PropertyConfiguration
 import jcifs.context.BaseContext
@@ -126,11 +128,11 @@ object SmbRepo {
         val names = chain.map { it::class.java.simpleName }
         val text = chain.mapNotNull { it.message }.joinToString(" ").lowercase()
         return when {
-            "SmbAuthException" in names || "logon failure" in text || "access is denied" in text -> "Utilisateur ou mot de passe refusé"
-            "UnknownHostException" in names || "unknown host" in text -> "Adresse introuvable"
+            "SmbAuthException" in names || tr("logon failure") in text || tr("access is denied") in text -> tr("Utilisateur ou mot de passe refusé")
+            "UnknownHostException" in names || tr("unknown host") in text -> tr("Adresse introuvable")
             "SocketTimeoutException" in names || "ConnectException" in names || "NoRouteToHostException" in names ||
-                "failed to connect" in text || "timed out" in text -> "Serveur injoignable"
-            else -> chain.lastOrNull()?.message?.take(120) ?: "Connexion impossible"
+                tr("failed to connect") in text || tr("timed out") in text -> tr("Serveur injoignable")
+            else -> chain.lastOrNull()?.message?.take(120) ?: tr("Connexion impossible")
         }
     }
 

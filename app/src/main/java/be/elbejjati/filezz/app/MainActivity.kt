@@ -23,6 +23,10 @@ class MainActivity : FragmentActivity() {
     /** Onglet ou dossier demandé (notification, télécommande), consommé par l'interface. */
     val requestedTab = mutableStateOf<String?>(null)
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(be.elbejjati.filezz.app.util.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

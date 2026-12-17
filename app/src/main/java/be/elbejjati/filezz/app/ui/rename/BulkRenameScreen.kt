@@ -1,5 +1,8 @@
 package be.elbejjati.filezz.app.ui.rename
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -99,24 +102,24 @@ fun BulkRenameScreen(files: List<File>, onBack: () -> Unit, onDone: () -> Unit) 
     val problems = plans.count { it.problem != null }
     val changes = plans.count { it.changed && it.problem == null }
     val folder = files.firstOrNull()?.parentFile?.name ?: ""
-    val noun = if (files.all { be.elbejjati.filezz.app.data.Kinds.of(it.name, it.isDirectory) == be.elbejjati.filezz.app.data.Kind.IMAGE }) "photos" else "éléments"
+    val noun = if (files.all { be.elbejjati.filezz.app.data.Kinds.of(it.name, it.isDirectory) == be.elbejjati.filezz.app.data.Kind.IMAGE }) "photos" else tr("éléments")
 
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding().imePadding()) {
-        ToolHeader("Renommer ${files.size} $noun", folder, onBack)
+        ToolHeader(tr("Renommer %1\$s %2\$s", files.size, noun), folder, onBack)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             item {
                 KCard(Modifier.padding(top = 8.dp).fillMaxWidth(), padding = 16.dp) {
-                    Segmented(listOf(RenameMode.PATTERN to "Motif", RenameMode.REPLACE to "Remplacer"), mode) { mode = it }
+                    Segmented(listOf(RenameMode.PATTERN to tr("Motif"), RenameMode.REPLACE to tr("Remplacer")), mode) { mode = it }
                     Spacer(Modifier.height(14.dp))
                     if (mode == RenameMode.PATTERN) {
-                        Field("Nouveau nom", pattern, { pattern = it })
+                        Field(tr("Nouveau nom"), pattern, { pattern = it })
                         Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             BulkRename.TOKENS.forEach { token ->
                                 val used = pattern.text.contains(token)
                                 Box(
                                     Modifier.height(32.dp).clip(RoundedCornerShape(10.dp)).background(if (used) k.accentSoft else k.surface)
                                         .border(1.dp, if (used) k.accent else k.border, RoundedCornerShape(10.dp))
-                                        .clickable(role = Role.Button, onClickLabel = "Insérer $token") {
+                                        .clickable(role = Role.Button, onClickLabel = tr("Insérer %1\$s", token)) {
                                             val t = pattern.text
                                             val at = pattern.selection.end.coerceIn(0, t.length)
                                             val next = t.substring(0, at) + token + t.substring(at)
@@ -126,37 +129,37 @@ fun BulkRenameScreen(files: List<File>, onBack: () -> Unit, onDone: () -> Unit) 
                                 ) { Text(token, style = KType.small.copy(fontFamily = KType.mono.fontFamily), color = if (used) k.accentInk else k.ink2) }
                             }
                         }
-                        Text("{n} : numéro · {date} : 2026-11-02 · {heure} : 14-15-30 · l’extension est gardée", style = KType.meta, color = k.ink3, modifier = Modifier.padding(top = 8.dp))
+                        Text(tr("{n} : numéro · {date} : 2026-11-02 · {heure} : 14-15-30 · l’extension est gardée"), style = KType.meta, color = k.ink3, modifier = Modifier.padding(top = 8.dp))
                         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.weight(1f)) { SmallField("Commencer à", start) { start = it.filter(Char::isDigit).take(6) } }
-                            Box(Modifier.weight(1f)) { SmallField("Chiffres", digits) { digits = it.filter(Char::isDigit).take(1) } }
+                            Box(Modifier.weight(1f)) { SmallField(tr("Commencer à"), start) { start = it.filter(Char::isDigit).take(6) } }
+                            Box(Modifier.weight(1f)) { SmallField(tr("Chiffres"), digits) { digits = it.filter(Char::isDigit).take(1) } }
                         }
                         Row(
                             Modifier.padding(top = 12.dp).fillMaxWidth().clickable(role = Role.Switch) { exif = !exif },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("Date de prise de vue", style = KType.labelStrong, color = k.ink)
-                                Text("Lue dans les photos (EXIF), sinon date du fichier", style = KType.meta, color = k.ink3)
+                                Text(tr("Date de prise de vue"), style = KType.labelStrong, color = k.ink)
+                                Text(tr("Lue dans les photos (EXIF), sinon date du fichier"), style = KType.meta, color = k.ink3)
                             }
                             KSwitch(exif, { exif = it })
                         }
                     } else {
-                        TextField2("Rechercher", find) { find = it }
+                        TextField2(tr("Rechercher"), find) { find = it }
                         Spacer(Modifier.height(10.dp))
-                        TextField2("Remplacer par", replace) { replace = it }
-                        Text("Sans tenir compte des majuscules · l’extension est gardée", style = KType.meta, color = k.ink3, modifier = Modifier.padding(top = 8.dp))
+                        TextField2(tr("Remplacer par"), replace) { replace = it }
+                        Text(tr("Sans tenir compte des majuscules · l’extension est gardée"), style = KType.meta, color = k.ink3, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
             }
             item {
                 Row(Modifier.padding(top = 18.dp, bottom = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Aperçu", style = KType.section, color = k.ink, modifier = Modifier.weight(1f))
+                    Text(tr("Aperçu"), style = KType.section, color = k.ink, modifier = Modifier.weight(1f))
                     Text(
                         when {
-                            problems > 0 -> "$problems conflit${if (problems > 1) "s" else ""}"
-                            changes == 0 -> "Aucun changement"
-                            else -> "Aucun conflit"
+                            problems > 0 -> tr("%1\$s conflit%2\$s", problems, if (problems > 1) "s" else "")
+                            changes == 0 -> tr("Aucun changement")
+                            else -> tr("Aucun conflit")
                         },
                         style = KType.smallStrong, color = if (problems > 0) k.dangerInk else if (changes == 0) k.ink3 else k.okInk,
                     )
@@ -175,12 +178,12 @@ fun BulkRenameScreen(files: List<File>, onBack: () -> Unit, onDone: () -> Unit) 
                             if (p.problem != null) Text(p.problem, style = KType.meta, color = k.dangerInk)
                         }
                     }
-                    if (plans.size > 200) Text("et ${plans.size - 200} autres…", style = KType.meta, color = k.ink3, modifier = Modifier.padding(16.dp))
+                    if (plans.size > 200) Text(tr("et %1\$s autres…", plans.size - 200), style = KType.meta, color = k.ink3, modifier = Modifier.padding(16.dp))
                 }
             }
         }
         PrimaryButton(
-            text = if (working) "Renommage…" else if (changes > 0) "Renommer $changes fichier${if (changes > 1) "s" else ""}" else "Renommer",
+            text = if (working) tr("Renommage…") else if (changes > 0) tr("Renommer %1\$s fichier%2\$s", changes, if (changes > 1) "s" else "") else tr("Renommer"),
             icon = KIcons.Rename,
             enabled = changes > 0 && problems == 0 && !working,
             onClick = {
@@ -193,7 +196,7 @@ fun BulkRenameScreen(files: List<File>, onBack: () -> Unit, onDone: () -> Unit) 
                         }
                     }
                     working = false
-                    be.elbejjati.filezz.app.util.Intents.toast(context, if (n > 1) "$n fichiers renommés" else "$n fichier renommé")
+                    be.elbejjati.filezz.app.util.Intents.toast(context, trn(n, tr("%1\$s fichier renommé", n), tr("%1\$s fichiers renommés", n)))
                     onDone()
                 }
             },

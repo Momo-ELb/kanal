@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textes système de Filezz (nom, notifications, menu Partager). Les écrans sont traduits par resources/i18n/*.json. -->
+<resources>
+    <string name="app_name">Filezz</string>
+    <string name="channel_server">Wi-Fi sunucusu</string>
+    <string name="channel_server_desc">FTP / SFTP sunucusunun çalıştığını gösterir</string>
+    <string name="channel_received">Alınan dosyalar</string>
+    <string name="channel_received_desc">Eşlenmiş bir Filezz cihazından gönderilen dosyalar</string>
+    <string name="share_to_filezz">Filezz ile gönder</string>
+</resources>

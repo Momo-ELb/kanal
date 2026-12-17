@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.content.Context
 import android.os.Build
 import android.os.Environment
@@ -24,14 +26,14 @@ object Storage {
 
     fun volumes(context: Context): List<Volume> {
         val out = ArrayList<Volume>()
-        stat("Stockage interne", internalRoot, false)?.let { out += it }
+        stat(tr("Stockage interne"), internalRoot, false)?.let { out += it }
         val seen = mutableSetOf(internalRoot.absolutePath)
         val sm = context.getSystemService(StorageManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             sm?.storageVolumes?.forEach { v ->
                 val dir = v.directory ?: return@forEach
                 if (v.isPrimary || !seen.add(dir.absolutePath)) return@forEach
-                val label = v.getDescription(context) ?: "Carte SD"
+                val label = v.getDescription(context) ?: tr("Carte SD")
                 stat(label, dir, v.isRemovable)?.let { out += it }
             }
         } else {
@@ -42,7 +44,7 @@ object Storage {
                 if (idx <= 0) return@forEach
                 val root = File(path.substring(0, idx))
                 if (!seen.add(root.absolutePath)) return@forEach
-                val label = sm?.getStorageVolume(root)?.getDescription(context) ?: "Carte SD"
+                val label = sm?.getStorageVolume(root)?.getDescription(context) ?: tr("Carte SD")
                 stat(label, root, true)?.let { out += it }
             }
         }
@@ -61,5 +63,5 @@ object Storage {
             .maxByOrNull { it.root.absolutePath.length }
     }
 
-    fun shortLabel(v: Volume): String = if (!v.removable && v.root == internalRoot) "Interne" else v.label
+    fun shortLabel(v: Volume): String = if (!v.removable && v.root == internalRoot) tr("Interne") else v.label
 }

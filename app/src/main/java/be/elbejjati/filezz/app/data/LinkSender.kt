@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -50,11 +52,11 @@ object LinkSender {
             }
             val n = name?.takeIf { it.isNotBlank() } ?: "fichier-${i + 1}"
             if (size >= 0) {
-                Source(n, size, 0L, { cr.openInputStream(uri) ?: error("Lecture impossible : $n") })
+                Source(n, size, 0L, { cr.openInputStream(uri) ?: error(tr("Lecture impossible : %1\$s", n)) })
             } else {
                 // Taille inconnue : copie d'abord dans le cache (Filezz annonce toujours la taille de l'envoi).
                 val tmp = File(context.cacheDir, "share-${System.nanoTime()}-$n")
-                cr.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } } ?: error("Lecture impossible : $n")
+                cr.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } } ?: error(tr("Lecture impossible : %1\$s", n))
                 Source(n, tmp.length(), 0L, { tmp.inputStream() }, { tmp.delete() })
             }
         }

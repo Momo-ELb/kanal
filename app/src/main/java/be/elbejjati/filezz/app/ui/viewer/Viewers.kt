@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.viewer
 
+import be.elbejjati.filezz.app.util.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,7 +89,7 @@ internal fun ViewerHeader(title: String, subtitle: String?, onBack: () -> Unit, 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        KIconButton(KIcons.Back, "Retour", onBack, tint = k.ink)
+        KIconButton(KIcons.Back, tr("Retour"), onBack, tint = k.ink)
         Column(Modifier.weight(1f)) {
             Text(title, style = KType.title.copy(fontSize = KType.title.fontSize * 0.9f), color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -110,7 +112,7 @@ internal fun CannotShow(icon: ImageVector, title: String, text: String, file: Fi
             Text(title, style = KType.bodyStrong, color = k.ink, textAlign = TextAlign.Center)
             Text(text, style = KType.small, color = k.ink3, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(20.dp))
-            PrimaryButton("Ouvrir avec une autre app", { Intents.open(context, file, chooser = true) }, modifier = Modifier.width(280.dp), icon = KIcons.External, height = 48.dp)
+            PrimaryButton(tr("Ouvrir avec une autre app"), { Intents.open(context, file, chooser = true) }, modifier = Modifier.width(280.dp), icon = KIcons.External, height = 48.dp)
         }
     }
 }

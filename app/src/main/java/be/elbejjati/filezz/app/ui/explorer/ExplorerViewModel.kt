@@ -1,5 +1,8 @@
 package be.elbejjati.filezz.app.ui.explorer
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import android.app.Application
 import be.elbejjati.filezz.app.data.ArchiveFormat
 import be.elbejjati.filezz.app.data.Archives
@@ -134,7 +137,7 @@ data class ExplorerUi(
             is Source.Cat -> s.category.label
             is Source.Folder -> volumes.firstOrNull { it.root == s.dir }?.label ?: s.dir.name.ifEmpty { "/" }
             is Source.Archive -> if (s.inner.isEmpty()) s.file.name else s.inner.substringAfterLast('/')
-            is Source.Remote -> if (s.path.isEmpty()) conn?.label ?: "Serveur" else s.path.substringAfterLast('/')
+            is Source.Remote -> if (s.path.isEmpty()) conn?.label ?: tr("Serveur") else s.path.substringAfterLast('/')
         }
 
     val crumbs: List<Crumb>
@@ -155,8 +158,8 @@ data class ExplorerUi(
             }
             is Source.Remote -> {
                 val out = arrayListOf(
-                    Crumb("Connexions", null, CrumbKind.NETWORK),
-                    Crumb(conn?.label ?: "Serveur", Source.Remote(s.connId, ""), CrumbKind.SERVER),
+                    Crumb(tr("Connexions"), null, CrumbKind.NETWORK),
+                    Crumb(conn?.label ?: tr("Serveur"), Source.Remote(s.connId, ""), CrumbKind.SERVER),
                 )
                 var acc = ""
                 s.path.split('/').filter { it.isNotEmpty() }.forEach { part ->
@@ -239,7 +242,7 @@ class ExplorerViewModel(private val app: Application) {
         }
     }
 
-    private fun fs(id: String): RemoteFs = prefs.remoteFs(id) ?: error("Connexion introuvable")
+    private fun fs(id: String): RemoteFs = prefs.remoteFs(id) ?: error(tr("Connexion introuvable"))
 
     // --- Chargement -------------------------------------------------------------------------------
 
@@ -385,24 +388,24 @@ class ExplorerViewModel(private val app: Application) {
         if (item.origin != Origin.LOCAL || !item.isDir) return
         if (prefs.isFavorite(item.path)) {
             prefs.removeFavorite(item.path)
-            toast("« ${item.name} » retiré des favoris")
+            toast(tr("« %1\$s » retiré des favoris", item.name))
         } else {
             prefs.addFavorite(item.path)
-            toast("« ${item.name} » épinglé sur l’accueil")
+            toast(tr("« %1\$s » épinglé sur l’accueil", item.name))
         }
         _ui.update { it.copy(favorites = prefs.favorites.toSet()) }
     }
 
     private fun cacheDir(name: String): File = File(app.cacheDir, name).apply { mkdirs() }
 
-    private fun openFromArchive(archive: File, item: FileItem) = runOp("Ouverture", archive) { progress ->
+    private fun openFromArchive(archive: File, item: FileItem) = runOp(tr("Ouverture"), archive) { progress ->
         val dest = cacheDir("archive-open/${archive.name.hashCode()}")
         Archives.extract(archive, dest, passwords[archive.absolutePath], only = setOf(item.ref), onProgress = progress)
         _ui.update { it.copy(openFile = File(dest, item.ref)) }
         null
     }
 
-    private fun openFromRemote(connId: String, item: FileItem) = runOp("Téléchargement") { progress ->
+    private fun openFromRemote(connId: String, item: FileItem) = runOp(tr("Téléchargement")) { progress ->
         val dest = cacheDir("remote-open/$connId")
         File(dest, item.name).delete()
         var done = 0L
@@ -490,7 +493,7 @@ class ExplorerViewModel(private val app: Application) {
     /** Colle le presse-papiers ici. */
     fun paste() {
         val clip = KClipboard.clip.value ?: return
-        if (!_ui.value.canPasteHere) { toast("Ouvre un dossier pour y coller"); return }
+        if (!_ui.value.canPasteHere) { toast(tr("Ouvre un dossier pour y coller")); return }
         KClipboard.clip.value = null
         receive(clip)
     }
@@ -502,20 +505,20 @@ class ExplorerViewModel(private val app: Application) {
      */
     fun receive(clip: Clip) {
         val s = _ui.value
-        if (!s.canPasteHere) { toast("Ouvre un dossier pour y déposer des éléments"); return }
+        if (!s.canPasteHere) { toast(tr("Ouvre un dossier pour y déposer des éléments")); return }
         val dest = s.source
-        if (dest == clip.source && clip.move) { toast("Les éléments sont déjà dans ce dossier"); return }
+        if (dest == clip.source && clip.move) { toast(tr("Les éléments sont déjà dans ce dossier")); return }
         val verb = when {
-            clip.extractAll != null || clip.source is Source.Archive -> "Extraction"
-            clip.source is Source.Remote && dest is Source.Folder -> "Téléchargement"
-            dest is Source.Remote && clip.source !is Source.Remote -> "Envoi"
-            clip.move -> "Déplacement"
-            else -> "Copie"
+            clip.extractAll != null || clip.source is Source.Archive -> tr("Extraction")
+            clip.source is Source.Remote && dest is Source.Folder -> tr("Téléchargement")
+            dest is Source.Remote && clip.source !is Source.Remote -> tr("Envoi")
+            clip.move -> tr("Déplacement")
+            else -> tr("Copie")
         }
         runOp(verb, (clip.source as? Source.Archive)?.file) { progress ->
             val n = when (val from = clip.source) {
                 is Source.Archive -> {
-                    val target = (dest as? Source.Folder)?.dir ?: error("Extrais l’archive dans un dossier du téléphone")
+                    val target = (dest as? Source.Folder)?.dir ?: error(tr("Extrais l’archive dans un dossier du téléphone"))
                     val pw = passwords[from.file.absolutePath]
                     if (clip.extractAll != null) {
                         val out = FileOps.uniqueTarget(target, ArchiveFormat.baseName(from.file.name))
@@ -582,11 +585,11 @@ class ExplorerViewModel(private val app: Application) {
                 }
             }
             when (verb) {
-                "Extraction" -> "${plural(n, "fichier")} extrait${if (n > 1) "s" else ""}"
-                "Téléchargement" -> "${plural(n)} téléchargé${if (n > 1) "s" else ""}"
-                "Envoi" -> "${plural(n)} envoyé${if (n > 1) "s" else ""} sur « ${s.title} »"
-                "Déplacement" -> "${plural(n)} déplacé${if (n > 1) "s" else ""}"
-                else -> "${plural(n)} copié${if (n > 1) "s" else ""}"
+                tr("Extraction") -> tr("%1\$s extrait%2\$s", plural(n, files = true), if (n > 1) "s" else "")
+                tr("Téléchargement") -> tr("%1\$s téléchargé%2\$s", plural(n), if (n > 1) "s" else "")
+                tr("Envoi") -> tr("%1\$s envoyé%2\$s sur « %3\$s »", plural(n), if (n > 1) "s" else "", s.title)
+                tr("Déplacement") -> tr("%1\$s déplacé%2\$s", plural(n), if (n > 1) "s" else "")
+                else -> tr("%1\$s copié%2\$s", plural(n), if (n > 1) "s" else "")
             }
         }
     }
@@ -594,26 +597,26 @@ class ExplorerViewModel(private val app: Application) {
     /** Filezz Link : envoie des éléments du téléphone dans « Download/Filezz » d'un appareil appairé. */
     fun sendTo(conn: be.elbejjati.filezz.app.data.RemoteConn, items: List<FileItem>) {
         _ui.update { it.copy(selection = emptySet()) }
-        runOp("Envoi") { progress ->
+        runOp(tr("Envoi")) { progress ->
             val n = be.elbejjati.filezz.app.data.LinkSender.sendFiles(conn, items.map { it.file }) { p -> progress(p.done, p.total, p.name) }
-            "${plural(n)} envoyé${if (n > 1) "s" else ""} à « ${conn.label} »"
+            tr("%1\$s envoyé%2\$s à « %3\$s »", plural(n), if (n > 1) "s" else "", conn.label)
         }
     }
 
     /** Extrait une archive du téléphone dans un dossier du même nom, à côté d'elle. */
-    fun extractHere(archive: File) = runOp("Extraction", archive) { progress ->
+    fun extractHere(archive: File) = runOp(tr("Extraction"), archive) { progress ->
         val out = FileOps.uniqueTarget(archive.parentFile ?: Storage.internalRoot, ArchiveFormat.baseName(archive.name))
         val n = Archives.extract(archive, out, passwords[archive.absolutePath], onProgress = progress)
-        "${plural(n, "fichier")} extrait${if (n > 1) "s" else ""} dans « ${out.name} »"
+        tr("%1\$s extrait%2\$s dans « %3\$s »", plural(n, files = true), if (n > 1) "s" else "", out.name)
     }
 
     fun compress(items: List<FileItem>, name: String, format: ArchiveFormat, level: Compression, password: String?) {
-        val dir = _ui.value.currentDir ?: run { toast("Ouvre un dossier du téléphone pour compresser"); return }
+        val dir = _ui.value.currentDir ?: run { toast(tr("Ouvre un dossier du téléphone pour compresser")); return }
         _ui.update { it.copy(selection = emptySet()) }
-        runOp("Compression") { progress ->
+        runOp(tr("Compression")) { progress ->
             val dest = FileOps.uniqueTarget(dir, "${name.trim().ifEmpty { "archive" }}.${format.extension}")
             Archives.create(items.map { it.file }, dest, format, level, password?.ifEmpty { null }, progress)
-            "Archive « ${dest.name} » créée"
+            tr("Archive « %1\$s » créée", dest.name)
         }
     }
 
@@ -622,7 +625,7 @@ class ExplorerViewModel(private val app: Application) {
      * [block] reçoit la fonction de progression et renvoie le message final (ou null).
      */
     private fun runOp(label: String, archive: File? = null, block: suspend (progress: (Long, Long, String) -> Unit) -> String?) {
-        if (opJob?.isActive == true) { toast("Une opération est déjà en cours"); return }
+        if (opJob?.isActive == true) { toast(tr("Une opération est déjà en cours")); return }
         _ui.update { it.copy(op = OpProgress(label, 0f, "")) }
         opJob = scope.launch {
             var last = 0L
@@ -643,9 +646,9 @@ class ExplorerViewModel(private val app: Application) {
                         is PasswordNeededException -> {
                             val target = archive ?: (_ui.value.source as? Source.Archive)?.file
                             if (target != null) askPassword(target, e.wrong) { runOp(label, archive, block) }
-                            else toast(e.message ?: "Mot de passe requis")
+                            else toast(e.message ?: tr("Mot de passe requis"))
                         }
-                        else -> toast("Échec : ${e.message ?: e.javaClass.simpleName}")
+                        else -> toast(tr("Échec : %1\$s", e.message ?: e.javaClass.simpleName))
                     }
                 }
             load(showSpinner = false)
@@ -655,7 +658,7 @@ class ExplorerViewModel(private val app: Application) {
     fun cancelOp() {
         opJob?.cancel()
         _ui.update { it.copy(op = null) }
-        toast("Opération annulée")
+        toast(tr("Opération annulée"))
         load(showSpinner = false)
     }
 
@@ -728,13 +731,13 @@ class ExplorerViewModel(private val app: Application) {
                 }.getOrElse { 0 }
             }
             _ui.update { it.copy(selection = emptySet()) }
-            val what = if (n > 1) "$n éléments" else "1 élément"
+            val what = trn(n, tr("1 élément"), tr("%1\$s éléments", n))
             toast(
                 when {
-                    n == 0 -> "Rien n’a pu être supprimé"
-                    n < items.size -> "$n sur ${items.size} supprimés"
-                    toTrash -> "$what mis à la corbeille"
-                    else -> "${plural(n)} supprimé${if (n > 1) "s" else ""}"
+                    n == 0 -> tr("Rien n’a pu être supprimé")
+                    n < items.size -> tr("%1\$s sur %2\$s supprimés", n, items.size)
+                    toTrash -> tr("%1\$s mis à la corbeille", what)
+                    else -> tr("%1\$s supprimé%2\$s", plural(n), if (n > 1) "s" else "")
                 }
             )
             refreshAfterChange()
@@ -755,7 +758,7 @@ class ExplorerViewModel(private val app: Application) {
                     } else FileOps.rename(item.file, newName) != null
                 }.getOrDefault(false)
             }
-            if (!ok) toast("Impossible de renommer : ce nom existe déjà ou n'est pas valide")
+            if (!ok) toast(tr("Impossible de renommer : ce nom existe déjà ou n'est pas valide"))
             _ui.update { it.copy(selection = emptySet()) }
             refreshAfterChange()
             changed()
@@ -779,7 +782,7 @@ class ExplorerViewModel(private val app: Application) {
                     }
                 }.getOrDefault(false)
             }
-            if (!ok) toast("Impossible de créer ce dossier") else { load(showSpinner = false); changed() }
+            if (!ok) toast(tr("Impossible de créer ce dossier")) else { load(showSpinner = false); changed() }
         }
     }
 
@@ -857,7 +860,7 @@ class ExplorerViewModel(private val app: Application) {
 
     fun consumeMessage() = _ui.update { it.copy(message = null) }
 
-    private fun plural(n: Int, word: String = "élément") = if (n > 1) "$n ${word}s" else "$n $word"
+    private fun plural(n: Int, files: Boolean = false) = if (files) Fmt.files(n) else Fmt.count(n)
 
     private companion object {
         var nextInstance = 1

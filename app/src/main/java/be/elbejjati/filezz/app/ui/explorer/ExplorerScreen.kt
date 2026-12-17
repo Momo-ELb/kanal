@@ -2,6 +2,9 @@
 
 package be.elbejjati.filezz.app.ui.explorer
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -177,14 +180,14 @@ fun ExplorerScreen(
                         CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
                     }
                     error != null -> EmptyState(
-                        if (ui.isRemote) "Connexion impossible : $error" else error,
-                        actionLabel = "Réessayer", onAction = { vm.load() },
+                        if (ui.isRemote) tr("Connexion impossible : %1\$s", error) else error,
+                        actionLabel = tr("Réessayer"), onAction = { vm.load() },
                     )
                     ui.shown.isEmpty() -> EmptyState(
-                        if (ui.searching && ui.query.isNotBlank()) "Aucun résultat pour « ${ui.query} »"
-                        else if (ui.searching) "Tape un nom de fichier"
-                        else if (ui.isShareList) "Aucun partage visible sur ce serveur"
-                        else "Ce dossier est vide"
+                        if (ui.searching && ui.query.isNotBlank()) tr("Aucun résultat pour « %1\$s »", ui.query)
+                        else if (ui.searching) tr("Tape un nom de fichier")
+                        else if (ui.isShareList) tr("Aucun partage visible sur ce serveur")
+                        else tr("Ce dossier est vide")
                     )
                     ui.grid -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(104.dp),
@@ -236,10 +239,10 @@ fun ExplorerScreen(
                     .shadow(10.dp, RoundedCornerShape(18.dp), spotColor = k.accent)
                     .clip(RoundedCornerShape(18.dp))
                     .background(k.accent)
-                    .clickable(role = Role.Button, onClickLabel = "Nouveau dossier") { newFolder = true },
+                    .clickable(role = Role.Button, onClickLabel = tr("Nouveau dossier")) { newFolder = true },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(KIcons.FolderPlus, "Nouveau dossier", tint = k.onAccent, modifier = Modifier.size(24.dp))
+                Icon(KIcons.FolderPlus, tr("Nouveau dossier"), tint = k.onAccent, modifier = Modifier.size(24.dp))
             }
         }
 
@@ -267,24 +270,24 @@ fun ExplorerScreen(
             val single = ui.selection.size == 1
             val actions = when (ui.source) {
                 is Source.Archive -> listOf(
-                    BarItem(KIcons.Extract, "Extraire") { vm.putInClip(ui.selectedItems, move = false) },
+                    BarItem(KIcons.Extract, tr("Extraire")) { vm.putInClip(ui.selectedItems, move = false) },
                 )
                 is Source.Remote -> listOf(
-                    BarItem(KIcons.Copy, "Copier") { vm.putInClip(ui.selectedItems, move = false) },
-                    BarItem(KIcons.Cut, "Déplacer") { vm.putInClip(ui.selectedItems, move = true) },
-                    BarItem(KIcons.Trash, "Supprimer", danger = true) { deleteFor = ui.selectedItems },
+                    BarItem(KIcons.Copy, tr("Copier")) { vm.putInClip(ui.selectedItems, move = false) },
+                    BarItem(KIcons.Cut, tr("Déplacer")) { vm.putInClip(ui.selectedItems, move = true) },
+                    BarItem(KIcons.Trash, tr("Supprimer"), danger = true) { deleteFor = ui.selectedItems },
                 )
                 else -> listOf(
-                    BarItem(KIcons.Copy, "Copier") { vm.putInClip(ui.selectedItems, move = false) },
-                    BarItem(KIcons.Cut, "Déplacer") { vm.putInClip(ui.selectedItems, move = true) },
-                    BarItem(KIcons.Share, "Partager") { Intents.share(context, ui.selectedItems.map { it.file }) },
-                    BarItem(KIcons.Trash, "Supprimer", danger = true) { deleteFor = ui.selectedItems },
+                    BarItem(KIcons.Copy, tr("Copier")) { vm.putInClip(ui.selectedItems, move = false) },
+                    BarItem(KIcons.Cut, tr("Déplacer")) { vm.putInClip(ui.selectedItems, move = true) },
+                    BarItem(KIcons.Share, tr("Partager")) { Intents.share(context, ui.selectedItems.map { it.file }) },
+                    BarItem(KIcons.Trash, tr("Supprimer"), danger = true) { deleteFor = ui.selectedItems },
                 )
             }
             val more = buildList {
                 if (ui.source !is Source.Archive) {
                     val bulk = !single && ui.source !is Source.Remote
-                    add(MenuAction(KIcons.Edit, if (bulk) "Renommer en masse" else "Renommer", single || bulk) {
+                    add(MenuAction(KIcons.Edit, if (bulk) tr("Renommer en masse") else tr("Renommer"), single || bulk) {
                         if (single) renameFor = ui.selectedItems.firstOrNull()
                         else {
                             onBulkRename(ui.selectedItems.map { it.file })
@@ -292,12 +295,12 @@ fun ExplorerScreen(
                         }
                     })
                 }
-                if (onSendToOther != null) add(MenuAction(KIcons.Split, "Vers l’autre volet", true) { onSendToOther(ui.selectedItems) })
+                if (onSendToOther != null) add(MenuAction(KIcons.Split, tr("Vers l’autre volet"), true) { onSendToOther(ui.selectedItems) })
                 val local = ui.selectedItems.all { it.origin == Origin.LOCAL }
-                if (hasDevices && local) add(MenuAction(KIcons.Send, "Envoyer vers…", true) { sendFor = ui.selectedItems })
-                if (onVault != null && local && ui.source !is Source.Archive) add(MenuAction(KIcons.Lock, "Mettre au coffre", true) { vaultFor = ui.selectedItems })
-                add(MenuAction(KIcons.Info, "Détails", single) { detailsFor = ui.selectedItems.firstOrNull() })
-                if (ui.source is Source.Folder) add(MenuAction(KIcons.Archive, "Compresser", true) { compressFor = ui.selectedItems })
+                if (hasDevices && local) add(MenuAction(KIcons.Send, tr("Envoyer vers…"), true) { sendFor = ui.selectedItems })
+                if (onVault != null && local && ui.source !is Source.Archive) add(MenuAction(KIcons.Lock, tr("Mettre au coffre"), true) { vaultFor = ui.selectedItems })
+                add(MenuAction(KIcons.Info, tr("Détails"), single) { detailsFor = ui.selectedItems.firstOrNull() })
+                if (ui.source is Source.Folder) add(MenuAction(KIcons.Archive, tr("Compresser"), true) { compressFor = ui.selectedItems })
             }
             SelectionBar(modifier = Modifier.align(Alignment.BottomCenter), actions = actions, more = more)
         }
@@ -313,7 +316,7 @@ fun ExplorerScreen(
             onOpenWith = if (local && !item.isDir) ({ Intents.open(context, item.file, chooser = true) }) else null,
             onShare = if (local && !item.isDir) ({ Intents.share(context, listOf(item.file)) }) else null,
             onCopy = { vm.putInClip(listOf(item), move = false) },
-            copyLabel = if (item.origin == Origin.ARCHIVE) "Extraire" else "Copier",
+            copyLabel = if (item.origin == Origin.ARCHIVE) tr("Extraire") else tr("Copier"),
             onMove = if (item.origin != Origin.ARCHIVE) ({ vm.putInClip(listOf(item), move = true) }) else null,
             onRename = if (item.origin != Origin.ARCHIVE) ({ renameFor = item }) else null,
             onDetails = { detailsFor = item },
@@ -329,9 +332,9 @@ fun ExplorerScreen(
     }
     renameFor?.let { item ->
         NameDialog(
-            title = "Renommer",
+            title = tr("Renommer"),
             initial = item.name,
-            confirm = "Renommer",
+            confirm = tr("Renommer"),
             selectBaseName = !item.isDir,
             onDismiss = { renameFor = null },
             onConfirm = { vm.rename(item, it); renameFor = null },
@@ -339,9 +342,9 @@ fun ExplorerScreen(
     }
     if (newFolder) {
         NameDialog(
-            title = "Nouveau dossier",
+            title = tr("Nouveau dossier"),
             initial = "",
-            confirm = "Créer",
+            confirm = tr("Créer"),
             selectBaseName = false,
             onDismiss = { newFolder = false },
             onConfirm = { vm.mkdir(it); newFolder = false },
@@ -359,7 +362,7 @@ fun ExplorerScreen(
     detailsFor?.let { item -> DetailsDialog(item, onDismiss = { detailsFor = null }) }
     sendFor?.let { list ->
         be.elbejjati.filezz.app.ui.link.SendToDeviceSheet(
-            what = if (list.size == 1) "« ${list[0].name} »" else "${list.size} éléments",
+            what = if (list.size == 1) "« ${list[0].name} »" else tr("%1\$s éléments", list.size),
             onDismiss = { sendFor = null },
             onPick = { conn -> sendFor = null; vm.sendTo(conn, list) },
         )
@@ -410,47 +413,47 @@ private fun MainHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (canGoBack) KIconButton(KIcons.Back, "Retour", onBack, tint = k.ink) else Spacer(Modifier.width(12.dp))
+        if (canGoBack) KIconButton(KIcons.Back, tr("Retour"), onBack, tint = k.ink) else Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(ui.title, style = KType.title, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val count = if (ui.loading && ui.items.isEmpty()) "Chargement…" else Fmt.count(ui.items.size)
+            val count = if (ui.loading && ui.items.isEmpty()) tr("Chargement…") else Fmt.count(ui.items.size)
             val sub = when (val src = ui.source) {
-                is Source.Archive -> "Archive ${be.elbejjati.filezz.app.data.ArchiveFormat.of(src.file.name)?.label ?: ""} · $count"
+                is Source.Archive -> tr("Archive %1\$s · %2\$s", be.elbejjati.filezz.app.data.ArchiveFormat.of(src.file.name)?.label ?: "", count)
                 is Source.Remote -> if (src.path.isEmpty()) ui.conn?.let { "${it.type.label} · ${it.subtitle}" } ?: count else count
                 else -> count
             }
             Text(sub, style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        KIconButton(KIcons.Search, "Rechercher", onSearch)
+        KIconButton(KIcons.Search, tr("Rechercher"), onSearch)
         Box {
-            KIconButton(KIcons.More, "Plus d’options", { menu = true })
+            KIconButton(KIcons.More, tr("Plus d’options"), { menu = true })
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = k.surface) {
                 if (ui.currentDir != null) {
                     DropdownMenuItem(
-                        text = { Text("Nouveau dossier", style = KType.label) },
+                        text = { Text(tr("Nouveau dossier"), style = KType.label) },
                         leadingIcon = { Icon(KIcons.FolderPlus, null, modifier = Modifier.size(20.dp)) },
                         onClick = { menu = false; onNewFolder() },
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text(if (ui.showHidden) "Masquer les fichiers cachés" else "Afficher les fichiers cachés", style = KType.label) },
+                    text = { Text(if (ui.showHidden) tr("Masquer les fichiers cachés") else tr("Afficher les fichiers cachés"), style = KType.label) },
                     leadingIcon = { Icon(KIcons.Eye, null, modifier = Modifier.size(20.dp)) },
                     onClick = { menu = false; onToggleHidden() },
                 )
                 DropdownMenuItem(
-                    text = { Text(if (ui.foldersFirst) "Mélanger dossiers et fichiers" else "Dossiers en premier", style = KType.label) },
+                    text = { Text(if (ui.foldersFirst) tr("Mélanger dossiers et fichiers") else tr("Dossiers en premier"), style = KType.label) },
                     leadingIcon = { Icon(KIcons.Folder, null, modifier = Modifier.size(20.dp)) },
                     onClick = { menu = false; onToggleFoldersFirst() },
                 )
                 if (onNewTab != null) {
                     DropdownMenuItem(
-                        text = { Text("Nouvel onglet", style = KType.label) },
+                        text = { Text(tr("Nouvel onglet"), style = KType.label) },
                         leadingIcon = { Icon(KIcons.Plus, null, modifier = Modifier.size(20.dp)) },
                         onClick = { menu = false; onNewTab() },
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text("Actualiser", style = KType.label) },
+                    text = { Text(tr("Actualiser"), style = KType.label) },
                     leadingIcon = { Icon(KIcons.Refresh, null, modifier = Modifier.size(20.dp)) },
                     onClick = { menu = false; onRefresh() },
                 )
@@ -469,10 +472,10 @@ private fun SelectionHeader(ui: ExplorerUi, onClose: () -> Unit, onSelectAll: ()
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        KIconButton(KIcons.Close, "Quitter la sélection", onClose, tint = k.ink)
+        KIconButton(KIcons.Close, tr("Quitter la sélection"), onClose, tint = k.ink)
         Column(Modifier.weight(1f)) {
             Text(
-                if (sel.size > 1) "${sel.size} sélectionnés" else "${sel.size} sélectionné",
+                trn(sel.size, tr("%1\$s sélectionné", sel.size), tr("%1\$s sélectionnés", sel.size)),
                 style = KType.title, color = k.ink, maxLines = 1,
             )
             val folders = sel.count { it.isDir }
@@ -481,13 +484,13 @@ private fun SelectionHeader(ui: ExplorerUi, onClose: () -> Unit, onSelectAll: ()
                     if (size > 0) append(Fmt.size(size))
                     if (folders > 0) {
                         if (isNotEmpty()) append(" + ")
-                        append(if (folders > 1) "$folders dossiers" else "1 dossier")
+                        append(trn(folders, tr("1 dossier"), tr("%1\$s dossiers", folders)))
                     }
                 },
                 style = KType.meta, color = k.ink3,
             )
         }
-        KIconButton(KIcons.SelectAll, "Tout sélectionner", onSelectAll)
+        KIconButton(KIcons.SelectAll, tr("Tout sélectionner"), onSelectAll)
     }
 }
 
@@ -500,7 +503,7 @@ private fun SearchHeader(query: String, where: String, onQuery: (String) -> Unit
         Modifier.fillMaxWidth().height(56.dp).padding(start = 4.dp, end = 12.dp, top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        KIconButton(KIcons.Back, "Fermer la recherche", onClose, tint = k.ink)
+        KIconButton(KIcons.Back, tr("Fermer la recherche"), onClose, tint = k.ink)
         Row(
             Modifier
                 .weight(1f)
@@ -513,7 +516,7 @@ private fun SearchHeader(query: String, where: String, onQuery: (String) -> Unit
             Icon(KIcons.Search, null, tint = k.ink3, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Text("Rechercher dans $where", style = KType.label, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (query.isEmpty()) Text(tr("Rechercher dans %1\$s", where), style = KType.label, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicTextField(
                     value = query,
                     onValueChange = onQuery,
@@ -527,7 +530,7 @@ private fun SearchHeader(query: String, where: String, onQuery: (String) -> Unit
             }
             if (query.isNotEmpty()) {
                 Icon(
-                    KIcons.Close, "Effacer", tint = k.ink3,
+                    KIcons.Close, tr("Effacer"), tint = k.ink3,
                     modifier = Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { onQuery("") }.padding(5.dp),
                 )
             }
@@ -621,15 +624,15 @@ private fun Toolbar(ui: ExplorerUi, onSort: (SortBy) -> Unit, onGrid: (Boolean) 
             Modifier.clip(RoundedCornerShape(14.dp)).background(k.surface2).padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Segment(KIcons.List, "Liste", !ui.grid) { onGrid(false) }
-            Segment(KIcons.Grid, "Grille", ui.grid) { onGrid(true) }
+            Segment(KIcons.List, tr("Liste"), !ui.grid) { onGrid(false) }
+            Segment(KIcons.Grid, tr("Grille"), ui.grid) { onGrid(true) }
         }
     }
 }
 
 private fun sortDirection(by: SortBy, asc: Boolean): String = when (by) {
     SortBy.NAME, SortBy.TYPE -> if (asc) "A → Z" else "Z → A"
-    SortBy.DATE -> if (asc) "anciens" else "récents"
+    SortBy.DATE -> if (asc) "anciens" else tr("récents")
     SortBy.SIZE -> if (asc) "petits" else "grands"
 }
 
@@ -679,7 +682,7 @@ private fun FileRow(
             Text(meta(item, showParent), style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (selectionMode) SelectCircle(selected)
-        else KIconButton(KIcons.More, "Options pour ${item.name}", onMore, tint = k.ink3)
+        else KIconButton(KIcons.More, tr("Options pour %1\$s", item.name), onMore, tint = k.ink3)
     }
 }
 
@@ -781,15 +784,15 @@ private fun ClipBar(clip: Clip, canPaste: Boolean, onCancel: () -> Unit, onPaste
     val n = clip.items.size
     val extracting = clip.extractAll != null || clip.source is Source.Archive
     val title = when {
-        clip.extractAll != null -> "Archive à extraire"
-        extracting -> if (n > 1) "$n éléments à extraire" else "1 élément à extraire"
-        clip.move -> if (n > 1) "$n éléments à déplacer" else "1 élément à déplacer"
-        else -> if (n > 1) "$n éléments copiés" else "1 élément copié"
+        clip.extractAll != null -> tr("Archive à extraire")
+        extracting -> trn(n, tr("1 élément à extraire"), tr("%1\$s éléments à extraire", n))
+        clip.move -> trn(n, tr("1 élément à déplacer"), tr("%1\$s éléments à déplacer", n))
+        else -> trn(n, tr("1 élément copié"), tr("%1\$s éléments copiés", n))
     }
     val action = when {
-        extracting -> "Extraire ici"
-        clip.move -> "Déplacer ici"
-        else -> "Coller ici"
+        extracting -> tr("Extraire ici")
+        clip.move -> tr("Déplacer ici")
+        else -> tr("Coller ici")
     }
     Column(
         modifier
@@ -807,9 +810,9 @@ private fun ClipBar(clip: Clip, canPaste: Boolean, onCancel: () -> Unit, onPaste
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = KType.bodyStrong, color = k.onBar)
-                Text("depuis ${clip.fromName} · ${Fmt.size(clip.totalSize)}", style = KType.meta, color = k.onBar2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("depuis %1\$s · %2\$s", clip.fromName, Fmt.size(clip.totalSize)), style = KType.meta, color = k.onBar2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            KIconButton(KIcons.Close, "Annuler", onCancel, tint = k.onBar, iconSize = 20.dp)
+            KIconButton(KIcons.Close, tr("Annuler"), onCancel, tint = k.onBar, iconSize = 20.dp)
         }
         Spacer(Modifier.height(10.dp))
         Row(
@@ -826,7 +829,7 @@ private fun ClipBar(clip: Clip, canPaste: Boolean, onCancel: () -> Unit, onPaste
             Icon(if (extracting) KIcons.Extract else KIcons.Paste, null, tint = k.onAccent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                if (!canPaste) "Ouvre un dossier pour coller" else action,
+                if (!canPaste) tr("Ouvre un dossier pour coller") else action,
                 style = KType.bodyStrong, color = k.onAccent,
             )
         }
@@ -848,9 +851,9 @@ private fun OperationBar(op: OpProgress, onCancel: () -> Unit, modifier: Modifie
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("${op.label} · ${(op.fraction * 100).toInt()} %", style = KType.bodyStrong, color = k.onBar)
-                Text(op.current.ifEmpty { "Préparation…" }, style = KType.meta, color = k.onBar2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(op.current.ifEmpty { tr("Préparation…") }, style = KType.meta, color = k.onBar2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            KIconButton(KIcons.Close, "Annuler l’opération", onCancel, tint = k.onBar, iconSize = 20.dp)
+            KIconButton(KIcons.Close, tr("Annuler l’opération"), onCancel, tint = k.onBar, iconSize = 20.dp)
         }
         Spacer(Modifier.height(8.dp))
         LinearProgressIndicator(
@@ -888,7 +891,7 @@ private fun SelectionBar(modifier: Modifier, actions: List<BarItem>, more: List<
                 shown.forEach { a -> BarAction(a.icon, a.label, if (a.danger) k.dangerInk else k.ink, a.onClick) }
                 if (menu.isNotEmpty()) {
                     Box {
-                        BarAction(KIcons.More, "Plus", k.ink) { open = true }
+                        BarAction(KIcons.More, tr("Plus"), k.ink) { open = true }
                         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = k.surface) {
                             menu.forEach { m ->
                                 DropdownMenuItem(
@@ -925,8 +928,8 @@ private fun ArchiveBar(onExtractHere: () -> Unit, onExtractTo: () -> Unit, modif
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Archive en lecture seule", style = KType.bodyStrong, color = k.onBar)
-                Text("Extrais-la pour modifier les fichiers", style = KType.meta, color = k.onBar2)
+                Text(tr("Archive en lecture seule"), style = KType.bodyStrong, color = k.onBar)
+                Text(tr("Extrais-la pour modifier les fichiers"), style = KType.meta, color = k.onBar2)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -935,7 +938,7 @@ private fun ArchiveBar(onExtractHere: () -> Unit, onExtractTo: () -> Unit, modif
                 Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f))
                     .clickable(role = Role.Button, onClick = onExtractTo),
                 contentAlignment = Alignment.Center,
-            ) { Text("Extraire vers…", style = KType.labelStrong, color = k.onBar) }
+            ) { Text(tr("Extraire vers…"), style = KType.labelStrong, color = k.onBar) }
             Row(
                 Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(k.accent)
                     .clickable(role = Role.Button, onClick = onExtractHere),
@@ -944,7 +947,7 @@ private fun ArchiveBar(onExtractHere: () -> Unit, onExtractTo: () -> Unit, modif
             ) {
                 Icon(KIcons.Extract, null, tint = k.onAccent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Extraire ici", style = KType.labelStrong, color = k.onAccent)
+                Text(tr("Extraire ici"), style = KType.labelStrong, color = k.onAccent)
             }
         }
     }

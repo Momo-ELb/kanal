@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.quickshare
 
+import be.elbejjati.filezz.app.util.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -80,8 +82,8 @@ fun QuickShareDialog() {
                                 Text(Fmt.size(f.size), style = KType.small, color = k.ink3)
                             }
                         }
-                        if (r.files.size > 4) Text("et ${r.files.size - 4} autre${if (r.files.size > 5) "s" else ""}", style = KType.small, color = k.ink3)
-                        Text("${Fmt.size(r.totalSize)} au total · dans Download/Quick Share", style = KType.small, color = k.ink3)
+                        if (r.files.size > 4) Text(tr("et %1\$s autre%2\$s", r.files.size - 4, if (r.files.size > 5) "s" else ""), style = KType.small, color = k.ink3)
+                        Text(tr("%1\$s au total · dans Download/Quick Share", Fmt.size(r.totalSize)), style = KType.small, color = k.ink3)
                     }
                 } else if (r.text != null) {
                     Text(r.text, style = KType.text, color = k.ink2, maxLines = 4, overflow = TextOverflow.Ellipsis)
@@ -91,21 +93,21 @@ fun QuickShareDialog() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Code", style = KType.small, color = k.ink2)
+                    Text(tr("Code"), style = KType.small, color = k.ink2)
                     Text(r.pin, style = KType.mono.copy(fontSize = 22.sp, letterSpacing = 4.sp), color = k.ink)
-                    Text("le même que sur ${r.sender}", style = KType.small, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tr("le même que sur %1\$s", r.sender), style = KType.small, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
                         Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, k.border, RoundedCornerShape(16.dp))
                             .clickable(role = Role.Button) { QuickShareHub.answer(r.id, false) },
                         contentAlignment = Alignment.Center,
-                    ) { Text("Refuser", style = KType.bodyStrong, color = k.ink) }
+                    ) { Text(tr("Refuser"), style = KType.bodyStrong, color = k.ink) }
                     Box(
                         Modifier.weight(1.3f).height(52.dp).clip(RoundedCornerShape(16.dp)).background(k.accent)
                             .focusRequester(focus).clickable(role = Role.Button) { QuickShareHub.answer(r.id, true) },
                         contentAlignment = Alignment.Center,
-                    ) { Text("Accepter", style = KType.bodyStrong, color = k.onAccent) }
+                    ) { Text(tr("Accepter"), style = KType.bodyStrong, color = k.onAccent) }
                 }
             }
         }
@@ -119,26 +121,26 @@ fun QuickShareDialog() {
                 Modifier.widthIn(max = 460.dp).clip(RoundedCornerShape(28.dp)).background(k.surface).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Réception de ${p.sender}", style = KType.title, color = k.ink)
+                Text(tr("Réception de %1\$s", p.sender), style = KType.title, color = k.ink)
                 Text(p.current, style = KType.label, color = k.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 LinearProgressIndicator(
                     progress = { if (p.total > 0) (p.done.toFloat() / p.total).coerceIn(0f, 1f) else 0f },
                     color = k.accent, trackColor = k.surface2,
                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
                 )
-                Text("${Fmt.size(p.done)} sur ${Fmt.size(p.total)}", style = KType.small, color = k.ink3)
+                Text(tr("%1\$s sur %2\$s", Fmt.size(p.done), Fmt.size(p.total)), style = KType.small, color = k.ink3)
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
                         Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, k.border, RoundedCornerShape(16.dp))
                             .clickable(role = Role.Button) { QuickShareHub.cancel(p.id) },
                         contentAlignment = Alignment.Center,
-                    ) { Text("Annuler", style = KType.bodyStrong, color = k.dangerInk) }
+                    ) { Text(tr("Annuler"), style = KType.bodyStrong, color = k.dangerInk) }
                     Box(
                         Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp)).background(k.accentSoft)
                             .clickable(role = Role.Button) { hidden = p.id },
                         contentAlignment = Alignment.Center,
-                    ) { Text("Masquer", style = KType.bodyStrong, color = k.accentInk) }
+                    ) { Text(tr("Masquer"), style = KType.bodyStrong, color = k.accentInk) }
                 }
             }
         }

@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.server
 
+import be.elbejjati.filezz.app.util.tr
+
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -98,7 +100,8 @@ class FilezzHttp(
         }
     }
 
-    private class HttpError(val code: Int, message: String) : Exception(message)
+    /** [auth] : refus d'accès (appareil non appairé, clé fausse), signalé à part pour ne pas dépendre de la langue du message. */
+    private class HttpError(val code: Int, message: String, val auth: Boolean = false) : Exception(message)
 
     private fun handle(sock: Socket) {
         sock.use { s ->
@@ -114,11 +117,11 @@ class FilezzHttp(
             try {
                 route(req, out)
             } catch (e: HttpError) {
-                runCatching { sendText(out, e.code, e.message ?: "", json = req.path.startsWith("/api/") || req.path.startsWith("/link/")) }
+                runCatching { sendText(out, e.code, e.message ?: "", json = req.path.startsWith("/api/") || req.path.startsWith("/link/"), auth = e.auth) }
             } catch (_: SocketException) {
                 // le navigateur a fermé la connexion (annulation d'un envoi, lecture vidéo interrompue)
             } catch (e: Exception) {
-                runCatching { sendText(out, 500, e.message ?: "Erreur", json = req.path.startsWith("/api/")) }
+                runCatching { sendText(out, 500, e.message ?: tr("Erreur"), json = req.path.startsWith("/api/")) }
             }
             runCatching { out.flush() }
         }
@@ -132,7 +135,7 @@ class FilezzHttp(
             if (c < 0) return if (buf.size() == 0) null else buf.toString("UTF-8")
             if (c == '\n'.code) return buf.toString("UTF-8").trimEnd('\r')
             buf.write(c)
-            if (buf.size() > 16 * 1024) throw IOException("En-tête trop long")
+            if (buf.size() > 16 * 1024) throw IOException(tr("En-tête trop long"))
         }
     }
 
@@ -146,7 +149,7 @@ class FilezzHttp(
             if (h.isEmpty()) break
             val i = h.indexOf(':')
             if (i > 0) headers[h.substring(0, i).trim().lowercase(Locale.ROOT)] = h.substring(i + 1).trim()
-            if (headers.size > 100) throw IOException("Trop d'en-têtes")
+            if (headers.size > 100) throw IOException(tr("Trop d'en-têtes"))
         }
         val target = parts[1]
         val path = target.substringBefore('?')
@@ -172,8 +175,8 @@ class FilezzHttp(
     }
 
     private fun readJson(r: Req): JSONObject {
-        val length = r.header("content-length")?.toIntOrNull() ?: throw HttpError(411, "Taille manquante")
-        if (length > 8192) throw HttpError(400, "Requête trop grande")
+        val length = r.header("content-length")?.toIntOrNull() ?: throw HttpError(411, tr("Taille manquante"))
+        if (length > 8192) throw HttpError(400, tr("Requête trop grande"))
         val buf = ByteArray(length)
         var off = 0
         while (off < length) {
@@ -181,7 +184,7 @@ class FilezzHttp(
             if (n < 0) break
             off += n
         }
-        return runCatching { JSONObject(String(buf, 0, off, Charsets.UTF_8)) }.getOrElse { throw HttpError(400, "JSON invalide") }
+        return runCatching { JSONObject(String(buf, 0, off, Charsets.UTF_8)) }.getOrElse { throw HttpError(400, tr("JSON invalide")) }
     }
 
     private fun sendJson(out: OutputStream, code: Int, o: JSONObject) =
@@ -200,11 +203,11 @@ class FilezzHttp(
                         sendJson(out, 200, h.identity().toJson().put("token", res.token))
                     }
                     is LinkPairing.Result.WrongCode ->
-                        sendJson(out, 403, JSONObject().put("error", "Code faux").put("triesLeft", res.triesLeft))
+                        sendJson(out, 403, JSONObject().put("error", tr("Code faux")).put("triesLeft", res.triesLeft))
                     LinkPairing.Result.TooManyTries ->
-                        sendJson(out, 429, JSONObject().put("error", "Trop d’essais : un nouveau code s’affiche sur l’appareil"))
+                        sendJson(out, 429, JSONObject().put("error", tr("Trop d’essais : un nouveau code s’affiche sur l’appareil")))
                     LinkPairing.Result.NotPairing ->
-                        sendJson(out, 409, JSONObject().put("error", "L’appairage n’est pas ouvert sur l’appareil"))
+                        sendJson(out, 409, JSONObject().put("error", tr("L’appairage n’est pas ouvert sur l’appareil")))
                 }
             }
             else -> return false
@@ -216,11 +219,11 @@ class FilezzHttp(
         link?.let { if (linkRoute(r, out, it)) return }
         val peer = linked(r)
         if (peer != null) {
-            listener.onClient(r.address, "Filezz · ${peer.name}")
+            listener.onClient(r.address, tr("Filezz · %1\$s", peer.name))
             when {
                 r.method == "POST" && r.path == "/link/key" -> {
-                    val key = r.query["k"] ?: throw HttpError(400, "Touche manquante")
-                    if (key !in LinkHost.KEYS) throw HttpError(400, "Touche inconnue")
+                    val key = r.query["k"] ?: throw HttpError(400, tr("Touche manquante"))
+                    if (key !in LinkHost.KEYS) throw HttpError(400, tr("Touche inconnue"))
                     link!!.events.onKey(key, peer)
                     sendJson(out, 200, JSONObject().put("ok", true))
                     return
@@ -235,13 +238,13 @@ class FilezzHttp(
             apiRoute(r, out)
             return
         }
-        if (r.path.startsWith("/link/")) throw HttpError(403, "Appareil non appairé")
+        if (r.path.startsWith("/link/")) throw HttpError(403, tr("Appareil non appairé"), auth = true)
         if (!authorized(r)) {
             if (r.path == "/" || r.path == "/index.html") {
                 sendBytes(out, 403, "text/html; charset=utf-8", deniedPage().toByteArray())
                 return
             }
-            throw HttpError(403, "Clé d’accès manquante ou fausse")
+            throw HttpError(403, tr("Clé d’accès manquante ou fausse"), auth = true)
         }
         // Tout appareil qui présente la bonne clé apparaît parmi les appareils connectés (le service dédoublonne).
         listener.onClient(r.address, r.header("user-agent"))
@@ -267,7 +270,7 @@ class FilezzHttp(
             r.method == "POST" && r.path == "/api/rename" -> rename(r, out)
             r.method == "POST" && (r.path == "/api/copy" || r.path == "/api/move") -> copyOrMove(r, out, move = r.path == "/api/move")
             r.path == "/favicon.ico" -> sendBytes(out, 204, "image/x-icon", ByteArray(0))
-            else -> throw HttpError(404, "Introuvable")
+            else -> throw HttpError(404, tr("Introuvable"))
         }
     }
 
@@ -277,41 +280,41 @@ class FilezzHttp(
 
     private fun stat(r: Req, out: OutputStream) {
         val f = resolve(r.query["path"] ?: "")
-        if (!f.exists()) throw HttpError(404, "Introuvable")
+        if (!f.exists()) throw HttpError(404, tr("Introuvable"))
         sendJson(out, 200, itemJson(f).put("path", relOf(f)))
     }
 
     private fun existing(r: Req, param: String = "path"): File {
-        val f = resolve(r.query[param] ?: throw HttpError(400, "Chemin manquant"))
-        if (f == rootDir) throw HttpError(403, "Le dossier partagé lui-même ne se modifie pas")
-        if (!f.exists()) throw HttpError(404, "Introuvable")
+        val f = resolve(r.query[param] ?: throw HttpError(400, tr("Chemin manquant")))
+        if (f == rootDir) throw HttpError(403, tr("Le dossier partagé lui-même ne se modifie pas"))
+        if (!f.exists()) throw HttpError(404, tr("Introuvable"))
         return f
     }
 
     private fun delete(r: Req, out: OutputStream) {
         val f = existing(r)
-        if (!f.deleteRecursively()) throw HttpError(500, "Suppression impossible")
+        if (!f.deleteRecursively()) throw HttpError(500, tr("Suppression impossible"))
         sendJson(out, 200, JSONObject().put("ok", true))
     }
 
     private fun rename(r: Req, out: OutputStream) {
         val f = existing(r)
-        val name = safeName(r.query["name"] ?: throw HttpError(400, "Nom manquant"))
+        val name = safeName(r.query["name"] ?: throw HttpError(400, tr("Nom manquant")))
         val target = File(f.parentFile, name)
-        if (target.exists()) throw HttpError(409, "« $name » existe déjà")
-        if (!f.renameTo(target)) throw HttpError(500, "Renommage impossible")
+        if (target.exists()) throw HttpError(409, tr("« %1\$s » existe déjà", name))
+        if (!f.renameTo(target)) throw HttpError(500, tr("Renommage impossible"))
         sendJson(out, 200, itemJson(target).put("path", relOf(target)))
     }
 
     private fun copyOrMove(r: Req, out: OutputStream, move: Boolean) {
         val f = existing(r)
         val dest = resolve(r.query["to"] ?: "")
-        if (!dest.isDirectory) throw HttpError(404, "Dossier de destination introuvable")
-        if (f.isDirectory && (dest == f || dest.path.startsWith(f.path + "/"))) throw HttpError(400, "Impossible de mettre un dossier dans lui-même")
+        if (!dest.isDirectory) throw HttpError(404, tr("Dossier de destination introuvable"))
+        if (f.isDirectory && (dest == f || dest.path.startsWith(f.path + "/"))) throw HttpError(400, tr("Impossible de mettre un dossier dans lui-même"))
         if (move && f.parentFile == dest) { sendJson(out, 200, itemJson(f).put("path", relOf(f))); return }
         val target = unique(dest, f.name)
         val ok = if (move) f.renameTo(target) || (f.copyRecursively(target) && f.deleteRecursively()) else f.copyRecursively(target)
-        if (!ok) throw HttpError(500, if (move) "Déplacement impossible" else "Copie impossible")
+        if (!ok) throw HttpError(500, if (move) tr("Déplacement impossible") else tr("Copie impossible"))
         sendJson(out, 200, itemJson(target).put("path", relOf(target)))
     }
 
@@ -320,7 +323,7 @@ class FilezzHttp(
         val clean = rel.replace('\\', '/').trim('/')
         val f = if (clean.isEmpty()) rootDir else File(rootDir, clean).canonicalFile
         val ok = f == rootDir || f.path.startsWith(rootDir.path.trimEnd('/') + "/")
-        if (!ok) throw HttpError(403, "Chemin refusé")
+        if (!ok) throw HttpError(403, tr("Chemin refusé"))
         return f
     }
 
@@ -328,7 +331,7 @@ class FilezzHttp(
 
     private fun safeName(name: String): String {
         val n = name.replace('\\', '/').substringAfterLast('/').trim()
-        if (n.isEmpty() || n == "." || n == ".." || n.contains('\u0000')) throw HttpError(400, "Nom de fichier refusé")
+        if (n.isEmpty() || n == "." || n == ".." || n.contains('\u0000')) throw HttpError(400, tr("Nom de fichier refusé"))
         return n
     }
 
@@ -345,7 +348,7 @@ class FilezzHttp(
 
     private fun list(r: Req, out: OutputStream) {
         val dir = resolve(r.query["path"] ?: "")
-        if (!dir.isDirectory) throw HttpError(404, "Dossier introuvable")
+        if (!dir.isDirectory) throw HttpError(404, tr("Dossier introuvable"))
         val hidden = r.query["hidden"] == "1"
         val items = (dir.listFiles() ?: emptyArray())
             .filter { hidden || !it.name.startsWith(".") }
@@ -354,7 +357,7 @@ class FilezzHttp(
         val body = JSONObject()
             .put("device", deviceName)
             .put("path", relOf(dir))
-            .put("name", if (dir == rootDir) "Dossier partagé" else dir.name)
+            .put("name", if (dir == rootDir) tr("Dossier partagé") else dir.name)
             .put("free", rootDir.usableSpace)
             .put("items", JSONArray(items))
         sendBytes(out, 200, "application/json; charset=utf-8", body.toString().toByteArray())
@@ -369,8 +372,8 @@ class FilezzHttp(
     }
 
     private fun file(r: Req, out: OutputStream) {
-        val f = resolve(r.query["path"] ?: throw HttpError(400, "Chemin manquant"))
-        if (!f.isFile) throw HttpError(404, "Fichier introuvable")
+        val f = resolve(r.query["path"] ?: throw HttpError(400, tr("Chemin manquant")))
+        if (!f.isFile) throw HttpError(404, tr("Fichier introuvable"))
         val len = f.length()
         val type = URLConnection.guessContentTypeFromName(f.name) ?: "application/octet-stream"
         val range = r.header("range")?.let { parseRange(it, len) }
@@ -405,7 +408,7 @@ class FilezzHttp(
             a.isNotEmpty() -> {
                 val start = a.toLong()
                 val end = if (b.isEmpty()) len - 1 else b.toLong().coerceAtMost(len - 1)
-                if (start > end || start >= len) throw HttpError(416, "Plage refusée")
+                if (start > end || start >= len) throw HttpError(416, tr("Plage refusée"))
                 start to end
             }
             else -> null
@@ -425,7 +428,7 @@ class FilezzHttp(
 
     private fun zip(r: Req, out: OutputStream) {
         val dir = resolve(r.query["path"] ?: "")
-        if (!dir.isDirectory) throw HttpError(404, "Dossier introuvable")
+        if (!dir.isDirectory) throw HttpError(404, tr("Dossier introuvable"))
         val name = (if (dir == rootDir) "Filezz" else dir.name) + ".zip"
         writeHead(out, 200, "application/zip", null, listOf("Content-Disposition" to contentDisposition(name, true)))
         ZipOutputStream(out).let { z ->
@@ -442,10 +445,10 @@ class FilezzHttp(
 
     private fun upload(r: Req, out: OutputStream) {
         val dir = resolve(r.query["path"] ?: "")
-        if (!dir.isDirectory) throw HttpError(404, "Dossier introuvable")
-        val name = safeName(r.query["name"] ?: throw HttpError(400, "Nom manquant"))
-        val length = r.header("content-length")?.toLongOrNull() ?: throw HttpError(411, "Taille manquante")
-        if (length > dir.usableSpace) throw HttpError(507, "Pas assez de place sur le téléphone")
+        if (!dir.isDirectory) throw HttpError(404, tr("Dossier introuvable"))
+        val name = safeName(r.query["name"] ?: throw HttpError(400, tr("Nom manquant")))
+        val length = r.header("content-length")?.toLongOrNull() ?: throw HttpError(411, tr("Taille manquante"))
+        if (length > dir.usableSpace) throw HttpError(507, tr("Pas assez de place sur le téléphone"))
         val target = unique(dir, name)
         val part = File(dir, ".${target.name}.filezz-part")
         try {
@@ -454,12 +457,12 @@ class FilezzHttp(
                 var left = length
                 while (left > 0) {
                     val n = r.body.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
-                    if (n < 0) throw IOException("Envoi interrompu")
+                    if (n < 0) throw IOException(tr("Envoi interrompu"))
                     o.write(buf, 0, n)
                     left -= n
                 }
             }
-            if (!part.renameTo(target)) throw IOException("Enregistrement impossible")
+            if (!part.renameTo(target)) throw IOException(tr("Enregistrement impossible"))
             r.query["modified"]?.toLongOrNull()?.takeIf { it > 0 }?.let { target.setLastModified(it) }
         } catch (e: Exception) {
             part.delete()
@@ -471,10 +474,10 @@ class FilezzHttp(
 
     private fun mkdir(r: Req, out: OutputStream) {
         val dir = resolve(r.query["path"] ?: "")
-        val name = safeName(r.query["name"] ?: throw HttpError(400, "Nom manquant"))
+        val name = safeName(r.query["name"] ?: throw HttpError(400, tr("Nom manquant")))
         val f = File(dir, name)
-        if (f.exists()) throw HttpError(409, "« $name » existe déjà")
-        if (!f.mkdir()) throw HttpError(500, "Création impossible")
+        if (f.exists()) throw HttpError(409, tr("« %1\$s » existe déjà", name))
+        if (!f.mkdir()) throw HttpError(500, tr("Création impossible"))
         sendBytes(out, 200, "application/json; charset=utf-8", JSONObject().put("name", name).toString().toByteArray())
     }
 
@@ -506,8 +509,8 @@ class FilezzHttp(
         out.flush()
     }
 
-    private fun sendText(out: OutputStream, code: Int, message: String, json: Boolean) {
-        if (json) sendBytes(out, code, "application/json; charset=utf-8", JSONObject().put("error", message).toString().toByteArray())
+    private fun sendText(out: OutputStream, code: Int, message: String, json: Boolean, auth: Boolean = false) {
+        if (json) sendBytes(out, code, "application/json; charset=utf-8", JSONObject().put("error", message).apply { if (auth) put("auth", true) }.toString().toByteArray())
         else sendBytes(out, code, "text/plain; charset=utf-8", message.toByteArray())
     }
 
@@ -520,6 +523,6 @@ div{background:#fff;border:1px solid #E3E6EC;border-radius:24px;padding:32px;max
         /** La page embarquée (ressource Java `filezz-web/index.html`). */
         fun defaultPage(): ByteArray =
             FilezzHttp::class.java.getResourceAsStream("/filezz-web/index.html")?.use { it.readBytes() }
-                ?: "<!doctype html><title>Filezz</title><p>Page indisponible</p>".toByteArray()
+                ?: tr("<!doctype html><title>Filezz</title><p>Page indisponible</p>").toByteArray()
     }
 }

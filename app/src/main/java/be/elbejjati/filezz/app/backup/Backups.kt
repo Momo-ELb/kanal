@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.backup
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.content.Context
 import android.os.Environment
 import androidx.work.Constraints
@@ -103,7 +105,7 @@ object Backups {
             val index = index(context)
             val target = open(prefs, cfg.connId)
             if (target == null) {
-                val r = BackupRun(System.currentTimeMillis(), BackupOutcome.ERROR, message = "La connexion choisie n’existe plus")
+                val r = BackupRun(System.currentTimeMillis(), BackupOutcome.ERROR, message = tr("La connexion choisie n’existe plus"))
                 index.addRun(r)
                 _state.update { it.copy(active = false, progress = null, last = r) }
                 return@withLock r
@@ -163,8 +165,8 @@ object Backups {
     }
 
     fun label(dir: File): String = when {
-        dir.name == "Camera" && dir.parentFile?.name == Environment.DIRECTORY_DCIM -> "Appareil photo"
-        dir.name == "Screenshots" -> "Captures d’écran"
+        dir.name == "Camera" && dir.parentFile?.name == Environment.DIRECTORY_DCIM -> tr("Appareil photo")
+        dir.name == "Screenshots" -> tr("Captures d’écran")
         else -> dir.name
     }
 
@@ -173,15 +175,15 @@ object Backups {
         val cfg = Prefs(context).backup
         val st = state.value
         return when {
-            !cfg.configured -> "Photos vers ton NAS ou PC"
-            st.active -> "En cours…"
-            !cfg.enabled -> "Désactivée"
+            !cfg.configured -> tr("Photos vers ton NAS ou PC")
+            st.active -> tr("En cours…")
+            !cfg.enabled -> tr("Désactivée")
             else -> when (st.last?.outcome) {
-                null -> "En attente"
-                BackupOutcome.OK -> (st.last?.left ?: 0).let { n -> if (n == 0) "À jour" else "$n à envoyer" }
-                BackupOutcome.UNREACHABLE -> "Attend la destination"
-                BackupOutcome.ERROR -> "Erreur"
-                BackupOutcome.CANCELLED -> "Interrompue"
+                null -> tr("En attente")
+                BackupOutcome.OK -> (st.last?.left ?: 0).let { n -> if (n == 0) tr("À jour") else tr("%1\$s à envoyer", n) }
+                BackupOutcome.UNREACHABLE -> tr("Attend la destination")
+                BackupOutcome.ERROR -> tr("Erreur")
+                BackupOutcome.CANCELLED -> tr("Interrompue")
             }
         }
     }

@@ -2,6 +2,9 @@
 
 package be.elbejjati.filezz.app.ui.explorer
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -108,28 +111,28 @@ fun FileActionsSheet(
                 FileThumb(item, size = 48.dp, radius = 14.dp, iconSize = 24.dp)
                 Column(Modifier.weight(1f)) {
                     Text(item.name, style = KType.sheetTitle, color = k.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val meta = if (item.isDir) "Dossier" + (if (item.childCount > 0) " · ${Fmt.count(item.childCount)}" else "")
-                    else "${Kinds.label(item.kind, item.extension)} · ${Fmt.size(item.size)}" + (if (item.modified > 0) " · modifié ${Fmt.date(item.modified)}" else "")
+                    val meta = if (item.isDir) tr("Dossier") + (if (item.childCount > 0) " · ${Fmt.count(item.childCount)}" else "")
+                    else "${Kinds.label(item.kind, item.extension)} · ${Fmt.size(item.size)}" + (if (item.modified > 0) tr(" · modifié %1\$s", Fmt.date(item.modified)) else "")
                     Text(meta, style = KType.small, color = k.ink3)
                 }
             }
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onOpen != null) QuickAction(KIcons.External, if (onExtractHere != null) "Parcourir" else "Ouvrir", Modifier.weight(1f)) { act(onOpen) }
-                if (onShare != null) QuickAction(KIcons.Share, "Partager", Modifier.weight(1f)) { act(onShare) }
+                if (onOpen != null) QuickAction(KIcons.External, if (onExtractHere != null) tr("Parcourir") else tr("Ouvrir"), Modifier.weight(1f)) { act(onOpen) }
+                if (onShare != null) QuickAction(KIcons.Share, tr("Partager"), Modifier.weight(1f)) { act(onShare) }
                 QuickAction(if (copyLabel == "Extraire") KIcons.Extract else KIcons.Copy, copyLabel, Modifier.weight(1f)) { act(onCopy) }
-                if (onMove != null) QuickAction(KIcons.Cut, "Déplacer", Modifier.weight(1f)) { act(onMove) }
+                if (onMove != null) QuickAction(KIcons.Cut, tr("Déplacer"), Modifier.weight(1f)) { act(onMove) }
             }
             Spacer(Modifier.height(8.dp))
-            if (onPin != null) SheetRow(KIcons.Pin, if (pinned) "Retirer des favoris" else "Épingler sur l’accueil", k.ink) { act(onPin) }
-            if (onBackup != null) SheetRow(KIcons.Backup, "Sauvegarder automatiquement", k.ink) { act(onBackup) }
-            if (onVault != null) SheetRow(KIcons.Lock, "Mettre au coffre", k.ink) { act(onVault) }
-            if (onExtractHere != null) SheetRow(KIcons.Extract, "Extraire ici", k.ink) { act(onExtractHere) }
-            if (onOpenFolder != null) SheetRow(KIcons.Folder, "Ouvrir le dossier", k.ink) { act(onOpenFolder) }
-            if (onRename != null) SheetRow(KIcons.Edit, "Renommer", k.ink) { act(onRename) }
-            if (onCompress != null) SheetRow(KIcons.Archive, "Compresser", k.ink) { act(onCompress) }
-            if (onOpenWith != null) SheetRow(KIcons.Phone, "Ouvrir avec…", k.ink) { act(onOpenWith) }
-            SheetRow(KIcons.Info, "Détails", k.ink) { act(onDetails) }
-            if (onDelete != null) SheetRow(KIcons.Trash, "Supprimer", k.dangerInk) { act(onDelete) }
+            if (onPin != null) SheetRow(KIcons.Pin, if (pinned) tr("Retirer des favoris") else tr("Épingler sur l’accueil"), k.ink) { act(onPin) }
+            if (onBackup != null) SheetRow(KIcons.Backup, tr("Sauvegarder automatiquement"), k.ink) { act(onBackup) }
+            if (onVault != null) SheetRow(KIcons.Lock, tr("Mettre au coffre"), k.ink) { act(onVault) }
+            if (onExtractHere != null) SheetRow(KIcons.Extract, tr("Extraire ici"), k.ink) { act(onExtractHere) }
+            if (onOpenFolder != null) SheetRow(KIcons.Folder, tr("Ouvrir le dossier"), k.ink) { act(onOpenFolder) }
+            if (onRename != null) SheetRow(KIcons.Edit, tr("Renommer"), k.ink) { act(onRename) }
+            if (onCompress != null) SheetRow(KIcons.Archive, tr("Compresser"), k.ink) { act(onCompress) }
+            if (onOpenWith != null) SheetRow(KIcons.Phone, tr("Ouvrir avec…"), k.ink) { act(onOpenWith) }
+            SheetRow(KIcons.Info, tr("Détails"), k.ink) { act(onDetails) }
+            if (onDelete != null) SheetRow(KIcons.Trash, tr("Supprimer"), k.dangerInk) { act(onDelete) }
         }
     }
 }
@@ -195,7 +198,7 @@ fun NameDialog(
                 onValueChange = { value = it },
                 singleLine = true,
                 isError = value.text.contains('/'),
-                supportingText = if (value.text.contains('/')) ({ Text("Le caractère / n’est pas autorisé") }) else null,
+                supportingText = if (value.text.contains('/')) ({ Text(tr("Le caractère / n’est pas autorisé")) }) else null,
                 textStyle = KType.body.copy(color = k.ink),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -214,7 +217,7 @@ fun NameDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) }
+            TextButton(onClick = onDismiss) { Text(tr("Annuler"), style = KType.label, color = k.ink2) }
         },
     )
 }
@@ -228,7 +231,7 @@ fun DeleteDialog(items: List<FileItem>, remote: Boolean = false, canTrash: Boole
     val k = K.c
     var permanent by remember { mutableStateOf(false) }
     val toTrash = canTrash && !permanent
-    val what = if (items.size == 1) "« ${items[0].name} »" else "${items.size} éléments"
+    val what = if (items.size == 1) "« ${items[0].name} »" else tr("%1\$s éléments", items.size)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = k.surface,
@@ -238,15 +241,15 @@ fun DeleteDialog(items: List<FileItem>, remote: Boolean = false, canTrash: Boole
                 Icon(KIcons.Trash, null, tint = k.dangerInk, modifier = Modifier.size(24.dp))
             }
         },
-        title = { Text(if (toTrash) "Mettre $what à la corbeille ?" else "Supprimer $what ?", style = KType.title, color = k.ink) },
+        title = { Text(if (toTrash) tr("Mettre %1\$s à la corbeille ?", what) else tr("Supprimer %1\$s ?", what), style = KType.title, color = k.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
                     when {
-                        toTrash -> "Tu peux les restaurer pendant 30 jours depuis Accueil › Corbeille."
-                        remote -> "Les fichiers seront supprimés du serveur, sans corbeille."
-                        else -> "La suppression est définitive."
-                    } + if (!toTrash && items.any { it.isDir }) " Le contenu des dossiers sera supprimé aussi." else "",
+                        toTrash -> tr("Tu peux les restaurer pendant 30 jours depuis Accueil › Corbeille.")
+                        remote -> tr("Les fichiers seront supprimés du serveur, sans corbeille.")
+                        else -> tr("La suppression est définitive.")
+                    } + if (!toTrash && items.any { it.isDir }) tr(" Le contenu des dossiers sera supprimé aussi.") else "",
                     style = KType.text, color = k.ink2,
                 )
                 if (canTrash) {
@@ -256,8 +259,8 @@ fun DeleteDialog(items: List<FileItem>, remote: Boolean = false, canTrash: Boole
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Supprimer définitivement", style = KType.labelStrong, color = k.ink)
-                            Text("Sans passer par la corbeille", style = KType.meta, color = k.ink3)
+                            Text(tr("Supprimer définitivement"), style = KType.labelStrong, color = k.ink)
+                            Text(tr("Sans passer par la corbeille"), style = KType.meta, color = k.ink3)
                         }
                         be.elbejjati.filezz.app.ui.components.KSwitch(permanent, { permanent = it })
                     }
@@ -266,11 +269,11 @@ fun DeleteDialog(items: List<FileItem>, remote: Boolean = false, canTrash: Boole
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(!toTrash) }) {
-                Text(if (toTrash) "Mettre à la corbeille" else "Supprimer", style = KType.labelStrong, color = k.dangerInk)
+                Text(if (toTrash) tr("Mettre à la corbeille") else tr("Supprimer"), style = KType.labelStrong, color = k.dangerInk)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) }
+            TextButton(onClick = onDismiss) { Text(tr("Annuler"), style = KType.label, color = k.ink2) }
         },
     )
 }
@@ -288,20 +291,20 @@ fun DetailsDialog(item: FileItem, onDismiss: () -> Unit) {
         title = { Text(item.name, style = KType.title, color = k.ink, maxLines = 3, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Detail("Type", Kinds.label(item.kind, item.extension))
-                Detail("Taille", if (size < 0 && item.origin != be.elbejjati.filezz.app.data.Origin.LOCAL) "—" else if (size < 0) "Calcul…" else "${Fmt.size(size)} (${"%,d".format(size).replace(',', ' ')} octets)")
-                if (item.isDir) Detail("Contenu", Fmt.count(item.childCount))
-                if (item.modified > 0) Detail("Modifié", Fmt.dateTime(item.modified))
-                Detail("Emplacement", when (item.origin) {
+                Detail(tr("Type"), Kinds.label(item.kind, item.extension))
+                Detail(tr("Taille"), if (size < 0 && item.origin != be.elbejjati.filezz.app.data.Origin.LOCAL) "—" else if (size < 0) tr("Calcul…") else tr("%1\$s (%2\$s octets)", Fmt.size(size), "%,d".format(size).replace(',', ' ')))
+                if (item.isDir) Detail(tr("Contenu"), Fmt.count(item.childCount))
+                if (item.modified > 0) Detail(tr("Modifié"), Fmt.dateTime(item.modified))
+                Detail(tr("Emplacement"), when (item.origin) {
                     be.elbejjati.filezz.app.data.Origin.LOCAL -> item.file.parent ?: "/"
-                    be.elbejjati.filezz.app.data.Origin.ARCHIVE -> "Dans l’archive : /" + item.ref.substringBeforeLast('/', "")
-                    be.elbejjati.filezz.app.data.Origin.REMOTE -> "Sur le serveur : /" + item.ref.substringBeforeLast('/', "")
+                    be.elbejjati.filezz.app.data.Origin.ARCHIVE -> tr("Dans l’archive : /") + item.ref.substringBeforeLast('/', "")
+                    be.elbejjati.filezz.app.data.Origin.REMOTE -> tr("Sur le serveur : /") + item.ref.substringBeforeLast('/', "")
                 })
-                if (!item.isDir) Detail("Type MIME", Kinds.mime(item.file))
+                if (!item.isDir) Detail(tr("Type MIME"), Kinds.mime(item.file))
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Fermer", style = KType.labelStrong, color = k.accentInk) }
+            TextButton(onClick = onDismiss) { Text(tr("Fermer"), style = KType.labelStrong, color = k.accentInk) }
         },
     )
 }
@@ -339,30 +342,30 @@ fun CompressSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column {
-                Text(if (items.size > 1) "Compresser ${items.size} éléments" else "Compresser « ${items[0].name} »", style = KType.sheetTitle.copy(fontSize = KType.title.fontSize * 0.9f), color = k.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${Fmt.size(total)} · enregistré dans $destName", style = KType.small, color = k.ink3)
+                Text(trn(items.size, tr("Compresser « %1\$s »", items[0].name), tr("Compresser %1\$s éléments", items.size)), style = KType.sheetTitle.copy(fontSize = KType.title.fontSize * 0.9f), color = k.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(tr("%1\$s · enregistré dans %2\$s", Fmt.size(total), destName), style = KType.small, color = k.ink3)
             }
             OutlinedTextField(
                 value = name, onValueChange = { name = it.replace("/", "") }, singleLine = true,
-                label = { Text("Nom de l’archive") },
+                label = { Text(tr("Nom de l’archive")) },
                 suffix = { Text(".${format.extension}", style = KType.mono, color = k.ink3) },
                 textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Choice("Format", ArchiveFormat.entries.filter { it.canCreate }, format, { it.label }) { format = it }
-            Choice("Compression", Compression.entries, level, { it.label }) { level = it }
+            Choice(tr("Format"), ArchiveFormat.entries.filter { it.canCreate }, format, { it.label }) { format = it }
+            Choice(tr("Compression"), Compression.entries, level, { it.label }) { level = it }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Protéger par mot de passe", style = KType.bodyStrong, color = if (format.canEncrypt) k.ink else k.ink3)
-                    Text(if (format.canEncrypt) "Chiffrement AES-256" else "Pas de mot de passe en ${format.label}", style = KType.small, color = k.ink3)
+                    Text(tr("Protéger par mot de passe"), style = KType.bodyStrong, color = if (format.canEncrypt) k.ink else k.ink3)
+                    Text(if (format.canEncrypt) tr("Chiffrement AES-256") else tr("Pas de mot de passe en %1\$s", format.label), style = KType.small, color = k.ink3)
                 }
                 be.elbejjati.filezz.app.ui.components.KSwitch(protect && format.canEncrypt, { protect = it }, enabled = format.canEncrypt)
             }
             if (protect && format.canEncrypt) {
                 OutlinedTextField(
                     value = password, onValueChange = { password = it }, singleLine = true,
-                    label = { Text("Mot de passe de l’archive") },
+                    label = { Text(tr("Mot de passe de l’archive")) },
                     isError = password.isNotEmpty() && password.length < 4,
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
@@ -372,7 +375,7 @@ fun CompressSheet(
                 )
             }
             be.elbejjati.filezz.app.ui.components.PrimaryButton(
-                text = "Compresser",
+                text = tr("Compresser"),
                 icon = KIcons.Archive,
                 enabled = name.isNotBlank() && passwordOk,
                 onClick = { onConfirm(name.trim(), format, level, if (protect && format.canEncrypt) password else null) },
@@ -420,15 +423,15 @@ fun PasswordDialog(archiveName: String, wrong: Boolean, onDismiss: () -> Unit, o
                 Icon(KIcons.Lock, null, tint = k.accentInk, modifier = Modifier.size(24.dp))
             }
         },
-        title = { Text("Archive protégée", style = KType.title, color = k.ink) },
+        title = { Text(tr("Archive protégée"), style = KType.title, color = k.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("« $archiveName » demande un mot de passe.", style = KType.text, color = k.ink2)
+                Text(tr("« %1\$s » demande un mot de passe.", archiveName), style = KType.text, color = k.ink2)
                 OutlinedTextField(
                     value = value, onValueChange = { value = it }, singleLine = true,
-                    label = { Text("Mot de passe") },
+                    label = { Text(tr("Mot de passe")) },
                     isError = wrong,
-                    supportingText = if (wrong) ({ Text("Mot de passe incorrect, réessaie.") }) else null,
+                    supportingText = if (wrong) ({ Text(tr("Mot de passe incorrect, réessaie.")) }) else null,
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (value.isNotEmpty()) onConfirm(value) }),
@@ -440,10 +443,10 @@ fun PasswordDialog(archiveName: String, wrong: Boolean, onDismiss: () -> Unit, o
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(value) }, enabled = value.isNotEmpty()) {
-                Text("Déverrouiller", style = KType.labelStrong, color = if (value.isNotEmpty()) k.accentInk else k.ink3)
+                Text(tr("Déverrouiller"), style = KType.labelStrong, color = if (value.isNotEmpty()) k.accentInk else k.ink3)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuler"), style = KType.label, color = k.ink2) } },
     )
 }
 
@@ -451,7 +454,7 @@ fun PasswordDialog(archiveName: String, wrong: Boolean, onDismiss: () -> Unit, o
 @Composable
 fun VaultMoveDialog(items: List<FileItem>, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val k = K.c
-    val what = if (items.size == 1) "« ${items[0].name} »" else "${items.size} éléments"
+    val what = if (items.size == 1) "« ${items[0].name} »" else tr("%1\$s éléments", items.size)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = k.surface,
@@ -462,15 +465,15 @@ fun VaultMoveDialog(items: List<FileItem>, onDismiss: () -> Unit, onConfirm: () 
                 Icon(KIcons.Lock, null, tint = fg, modifier = Modifier.size(24.dp))
             }
         },
-        title = { Text("Mettre $what au coffre ?", style = KType.title, color = k.ink) },
+        title = { Text(tr("Mettre %1\$s au coffre ?", what), style = KType.title, color = k.ink) },
         text = {
             Text(
-                if (items.size == 1) "Il est chiffré dans le coffre, puis supprimé d’ici. Il ne passe pas par la corbeille."
-                else "Ils sont chiffrés dans le coffre, puis supprimés d’ici. Ils ne passent pas par la corbeille.",
+                if (items.size == 1) tr("Il est chiffré dans le coffre, puis supprimé d’ici. Il ne passe pas par la corbeille.")
+                else tr("Ils sont chiffrés dans le coffre, puis supprimés d’ici. Ils ne passent pas par la corbeille."),
                 style = KType.text, color = k.ink2,
             )
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Mettre au coffre", style = KType.labelStrong, color = k.accentInk) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(tr("Mettre au coffre"), style = KType.labelStrong, color = k.accentInk) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuler"), style = KType.label, color = k.ink2) } },
     )
 }

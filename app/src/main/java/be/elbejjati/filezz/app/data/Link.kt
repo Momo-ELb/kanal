@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import be.elbejjati.filezz.app.server.LinkIdentity
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -42,10 +44,10 @@ object LinkApi {
     fun info(host: String, port: Int): LinkPeer {
         val url = base(host, port).newBuilder().addPathSegments("link/info").build()
         http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
-            if (r.code == 404) throw IOException("Ce n’est pas un appareil Filezz (ou sa version est trop ancienne)")
-            if (!r.isSuccessful) throw IOException("Réponse ${r.code}")
+            if (r.code == 404) throw IOException(tr("Ce n’est pas un appareil Filezz (ou sa version est trop ancienne)"))
+            if (!r.isSuccessful) throw IOException(tr("Réponse %1\$s", r.code))
             val o = JSONObject(r.body?.string() ?: "{}")
-            if (o.optString("app") != "filezz") throw IOException("Ce n’est pas un appareil Filezz")
+            if (o.optString("app") != "filezz") throw IOException(tr("Ce n’est pas un appareil Filezz"))
             return LinkPeer(o.optString("id"), o.optString("name"), o.optString("kind"), host, port, o.optBoolean("pairing"))
         }
     }
@@ -60,12 +62,12 @@ object LinkApi {
                 200 -> Unit
                 403 -> {
                     val left = o.optInt("triesLeft", -1).takeIf { it >= 0 }
-                    throw PairRefusedException(if (left != null) "Code faux · encore $left essai${if (left > 1) "s" else ""}" else "Code faux", left)
+                    throw PairRefusedException(if (left != null) tr("Code faux · encore %1\$s essai%2\$s", left, if (left > 1) "s" else "") else tr("Code faux"), left)
                 }
-                429, 409 -> throw PairRefusedException(o.optString("error").ifEmpty { "Appairage refusé" })
-                else -> throw IOException(o.optString("error").ifEmpty { "Réponse ${r.code}" })
+                429, 409 -> throw PairRefusedException(o.optString("error").ifEmpty { tr("Appairage refusé") })
+                else -> throw IOException(o.optString("error").ifEmpty { tr("Réponse %1\$s", r.code) })
             }
-            val token = o.optString("token").ifEmpty { throw IOException("Réponse incomplète") }
+            val token = o.optString("token").ifEmpty { throw IOException(tr("Réponse incomplète")) }
             return RemoteConn(
                 type = ConnType.FILEZZ,
                 label = o.optString("name").ifEmpty { peer.name },
@@ -101,9 +103,9 @@ class FilezzLinkFs(val conn: RemoteConn, private val http: OkHttpClient = LinkAp
 
     private fun <T> call(r: Request, block: (Response) -> T): T = http.newCall(r).execute().use { resp ->
         if (resp.code == 403) {
-            val msg = runCatching { JSONObject(resp.peekBody(4096).string()).optString("error") }.getOrDefault("")
-            if (msg.startsWith("Appareil non appairé") || msg.startsWith("Clé d’accès")) {
-                throw AuthRefusedException("Cet appareil ne te reconnaît plus : appaire-le de nouveau")
+            val auth = runCatching { JSONObject(resp.peekBody(4096).string()).optBoolean("auth") }.getOrDefault(false)
+            if (auth) {
+                throw AuthRefusedException(tr("Cet appareil ne te reconnaît plus : appaire-le de nouveau"))
             }
         }
         block(resp)
@@ -112,7 +114,7 @@ class FilezzLinkFs(val conn: RemoteConn, private val http: OkHttpClient = LinkAp
     private fun check(r: Response, what: String) {
         if (r.isSuccessful) return
         val msg = runCatching { JSONObject(r.body?.string() ?: "").optString("error") }.getOrNull()?.ifEmpty { null }
-        throw IOException("$what : ${msg ?: "erreur ${r.code}"}")
+        throw IOException("$what : ${msg ?: tr("erreur %1\$s", r.code)}")
     }
 
     private val empty = ByteArray(0).toRequestBody(null)
@@ -121,29 +123,29 @@ class FilezzLinkFs(val conn: RemoteConn, private val http: OkHttpClient = LinkAp
         RemoteEntry(o.optString("name"), rel, o.optBoolean("dir"), o.optLong("size"), o.optLong("modified"))
 
     override fun list(path: String): List<RemoteEntry> = call(req(url("api/list", "path" to abs(path), "hidden" to "1")).get().build()) { r ->
-        check(r, "Lecture du dossier")
+        check(r, tr("Lecture du dossier"))
         val a = JSONObject(r.body?.string() ?: "{}").optJSONArray("items") ?: return@call emptyList()
         (0 until a.length()).map { i -> a.getJSONObject(i).let { o -> entry(RemotePaths.join(path, o.optString("name")), o) } }
     }
 
     override fun stat(path: String): RemoteEntry? = call(req(url("api/stat", "path" to abs(path))).get().build()) { r ->
         if (r.code == 404) return@call null
-        check(r, "Lecture")
+        check(r, tr("Lecture"))
         entry(path.trim('/'), JSONObject(r.body?.string() ?: "{}"))
     }
 
     override fun mkdir(path: String) = call(
         req(url("api/mkdir", "path" to abs(RemotePaths.parent(path)), "name" to RemotePaths.name(path))).post(empty).build(),
-    ) { r -> if (r.code != 409) check(r, "Création du dossier") }
+    ) { r -> if (r.code != 409) check(r, tr("Création du dossier")) }
 
     /** Filezz supprime un dossier avec son contenu en une seule requête. */
-    override fun delete(path: String, isDir: Boolean) = call(req(url("api/delete", "path" to abs(path))).post(empty).build()) { check(it, "Suppression") }
+    override fun delete(path: String, isDir: Boolean) = call(req(url("api/delete", "path" to abs(path))).post(empty).build()) { check(it, tr("Suppression")) }
 
     override fun deleteFile(path: String) = delete(path, false)
     override fun deleteEmptyDir(path: String) = delete(path, true)
 
     override fun rename(path: String, newName: String, isDir: Boolean) =
-        call(req(url("api/rename", "path" to abs(path), "name" to newName)).post(empty).build()) { check(it, "Renommage") }
+        call(req(url("api/rename", "path" to abs(path), "name" to newName)).post(empty).build()) { check(it, tr("Renommage")) }
 
     override fun renameTo(from: String, to: String) {
         if (RemotePaths.parent(from) == RemotePaths.parent(to)) rename(from, RemotePaths.name(to), false)
@@ -151,13 +153,13 @@ class FilezzLinkFs(val conn: RemoteConn, private val http: OkHttpClient = LinkAp
     }
 
     override fun copyWithin(path: String, destDir: String, isDir: Boolean) =
-        call(req(url("api/copy", "path" to abs(path), "to" to abs(destDir))).post(empty).build()) { check(it, "Copie") }
+        call(req(url("api/copy", "path" to abs(path), "to" to abs(destDir))).post(empty).build()) { check(it, tr("Copie")) }
 
     override fun moveWithin(path: String, destDir: String, isDir: Boolean) =
-        call(req(url("api/move", "path" to abs(path), "to" to abs(destDir))).post(empty).build()) { check(it, "Déplacement") }
+        call(req(url("api/move", "path" to abs(path), "to" to abs(destDir))).post(empty).build()) { check(it, tr("Déplacement")) }
 
     override fun retrieve(path: String, out: OutputStream, onChunk: (Long) -> Unit) = call(req(url("api/file", "path" to abs(path))).get().build()) { r ->
-        check(r, "Téléchargement")
+        check(r, tr("Téléchargement"))
         r.body?.byteStream()?.use { copyStream(it, out, onChunk) }
         Unit
     }
@@ -178,15 +180,15 @@ class FilezzLinkFs(val conn: RemoteConn, private val http: OkHttpClient = LinkAp
         }
         val q = mutableListOf("path" to abs(RemotePaths.parent(path)), "name" to RemotePaths.name(path))
         if (modified > 0) q += "modified" to modified.toString()
-        call(req(url("api/upload", *q.toTypedArray())).put(body).build()) { check(it, "Envoi") }
+        call(req(url("api/upload", *q.toTypedArray())).put(body).build()) { check(it, tr("Envoi")) }
     }
 
     /** Télécommande : une touche (« up », « ok », « back »…). */
-    fun key(k: String) = call(req(url("link/key", "k" to k)).post(empty).build()) { check(it, "Télécommande") }
+    fun key(k: String) = call(req(url("link/key", "k" to k)).post(empty).build()) { check(it, tr("Télécommande")) }
 
     /** Prévient l'appareil qu'un envoi est terminé (il affiche « 3 fichiers reçus »). */
     fun received(count: Int, folder: String) =
-        call(req(url("link/received", "count" to count.toString(), "folder" to abs(folder))).post(empty).build()) { check(it, "Envoi") }
+        call(req(url("link/received", "count" to count.toString(), "folder" to abs(folder))).post(empty).build()) { check(it, tr("Envoi")) }
 
     /** Envoie un flux (ex. une photo de la galerie) dans [dir] ; renvoie le nom retenu par l'appareil. */
     fun send(dir: String, name: String, length: Long, modified: Long, input: InputStream, onChunk: (Long) -> Unit): String {
@@ -204,7 +206,7 @@ class FilezzLinkFs(val conn: RemoteConn, private val http: OkHttpClient = LinkAp
 
     override fun test(): String {
         val n = list("").size
-        return "$n élément${if (n > 1) "s" else ""}"
+        return tr("%1\$s élément%2\$s", n, if (n > 1) "s" else "")
     }
 
     companion object {

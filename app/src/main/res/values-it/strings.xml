@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textes système de Filezz (nom, notifications, menu Partager). Les écrans sont traduits par resources/i18n/*.json. -->
+<resources>
+    <string name="app_name">Filezz</string>
+    <string name="channel_server">Server Wi-Fi</string>
+    <string name="channel_server_desc">Indica che il server FTP / SFTP è attivo</string>
+    <string name="channel_received">File ricevuti</string>
+    <string name="channel_received_desc">File inviati da un dispositivo Filezz associato</string>
+    <string name="share_to_filezz">Invia con Filezz</string>
+</resources>

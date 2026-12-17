@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.apps
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -23,8 +25,8 @@ import java.io.File
 import java.text.Collator
 import java.util.Locale
 
-enum class AppFilter(val label: String) { USER("Par toi"), SYSTEM("Système") }
-enum class AppSort(val label: String) { NAME("Nom"), SIZE("Taille"), DATE("Date d’installation") }
+enum class AppFilter(val label: String) { USER(tr("Par toi")), SYSTEM(tr("Système")) }
+enum class AppSort(val label: String) { NAME(tr("Nom")), SIZE(tr("Taille")), DATE(tr("Date d’installation")) }
 
 data class AppsUi(
     val loading: Boolean = true,
@@ -101,13 +103,13 @@ class AppsViewModel(app: Application) : AndroidViewModel(app) {
     /** Copie l'APK dans Download/Filezz. */
     fun extract(a: InstalledApp) {
         if (_ui.value.busy != null) return
-        _ui.update { it.copy(busy = "Extraction de ${a.label}…") }
+        _ui.update { it.copy(busy = tr("Extraction de %1\$s…", a.label)) }
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching { ApkExport.export(a.apk, a.splits, AppsRepo.exportDir(), name(a)).also { MediaScan.scan(getApplication(), listOf(it.absolutePath)) } }
             }
             _ui.update { s ->
-                s.copy(busy = null, message = r.fold({ "Enregistré dans Download/Filezz/${it.name}" }, { "Extraction impossible : ${it.message}" }))
+                s.copy(busy = null, message = r.fold({ tr("Enregistré dans Download/Filezz/%1\$s", it.name) }, { tr("Extraction impossible : %1\$s", it.message) }))
             }
         }
     }
@@ -115,7 +117,7 @@ class AppsViewModel(app: Application) : AndroidViewModel(app) {
     /** Prépare l'APK dans le cache pour le partager. */
     fun share(a: InstalledApp) {
         if (_ui.value.busy != null) return
-        _ui.update { it.copy(busy = "Préparation de ${a.label}…") }
+        _ui.update { it.copy(busy = tr("Préparation de %1\$s…", a.label)) }
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
@@ -123,7 +125,7 @@ class AppsViewModel(app: Application) : AndroidViewModel(app) {
                     ApkExport.export(a.apk, a.splits, dir, name(a))
                 }
             }
-            _ui.update { s -> r.fold({ s.copy(busy = null, share = it) }, { s.copy(busy = null, message = "Partage impossible : ${it.message}") }) }
+            _ui.update { s -> r.fold({ s.copy(busy = null, share = it) }, { s.copy(busy = null, message = tr("Partage impossible : %1\$s", it.message)) }) }
         }
     }
 }

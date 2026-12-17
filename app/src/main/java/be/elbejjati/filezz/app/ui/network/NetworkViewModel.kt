@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.network
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -173,7 +175,7 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             r.onSuccess { conn ->
-                _ui.update { it.copy(pairing = false, pairWith = null, message = "« ${conn.label} » appairé", openDevice = conn.id) }
+                _ui.update { it.copy(pairing = false, pairWith = null, message = tr("« %1\$s » appairé", conn.label), openDevice = conn.id) }
                 refresh()
             }.onFailure { e ->
                 _ui.update { it.copy(pairing = false, pairError = if (e is be.elbejjati.filezz.app.data.PairRefusedException) e.message else Remotes.describe(e)) }
@@ -200,7 +202,7 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(status = it.status + (id to ServerStatus.Checking)) }
         viewModelScope.launch {
             val st: ServerStatus = withContext(Dispatchers.IO) {
-                runCatching { (prefs.remoteFs(id) ?: error("Connexion introuvable")).test() }
+                runCatching { (prefs.remoteFs(id) ?: error(tr("Connexion introuvable"))).test() }
                     .fold({ ServerStatus.Online(it) }, { ServerStatus.Offline(Remotes.describe(it)) })
             }
             _ui.update { it.copy(status = it.status + (id to st)) }
@@ -253,7 +255,7 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
             val s = d.toSmb()
             SmbRepo.forget(s.id)
             return SmbRepo.test(s).fold(
-                { n -> TestResult(true, "Connexion réussie · $n partage${if (n > 1) "s" else ""}") },
+                { n -> TestResult(true, tr("Connexion réussie · %1\$s partage%2\$s", n, if (n > 1) "s" else "")) },
                 { e -> TestResult(false, SmbRepo.describe(e)) },
             )
         }
@@ -261,7 +263,7 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
         return try {
             val summary = fs.test()
             val key = (fs as? SftpFs)?.seenHostKey
-            TestResult(true, "Connexion réussie · $summary", hostKey = key)
+            TestResult(true, tr("Connexion réussie · %1\$s", summary), hostKey = key)
         } catch (e: Exception) {
             val changed = generateSequence<Throwable>(e) { it.cause }.firstOrNull { it is HostKeyChangedException } as? HostKeyChangedException
             TestResult(false, Remotes.describe(e), hostKey = changed?.seen ?: (fs as? SftpFs)?.seenHostKey, keyChanged = changed != null)
@@ -291,7 +293,7 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
                     c.label
                 }
             }
-            _ui.update { it.copy(editing = null, test = null, message = "« $label » enregistré") }
+            _ui.update { it.copy(editing = null, test = null, message = tr("« %1\$s » enregistré", label)) }
             refresh()
         }
     }
@@ -300,7 +302,7 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
         if (d.type == ConnType.SMB) prefs.deleteSmbServer(d.id) else prefs.deleteRemote(d.id)
         Remotes.forget(d.id)
         val label = d.label.ifBlank { d.host }
-        _ui.update { it.copy(editing = null, message = "« $label » retiré") }
+        _ui.update { it.copy(editing = null, message = tr("« %1\$s » retiré", label)) }
         refresh()
     }
 

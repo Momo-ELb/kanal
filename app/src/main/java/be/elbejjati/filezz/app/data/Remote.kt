@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import okhttp3.Credentials
@@ -116,8 +118,8 @@ data class RemoteConn(
     }
 }
 
-class AuthRefusedException(msg: String = "Utilisateur ou mot de passe refusé") : IOException(msg)
-class HostKeyChangedException(val seen: String) : IOException("La clé du serveur a changé")
+class AuthRefusedException(msg: String = tr("Utilisateur ou mot de passe refusé")) : IOException(msg)
+class HostKeyChangedException(val seen: String) : IOException(tr("La clé du serveur a changé"))
 
 // =============================================================================================
 // Interface commune : SMB, FTP, SFTP et WebDAV vus de la même façon par l'explorateur.
@@ -174,7 +176,7 @@ abstract class StreamRemoteFs : RemoteFs {
 
     override fun rename(path: String, newName: String, isDir: Boolean) {
         val target = RemotePaths.join(RemotePaths.parent(path), newName)
-        if (exists(target)) throw IOException("« $newName » existe déjà")
+        if (exists(target)) throw IOException(tr("« %1\$s » existe déjà", newName))
         renameTo(path, target)
     }
 
@@ -297,7 +299,7 @@ class SmbFs(val server: SmbServer) : RemoteFs {
         SmbRepo.upload(server, local, remoteDir, onBytes)
     override fun test(): String {
         val n = SmbRepo.test(server).getOrThrow()
-        return "$n partage${if (n > 1) "s" else ""}"
+        return tr("%1\$s partage%2\$s", n, if (n > 1) "s" else "")
     }
     override fun close() = SmbRepo.forget(server.id)
 }
@@ -332,7 +334,7 @@ class FtpFs(val conn: RemoteConn) : StreamRemoteFs() {
         c.connect(conn.host.trim(), conn.port)
         if (!FTPReply.isPositiveCompletion(c.replyCode)) {
             runCatching { c.disconnect() }
-            throw IOException("Le serveur FTP a refusé la connexion")
+            throw IOException(tr("Le serveur FTP a refusé la connexion"))
         }
         c.soTimeout = 30_000
         if (c is FTPSClient) {
@@ -365,7 +367,7 @@ class FtpFs(val conn: RemoteConn) : StreamRemoteFs() {
         }
     }
 
-    private fun fail(c: FTPClient, what: String): Nothing = throw IOException("$what : ${c.replyString?.trim()?.take(120) ?: "erreur FTP"}")
+    private fun fail(c: FTPClient, what: String): Nothing = throw IOException("$what : ${c.replyString?.trim()?.take(120) ?: tr("erreur FTP")}")
 
     private fun entry(rel: String, f: FTPFile) =
         RemoteEntry(f.name, RemotePaths.join(rel, f.name), f.isDirectory, if (f.isDirectory) 0 else f.size.coerceAtLeast(0), f.timestamp?.timeInMillis ?: 0)
@@ -391,17 +393,17 @@ class FtpFs(val conn: RemoteConn) : StreamRemoteFs() {
         }
     }
 
-    override fun mkdir(path: String) = io { c -> if (!c.makeDirectory(abs(path))) fail(c, "Création du dossier impossible") }
-    override fun deleteFile(path: String) = io { c -> if (!c.deleteFile(abs(path))) fail(c, "Suppression impossible") }
-    override fun deleteEmptyDir(path: String) = io { c -> if (!c.removeDirectory(abs(path))) fail(c, "Suppression du dossier impossible") }
-    override fun renameTo(from: String, to: String) = io { c -> if (!c.rename(abs(from), abs(to))) fail(c, "Renommage impossible") }
+    override fun mkdir(path: String) = io { c -> if (!c.makeDirectory(abs(path))) fail(c, tr("Création du dossier impossible")) }
+    override fun deleteFile(path: String) = io { c -> if (!c.deleteFile(abs(path))) fail(c, tr("Suppression impossible")) }
+    override fun deleteEmptyDir(path: String) = io { c -> if (!c.removeDirectory(abs(path))) fail(c, tr("Suppression du dossier impossible")) }
+    override fun renameTo(from: String, to: String) = io { c -> if (!c.rename(abs(from), abs(to))) fail(c, tr("Renommage impossible")) }
 
     override fun retrieve(path: String, out: OutputStream, onChunk: (Long) -> Unit) = io(retry = false) { c ->
-        if (!c.retrieveFile(abs(path), CountingOut(out, onChunk))) fail(c, "Téléchargement impossible")
+        if (!c.retrieveFile(abs(path), CountingOut(out, onChunk))) fail(c, tr("Téléchargement impossible"))
     }
 
     override fun store(path: String, input: InputStream, length: Long, modified: Long, onChunk: (Long) -> Unit) = io(retry = false) { c ->
-        if (!c.storeFile(abs(path), CountingIn(input, onChunk))) fail(c, "Envoi impossible")
+        if (!c.storeFile(abs(path), CountingIn(input, onChunk))) fail(c, tr("Envoi impossible"))
         if (modified > 0) {
             val t = SimpleDateFormat("yyyyMMddHHmmss", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(modified)
             runCatching { c.setModificationTime(abs(path), t) }
@@ -410,7 +412,7 @@ class FtpFs(val conn: RemoteConn) : StreamRemoteFs() {
 
     override fun test(): String {
         val n = list("").size
-        return "$n élément${if (n > 1) "s" else ""}"
+        return tr("%1\$s élément%2\$s", n, if (n > 1) "s" else "")
     }
 
     override fun close() = synchronized(lock) {
@@ -473,7 +475,7 @@ class SftpFs(val conn: RemoteConn) : StreamRemoteFs() {
             closeQuietly()
             if (e is IOException && (e is AuthRefusedException || e is HostKeyChangedException)) throw e
             if (seen != null && conn.hostKey.isNotBlank() && seen != conn.hostKey) throw HostKeyChangedException(seen)
-            throw if (e is IOException) e else IOException(e.message ?: "Connexion SFTP impossible", e)
+            throw if (e is IOException) e else IOException(e.message ?: tr("Connexion SFTP impossible"), e)
         }
     }
 
@@ -512,7 +514,7 @@ class SftpFs(val conn: RemoteConn) : StreamRemoteFs() {
 
     override fun test(): String {
         val n = list("").size
-        return "$n élément${if (n > 1) "s" else ""}"
+        return tr("%1\$s élément%2\$s", n, if (n > 1) "s" else "")
     }
 
     private fun closeQuietly() {
@@ -579,12 +581,12 @@ class WebDavFs(val conn: RemoteConn, private val http: OkHttpClient = defaultHtt
     }
 
     private fun <T> call(req: Request, block: (okhttp3.Response) -> T): T = http.newCall(req).execute().use { r ->
-        if (r.code == 401 || r.code == 403) throw AuthRefusedException(if (r.code == 403) "Accès refusé par le serveur" else "Utilisateur ou mot de passe refusé")
+        if (r.code == 401 || r.code == 403) throw AuthRefusedException(if (r.code == 403) tr("Accès refusé par le serveur") else tr("Utilisateur ou mot de passe refusé"))
         block(r)
     }
 
     private fun check(r: okhttp3.Response, what: String) {
-        if (!r.isSuccessful) throw IOException("$what : HTTP ${r.code}${r.message.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""}")
+        if (!r.isSuccessful) throw IOException(tr("%1\$s : HTTP %2\$s%3\$s", what, r.code, r.message.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""))
     }
 
     private val httpDate get() = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).apply { timeZone = TimeZone.getTimeZone("GMT") }
@@ -594,7 +596,7 @@ class WebDavFs(val conn: RemoteConn, private val http: OkHttpClient = defaultHtt
             .method("PROPFIND", PROPFIND_BODY.toRequestBody(XML)).build()
         return call(req) { r ->
             if (r.code == 404) return@call null
-            check(r, "Lecture du dossier")
+            check(r, tr("Lecture du dossier"))
             parse(r.body?.byteStream() ?: return@call emptyList())
         }
     }
@@ -636,7 +638,7 @@ class WebDavFs(val conn: RemoteConn, private val http: OkHttpClient = defaultHtt
 
     override fun list(path: String): List<RemoteEntry> {
         val rel = path.trim('/')
-        val all = propfind(rel, 1) ?: throw IOException("Dossier introuvable : $rel")
+        val all = propfind(rel, 1) ?: throw IOException(tr("Dossier introuvable : %1\$s", rel))
         val self = baseSegments + rel.split('/').filter { it.isNotEmpty() }
         return all.filter { (segs, _) -> segs != self }.map { (_, e) -> e.copy(path = RemotePaths.join(rel, e.name)) }
     }
@@ -647,15 +649,15 @@ class WebDavFs(val conn: RemoteConn, private val http: OkHttpClient = defaultHtt
         return r.firstOrNull()?.second?.copy(name = RemotePaths.name(rel), path = rel)
     }
 
-    override fun mkdir(path: String) = call(request(url(path, dir = true)).method("MKCOL", null).build()) { check(it, "Création du dossier") }
-    override fun deleteFile(path: String) = call(request(url(path)).delete().build()) { check(it, "Suppression") }
-    override fun deleteEmptyDir(path: String) = call(request(url(path, dir = true)).delete().build()) { check(it, "Suppression") }
+    override fun mkdir(path: String) = call(request(url(path, dir = true)).method("MKCOL", null).build()) { check(it, tr("Création du dossier")) }
+    override fun deleteFile(path: String) = call(request(url(path)).delete().build()) { check(it, tr("Suppression")) }
+    override fun deleteEmptyDir(path: String) = call(request(url(path, dir = true)).delete().build()) { check(it, tr("Suppression")) }
     /** WebDAV supprime les dossiers avec leur contenu en une seule requête. */
     override fun delete(path: String, isDir: Boolean) = if (isDir) deleteEmptyDir(path) else deleteFile(path)
 
     override fun renameTo(from: String, to: String) {
         val dir = isDir(from)
-        call(request(url(from, dir)).method("MOVE", null).header("Destination", url(to, dir).toString()).header("Overwrite", "F").build()) { check(it, "Déplacement") }
+        call(request(url(from, dir)).method("MOVE", null).header("Destination", url(to, dir).toString()).header("Overwrite", "F").build()) { check(it, tr("Déplacement")) }
     }
 
     override fun copyWithin(path: String, destDir: String, isDir: Boolean) {
@@ -663,11 +665,11 @@ class WebDavFs(val conn: RemoteConn, private val http: OkHttpClient = defaultHtt
         call(
             request(url(path, isDir)).method("COPY", null).header("Destination", url(target, isDir).toString())
                 .header("Overwrite", "F").header("Depth", "infinity").build()
-        ) { check(it, "Copie") }
+        ) { check(it, tr("Copie")) }
     }
 
     override fun retrieve(path: String, out: OutputStream, onChunk: (Long) -> Unit) = call(request(url(path)).get().build()) { r ->
-        check(r, "Téléchargement")
+        check(r, tr("Téléchargement"))
         r.body?.byteStream()?.use { copyStream(it, out, onChunk) }
         Unit
     }
@@ -687,12 +689,12 @@ class WebDavFs(val conn: RemoteConn, private val http: OkHttpClient = defaultHtt
             }
         }
         val req = request(url(path)).put(body).apply { if (modified > 0) header("X-OC-MTime", (modified / 1000).toString()) }.build()
-        call(req) { check(it, "Envoi") }
+        call(req) { check(it, tr("Envoi")) }
     }
 
     override fun test(): String {
         val n = list("").size
-        return "$n élément${if (n > 1) "s" else ""}"
+        return tr("%1\$s élément%2\$s", n, if (n > 1) "s" else "")
     }
 }
 
@@ -718,7 +720,7 @@ object Remotes {
         ConnType.SFTP -> SftpFs(c)
         ConnType.WEBDAV -> WebDavFs(c)
         ConnType.FILEZZ -> FilezzLinkFs(c)
-        ConnType.SMB -> error("SMB : utiliser SmbServer")
+        ConnType.SMB -> error(tr("SMB : utiliser SmbServer"))
     }
 
     fun forget(id: String) {
@@ -729,16 +731,16 @@ object Remotes {
     /** Message lisible (en français) pour une erreur de connexion, quel que soit le protocole. */
     fun describe(t: Throwable): String {
         val chain = generateSequence(t) { it.cause }.take(8).toList()
-        chain.firstOrNull { it is HostKeyChangedException }?.let { return "La clé du serveur a changé : connexion refusée par sécurité" }
-        chain.firstOrNull { it is AuthRefusedException }?.let { return it.message ?: "Utilisateur ou mot de passe refusé" }
+        chain.firstOrNull { it is HostKeyChangedException }?.let { return tr("La clé du serveur a changé : connexion refusée par sécurité") }
+        chain.firstOrNull { it is AuthRefusedException }?.let { return it.message ?: tr("Utilisateur ou mot de passe refusé") }
         val names = chain.map { it::class.java.simpleName }
         val text = chain.mapNotNull { it.message }.joinToString(" ").lowercase()
         return when {
             "SSLHandshakeException" in names || "CertPathValidatorException" in names || "certificate" in text ->
-                "Certificat du serveur refusé (connexion chiffrée)"
-            "UnknownHostException" in names || "unknown host" in text || "unable to resolve" in text -> "Adresse introuvable"
+                tr("Certificat du serveur refusé (connexion chiffrée)")
+            "UnknownHostException" in names || tr("unknown host") in text || tr("unable to resolve") in text -> tr("Adresse introuvable")
             "SocketTimeoutException" in names || "ConnectException" in names || "NoRouteToHostException" in names ||
-                "failed to connect" in text || "timed out" in text || "connection refused" in text -> "Serveur injoignable"
+                tr("failed to connect") in text || tr("timed out") in text || tr("connection refused") in text -> tr("Serveur injoignable")
             else -> SmbRepo.describe(t)
         }
     }

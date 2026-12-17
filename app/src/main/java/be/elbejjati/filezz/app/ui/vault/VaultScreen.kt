@@ -2,6 +2,9 @@
 
 package be.elbejjati.filezz.app.ui.vault
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import android.app.Application
 import android.os.Environment
 import android.widget.Toast
@@ -179,8 +182,8 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { VaultSession.create(ctx, password) } }
             _ui.update { it.copy(working = false) }
-            r.onFailure { say("Création impossible : ${it.message}") }
-            r.onSuccess { say("Coffre créé"); runPending() }
+            r.onFailure { say(tr("Création impossible : %1\$s", it.message)) }
+            r.onSuccess { say(tr("Coffre créé")); runPending() }
             refresh()
         }
     }
@@ -190,7 +193,7 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { VaultSession.unlock(ctx, password) } }
             _ui.update { it.copy(working = false, wrongPassword = r.exceptionOrNull() is WrongPasswordException) }
-            r.exceptionOrNull()?.takeIf { it !is WrongPasswordException }?.let { say("Ouverture impossible : ${it.message}") }
+            r.exceptionOrNull()?.takeIf { it !is WrongPasswordException }?.let { say(tr("Ouverture impossible : %1\$s", it.message)) }
             if (r.isSuccess) runPending()
             refresh()
         }
@@ -200,7 +203,7 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { VaultSession.unlockWithKey(ctx, key) } }
             key.fill(0)
-            r.onFailure { say("Ouverture impossible : ${it.message}") }
+            r.onFailure { say(tr("Ouverture impossible : %1\$s", it.message)) }
             if (r.isSuccess) runPending()
             refresh()
         }
@@ -245,8 +248,8 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val files = paths.map { File(it) }.filter { it.exists() }
             val total = withContext(Dispatchers.IO) { files.sumOf { f -> if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length() } }
-            val onBytes = progress("Chiffrement", total)
-            _ui.update { it.copy(op = VaultOp("Chiffrement", files.firstOrNull()?.name ?: "", 0, total)) }
+            val onBytes = progress(tr("Chiffrement"), total)
+            _ui.update { it.copy(op = VaultOp(tr("Chiffrement"), files.firstOrNull()?.name ?: "", 0, total)) }
             var moved = 0
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -257,7 +260,7 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
                             // Relecture complète avant de supprimer l'original : rien n'est perdu si le chiffrement a raté.
                             for (e in added) {
                                 val n = CountingSink().also { s.read(e, it) }.count
-                                if (n != e.size) throw java.io.IOException("vérification de ${e.name} ratée")
+                                if (n != e.size) throw java.io.IOException(tr("vérification de %1\$s ratée", e.name))
                             }
                             if (f.deleteRecursively()) moved++
                             MediaScan.scan(ctx, gone)
@@ -266,8 +269,8 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             _ui.update { it.copy(op = null) }
-            result.onFailure { say("Échec : ${it.message}. Les fichiers pas encore chiffrés sont restés à leur place.") }
-            result.onSuccess { say(if (moved > 1) "$moved éléments mis au coffre" else "1 élément mis au coffre") }
+            result.onFailure { say(tr("Échec : %1\$s. Les fichiers pas encore chiffrés sont restés à leur place.", it.message)) }
+            result.onSuccess { say(trn(moved, tr("1 élément mis au coffre"), tr("%1\$s éléments mis au coffre", moved))) }
             refresh()
         }
     }
@@ -276,7 +279,7 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         val dir = File(VaultSession.openCache(ctx), e.id)
         val target = File(dir, e.name)
         if (target.isFile && target.length() == e.size && opened[e.id] != null) return target
-        val onBytes = progress("Déchiffrement", e.size)
+        val onBytes = progress(tr("Déchiffrement"), e.size)
         val r = withContext(Dispatchers.IO) {
             runCatching {
                 dir.deleteRecursively()
@@ -287,7 +290,7 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         _ui.update { it.copy(op = null) }
-        r.onFailure { say("Ouverture impossible : ${it.message}") }
+        r.onFailure { say(tr("Ouverture impossible : %1\$s", it.message)) }
         return r.getOrNull()?.also { opened[e.id] = it to it.lastModified() }
     }
 
@@ -317,8 +320,8 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
-            r.onSuccess { say(if (changed.size > 1) "Modifications enregistrées dans le coffre" else "Modification enregistrée dans le coffre") }
-            r.onFailure { say("Enregistrement impossible : ${it.message}") }
+            r.onSuccess { say(trn(changed.size, tr("Modification enregistrée dans le coffre"), tr("Modifications enregistrées dans le coffre"))) }
+            r.onFailure { say(tr("Enregistrement impossible : %1\$s", it.message)) }
             refresh()
         }
     }
@@ -328,7 +331,7 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val dest = e.origin.takeIf { it.isNotBlank() }?.let { File(it) }
                 ?: File(Storage.internalRoot, Environment.DIRECTORY_DOWNLOADS)
-            val onBytes = progress("Déchiffrement", e.size)
+            val onBytes = progress(tr("Déchiffrement"), e.size)
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     VaultSession.withStore { s ->
@@ -341,21 +344,21 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(op = null) }
             r.onSuccess { f ->
                 MediaScan.scan(ctx, listOf(f.absolutePath))
-                say("« ${f.name} » remis dans ${where(f.parentFile)}")
+                say(tr("« %1\$s » remis dans %2\$s", f.name, where(f.parentFile)))
             }
-            r.onFailure { say("Impossible de sortir le fichier : ${it.message}") }
+            r.onFailure { say(tr("Impossible de sortir le fichier : %1\$s", it.message)) }
             refresh()
         }
     }
 
-    fun rename(e: VaultEntry, name: String) = act { s -> s.rename(e, name); "Renommé en « $name »" }
+    fun rename(e: VaultEntry, name: String) = act { s -> s.rename(e, name); tr("Renommé en « %1\$s »", name) }
 
-    fun delete(e: VaultEntry) = act { s -> s.delete(e); File(VaultSession.openCache(ctx), e.id).deleteRecursively(); "« ${e.name} » supprimé du coffre" }
+    fun delete(e: VaultEntry) = act { s -> s.delete(e); File(VaultSession.openCache(ctx), e.id).deleteRecursively(); tr("« %1\$s » supprimé du coffre", e.name) }
 
     fun deleteFolder(name: String) = act { s ->
         val path = listOf(_ui.value.folder, name).filter { it.isNotEmpty() }.joinToString("/")
         val n = s.deleteFolder(path)
-        "« $name » supprimé du coffre (${if (n > 1) "$n fichiers" else "1 fichier"})"
+        tr("« %1\$s » supprimé du coffre (%2\$s)", name, trn(n, tr("1 fichier"), tr("%1\$s fichiers", n)))
     }
 
     fun changePassword(old: String, new: String, done: (Boolean) -> Unit) {
@@ -367,15 +370,15 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             done(r.isSuccess)
-            if (r.isSuccess) say("Mot de passe changé")
-            else if (r.exceptionOrNull() !is WrongPasswordException) say("Échec : ${r.exceptionOrNull()?.message}")
+            if (r.isSuccess) say(tr("Mot de passe changé"))
+            else if (r.exceptionOrNull() !is WrongPasswordException) say(tr("Échec : %1\$s", r.exceptionOrNull()?.message))
         }
     }
 
     private fun act(block: suspend (VaultStore) -> String) {
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { VaultSession.withStore(block) } }
-            say(r.getOrElse { "Échec : ${it.message}" })
+            say(r.getOrElse { tr("Échec : %1\$s", it.message) })
             refresh()
         }
     }
@@ -383,8 +386,8 @@ class VaultViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         fun where(dir: File?): String {
             val root = Storage.internalRoot.absolutePath
-            val p = dir?.absolutePath ?: return "son dossier"
-            return if (p.startsWith(root)) p.removePrefix(root).trim('/').ifEmpty { "Stockage interne" } else p
+            val p = dir?.absolutePath ?: return tr("son dossier")
+            return if (p.startsWith(root)) p.removePrefix(root).trim('/').ifEmpty { tr("Stockage interne") } else p
         }
     }
 }
@@ -449,7 +452,7 @@ private fun SetupView(ui: VaultUi, onBack: () -> Unit, onCreate: (String) -> Uni
     val mismatch = p2.isNotEmpty() && p1 != p2
     val valid = p1.length >= VaultStore.MIN_PASSWORD && p1 == p2 && !ui.working
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-        ToolHeader("Coffre", "Pas encore créé", onBack)
+        ToolHeader(tr("Coffre"), tr("Pas encore créé"), onBack)
         Column(
             Modifier.weight(1f).fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 560.dp)
                 .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
@@ -457,28 +460,28 @@ private fun SetupView(ui: VaultUi, onBack: () -> Unit, onCreate: (String) -> Uni
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 SafeTile(64)
-                Text("Crée ton coffre", style = KType.display, color = k.ink)
+                Text(tr("Crée ton coffre"), style = KType.display, color = k.ink)
             }
             if (ui.pending.isNotEmpty()) {
                 Note(
-                    "Crée-le pour y mettre ${if (ui.pending.size > 1) "les ${ui.pending.size} éléments choisis" else "l’élément choisi"}.",
+                    tr("Crée-le pour y mettre %1\$s.", trn(ui.pending.size, tr("l’élément choisi"), tr("les %1\$s éléments choisis", ui.pending.size))),
                     KIcons.Info, k.accentSoft, k.accentInk,
                 )
             }
-            Point(KIcons.Lock, "Fichiers et noms chiffrés en AES-256 : sans le mot de passe, ils sont illisibles, même branchés sur un PC.")
-            Point(KIcons.Fingerprint, "Ouverture avec ton empreinte, une fois le coffre créé.")
-            Point(KIcons.Eye, "Rien n’apparaît dans la galerie ni dans les autres apps.")
-            PasswordField("Mot de passe du coffre", p1, { p1 = it }, error = if (tooShort) "${VaultStore.MIN_PASSWORD} caractères au moins" else null,
-                hint = "${VaultStore.MIN_PASSWORD} caractères au moins", imeAction = ImeAction.Next)
-            PasswordField("Confirme le mot de passe", p2, { p2 = it }, error = if (mismatch) "Les deux mots de passe ne sont pas les mêmes" else null,
+            Point(KIcons.Lock, tr("Fichiers et noms chiffrés en AES-256 : sans le mot de passe, ils sont illisibles, même branchés sur un PC."))
+            Point(KIcons.Fingerprint, tr("Ouverture avec ton empreinte, une fois le coffre créé."))
+            Point(KIcons.Eye, tr("Rien n’apparaît dans la galerie ni dans les autres apps."))
+            PasswordField(tr("Mot de passe du coffre"), p1, { p1 = it }, error = if (tooShort) tr("%1\$s caractères au moins", VaultStore.MIN_PASSWORD) else null,
+                hint = tr("%1\$s caractères au moins", VaultStore.MIN_PASSWORD), imeAction = ImeAction.Next)
+            PasswordField(tr("Confirme le mot de passe"), p2, { p2 = it }, error = if (mismatch) tr("Les deux mots de passe ne sont pas les mêmes") else null,
                 imeAction = ImeAction.Done, onDone = { if (valid) onCreate(p1) })
             Note(
-                "Si tu oublies ce mot de passe, personne ne pourra rouvrir le coffre, pas même Filezz. Note-le dans un endroit sûr.",
+                tr("Si tu oublies ce mot de passe, personne ne pourra rouvrir le coffre, pas même Filezz. Note-le dans un endroit sûr."),
                 KIcons.Shield, k.dangerSoft, k.dangerInk,
             )
         }
         Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp)) {
-            PrimaryButton(if (ui.working) "Création…" else "Créer le coffre", { onCreate(p1) }, icon = KIcons.Lock, enabled = valid)
+            PrimaryButton(if (ui.working) tr("Création…") else tr("Créer le coffre"), { onCreate(p1) }, icon = KIcons.Lock, enabled = valid)
         }
     }
 }
@@ -502,7 +505,7 @@ private fun LockedView(ui: VaultUi, onBack: () -> Unit, onUnlock: (String) -> Un
     // Empreinte activée : la demande s'ouvre tout de suite (le mot de passe reste possible).
     LaunchedEffect(canBio) { if (canBio) bio() }
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-        ToolHeader("Coffre", "Verrouillé", onBack)
+        ToolHeader(tr("Coffre"), tr("Verrouillé"), onBack)
         Column(
             Modifier.weight(1f).fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 520.dp)
                 .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -511,25 +514,25 @@ private fun LockedView(ui: VaultUi, onBack: () -> Unit, onUnlock: (String) -> Un
             Spacer(Modifier.height(32.dp))
             SafeTile(96)
             Spacer(Modifier.height(14.dp))
-            Text("Coffre verrouillé", style = KType.display, color = k.ink)
+            Text(tr("Coffre verrouillé"), style = KType.display, color = k.ink)
             Spacer(Modifier.height(6.dp))
             Text(
-                if (ui.pending.isNotEmpty()) "Ouvre-le pour y mettre ${if (ui.pending.size > 1) "les ${ui.pending.size} éléments choisis" else "l’élément choisi"}."
-                else "Il se referme tout seul une minute après que tu quittes Filezz.",
+                if (ui.pending.isNotEmpty()) tr("Ouvre-le pour y mettre %1\$s.", trn(ui.pending.size, tr("l’élément choisi"), tr("les %1\$s éléments choisis", ui.pending.size)))
+                else tr("Il se referme tout seul une minute après que tu quittes Filezz."),
                 style = KType.text, color = k.ink2, textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
             PasswordField(
-                "Mot de passe du coffre", pw, { pw = it },
-                error = if (ui.wrongPassword) "Mot de passe incorrect" else null,
+                tr("Mot de passe du coffre"), pw, { pw = it },
+                error = if (ui.wrongPassword) tr("Mot de passe incorrect") else null,
                 imeAction = ImeAction.Done, onDone = { if (pw.isNotEmpty() && !ui.working) onUnlock(pw) },
                 autoFocus = !canBio,
             )
             Spacer(Modifier.height(14.dp))
-            PrimaryButton(if (ui.working) "Ouverture…" else "Ouvrir", { onUnlock(pw) }, icon = KIcons.Unlock, enabled = pw.isNotEmpty() && !ui.working)
+            PrimaryButton(if (ui.working) tr("Ouverture…") else tr("Ouvrir"), { onUnlock(pw) }, icon = KIcons.Unlock, enabled = pw.isNotEmpty() && !ui.working)
             if (canBio) {
                 Spacer(Modifier.height(10.dp))
-                PrimaryButton("Utiliser l’empreinte", { bioError = null; bio() }, icon = KIcons.Fingerprint, container = k.surface2, content = k.accentInk)
+                PrimaryButton(tr("Utiliser l’empreinte"), { bioError = null; bio() }, icon = KIcons.Fingerprint, container = k.surface2, content = k.accentInk)
             }
             bioError?.let {
                 Spacer(Modifier.height(10.dp))
@@ -550,16 +553,16 @@ private fun OpenView(ui: VaultUi, vm: VaultViewModel, onBack: () -> Unit) {
     var renameFor by remember { mutableStateOf<VaultEntry?>(null) }
     var deleteFor by remember { mutableStateOf<VaultEntry?>(null) }
     var deleteFolderFor by remember { mutableStateOf<String?>(null) }
-    val title = if (ui.folder.isEmpty()) "Coffre" else ui.folder.substringAfterLast('/')
+    val title = if (ui.folder.isEmpty()) tr("Coffre") else ui.folder.substringAfterLast('/')
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         ToolHeader(
             title,
-            "${if (ui.fileCount > 1) "${ui.fileCount} fichiers" else "${ui.fileCount} fichier"} · ${Fmt.size(ui.totalSize)} · chiffré",
+            tr("%1\$s · %2\$s · chiffré", trn(ui.fileCount, tr("%1\$s fichier", ui.fileCount), tr("%1\$s fichiers", ui.fileCount)), Fmt.size(ui.totalSize)),
             { if (!vm.up()) onBack() },
             action = {
                 Row {
-                    KIconButton(KIcons.Lock, "Verrouiller", vm::lock, enabled = ui.op == null)
-                    KIconButton(KIcons.Settings, "Réglages du coffre", { settings = true })
+                    KIconButton(KIcons.Lock, tr("Verrouiller"), vm::lock, enabled = ui.op == null)
+                    KIconButton(KIcons.Settings, tr("Réglages du coffre"), { settings = true })
                 }
             },
         )
@@ -569,10 +572,10 @@ private fun OpenView(ui: VaultUi, vm: VaultViewModel, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(top = 48.dp, start = 32.dp, end = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 SafeTile(64)
                 Spacer(Modifier.height(16.dp))
-                Text("Le coffre est vide", style = KType.bodyStrong, color = k.ink)
+                Text(tr("Le coffre est vide"), style = KType.bodyStrong, color = k.ink)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Pour ajouter : sélectionne des fichiers dans l’explorateur, puis Plus › Mettre au coffre.",
+                    tr("Pour ajouter : sélectionne des fichiers dans l’explorateur, puis Plus › Mettre au coffre."),
                     style = KType.small, color = k.ink3, textAlign = TextAlign.Center,
                 )
             }
@@ -580,16 +583,16 @@ private fun OpenView(ui: VaultUi, vm: VaultViewModel, onBack: () -> Unit) {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 32.dp)) {
                 if (ui.folder.isEmpty()) item {
                     Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp)) {
-                        Note("Pour ajouter : sélectionne des fichiers dans l’explorateur, puis Plus › Mettre au coffre.", KIcons.Info)
+                        Note(tr("Pour ajouter : sélectionne des fichiers dans l’explorateur, puis Plus › Mettre au coffre."), KIcons.Info)
                     }
                 }
                 items(ui.listing.folders, key = { "d:" + it.first }) { (name, count) ->
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        EntryRow(Kind.DIR, name, if (count > 1) "$count fichiers" else "1 fichier", onClick = { vm.openFolder(name) }, onMore = { menu = true })
+                        EntryRow(Kind.DIR, name, trn(count, tr("1 fichier"), tr("%1\$s fichiers", count)), onClick = { vm.openFolder(name) }, onMore = { menu = true })
                         DropdownMenu(menu, { menu = false }, containerColor = k.surface) {
-                            MenuItem(KIcons.Folder, "Ouvrir") { menu = false; vm.openFolder(name) }
-                            MenuItem(KIcons.Trash, "Supprimer", k.dangerInk) { menu = false; deleteFolderFor = name }
+                            MenuItem(KIcons.Folder, tr("Ouvrir")) { menu = false; vm.openFolder(name) }
+                            MenuItem(KIcons.Trash, tr("Supprimer"), k.dangerInk) { menu = false; deleteFolderFor = name }
                         }
                     }
                 }
@@ -597,15 +600,15 @@ private fun OpenView(ui: VaultUi, vm: VaultViewModel, onBack: () -> Unit) {
                     var menu by remember { mutableStateOf(false) }
                     Box {
                         EntryRow(
-                            Kinds.of(e.name, false), e.name, "${Fmt.size(e.size)} · ajouté ${Fmt.date(e.added)}",
+                            Kinds.of(e.name, false), e.name, tr("%1\$s · ajouté %2\$s", Fmt.size(e.size), Fmt.date(e.added)),
                             onClick = { if (ui.op == null) vm.open(e) }, onMore = { menu = true },
                         )
                         DropdownMenu(menu, { menu = false }, containerColor = k.surface) {
-                            MenuItem(KIcons.External, "Ouvrir") { menu = false; vm.open(e) }
-                            MenuItem(KIcons.Share, "Partager") { menu = false; vm.share(e) }
-                            MenuItem(KIcons.Unlock, "Sortir du coffre") { menu = false; vm.takeOut(e) }
-                            MenuItem(KIcons.Edit, "Renommer") { menu = false; renameFor = e }
-                            MenuItem(KIcons.Trash, "Supprimer", k.dangerInk) { menu = false; deleteFor = e }
+                            MenuItem(KIcons.External, tr("Ouvrir")) { menu = false; vm.open(e) }
+                            MenuItem(KIcons.Share, tr("Partager")) { menu = false; vm.share(e) }
+                            MenuItem(KIcons.Unlock, tr("Sortir du coffre")) { menu = false; vm.takeOut(e) }
+                            MenuItem(KIcons.Edit, tr("Renommer")) { menu = false; renameFor = e }
+                            MenuItem(KIcons.Trash, tr("Supprimer"), k.dangerInk) { menu = false; deleteFor = e }
                         }
                     }
                 }
@@ -615,17 +618,17 @@ private fun OpenView(ui: VaultUi, vm: VaultViewModel, onBack: () -> Unit) {
 
     if (settings) VaultSettingsSheet(ui, vm, onDismiss = { settings = false })
     renameFor?.let { e ->
-        NameDialog("Renommer", e.name, "Renommer", selectBaseName = true, onDismiss = { renameFor = null }, onConfirm = { vm.rename(e, it); renameFor = null })
+        NameDialog(tr("Renommer"), e.name, tr("Renommer"), selectBaseName = true, onDismiss = { renameFor = null }, onConfirm = { vm.rename(e, it); renameFor = null })
     }
     deleteFor?.let { e ->
         ConfirmDialog(
-            "Supprimer « ${e.name} » ?", "Il est effacé du coffre pour de bon : il ne passe pas par la corbeille.", "Supprimer",
+            tr("Supprimer « %1\$s » ?", e.name), tr("Il est effacé du coffre pour de bon : il ne passe pas par la corbeille."), tr("Supprimer"),
             onDismiss = { deleteFor = null }, onConfirm = { vm.delete(e); deleteFor = null },
         )
     }
     deleteFolderFor?.let { name ->
         ConfirmDialog(
-            "Supprimer le dossier « $name » ?", "Tous ses fichiers sont effacés du coffre pour de bon.", "Supprimer",
+            tr("Supprimer le dossier « %1\$s » ?", name), tr("Tous ses fichiers sont effacés du coffre pour de bon."), tr("Supprimer"),
             onDismiss = { deleteFolderFor = null }, onConfirm = { vm.deleteFolder(name); deleteFolderFor = null },
         )
     }
@@ -639,10 +642,10 @@ private fun VaultSettingsSheet(ui: VaultUi, vm: VaultViewModel, onDismiss: () ->
     var bioOn by remember { mutableStateOf(ui.bioEnabled) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = k.surface, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
-            Text("Réglages du coffre", style = KType.sheetTitle, color = k.ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text(tr("Réglages du coffre"), style = KType.sheetTitle, color = k.ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             SettingRow(
-                "Ouvrir avec l’empreinte",
-                ui.bioReason ?: "Le mot de passe reste possible à tout moment",
+                tr("Ouvrir avec l’empreinte"),
+                ui.bioReason ?: tr("Le mot de passe reste possible à tout moment"),
                 bioOn,
                 { on ->
                     val activity = context as? FragmentActivity ?: return@SettingRow
@@ -668,11 +671,11 @@ private fun VaultSettingsSheet(ui: VaultUi, vm: VaultViewModel, onDismiss: () ->
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Icon(KIcons.Key, null, tint = k.ink2, modifier = Modifier.size(22.dp))
-                Text("Changer le mot de passe", style = KType.bodyStrong, color = k.ink, modifier = Modifier.weight(1f))
+                Text(tr("Changer le mot de passe"), style = KType.bodyStrong, color = k.ink, modifier = Modifier.weight(1f))
                 Icon(KIcons.Chevron, null, tint = k.ink3, modifier = Modifier.size(20.dp))
             }
             Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Note("Le coffre se verrouille une minute après que tu quittes Filezz. Les copies ouvertes pour l’affichage sont alors effacées.", KIcons.Info)
+                Note(tr("Le coffre se verrouille une minute après que tu quittes Filezz. Les copies ouvertes pour l’affichage sont alors effacées."), KIcons.Info)
             }
         }
     }
@@ -692,21 +695,21 @@ private fun ChangePasswordDialog(vm: VaultViewModel, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         containerColor = k.surface,
         shape = RoundedCornerShape(24.dp),
-        title = { Text("Changer le mot de passe", style = KType.title, color = k.ink) },
+        title = { Text(tr("Changer le mot de passe"), style = KType.title, color = k.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PasswordField("Mot de passe actuel", old, { old = it; wrong = false }, error = if (wrong) "Mot de passe incorrect" else null, imeAction = ImeAction.Next, autoFocus = true)
-                PasswordField("Nouveau mot de passe", p1, { p1 = it }, hint = "${VaultStore.MIN_PASSWORD} caractères au moins", imeAction = ImeAction.Next)
-                PasswordField("Confirme le nouveau", p2, { p2 = it }, error = if (p2.isNotEmpty() && p1 != p2) "Les deux mots de passe ne sont pas les mêmes" else null)
+                PasswordField(tr("Mot de passe actuel"), old, { old = it; wrong = false }, error = if (wrong) tr("Mot de passe incorrect") else null, imeAction = ImeAction.Next, autoFocus = true)
+                PasswordField(tr("Nouveau mot de passe"), p1, { p1 = it }, hint = tr("%1\$s caractères au moins", VaultStore.MIN_PASSWORD), imeAction = ImeAction.Next)
+                PasswordField(tr("Confirme le nouveau"), p2, { p2 = it }, error = if (p2.isNotEmpty() && p1 != p2) tr("Les deux mots de passe ne sont pas les mêmes") else null)
             }
         },
         confirmButton = {
             TextButton(enabled = valid, onClick = {
                 working = true
                 vm.changePassword(old, p1) { ok -> working = false; if (ok) onDismiss() else wrong = true }
-            }) { Text("Changer", style = KType.labelStrong, color = if (valid) k.accentInk else k.ink3) }
+            }) { Text(tr("Changer"), style = KType.labelStrong, color = if (valid) k.accentInk else k.ink3) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuler"), style = KType.label, color = k.ink2) } },
     )
 }
 
@@ -721,8 +724,8 @@ private fun OpCard(op: VaultOp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CircularProgressIndicator(color = k.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f)) {
-                Text("${op.title} de ${op.name}", style = KType.bodyStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${Fmt.size(op.done)} sur ${Fmt.size(op.total)}", style = KType.small, color = k.ink3)
+                Text(tr("%1\$s de %2\$s", op.title, op.name), style = KType.bodyStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("%1\$s sur %2\$s", Fmt.size(op.done), Fmt.size(op.total)), style = KType.small, color = k.ink3)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -739,7 +742,7 @@ private fun EntryRow(kind: Kind, name: String, meta: String, onClick: () -> Unit
     val k = K.c
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .combinedClickable(onClick = onClick, onLongClick = onMore, onClickLabel = "Ouvrir $name")
+            .combinedClickable(onClick = onClick, onLongClick = onMore, onClickLabel = tr("Ouvrir %1\$s", name))
             .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -749,7 +752,7 @@ private fun EntryRow(kind: Kind, name: String, meta: String, onClick: () -> Unit
             Text(name, style = KType.body, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(meta, style = KType.meta, color = k.ink3, maxLines = 1)
         }
-        KIconButton(KIcons.More, "Options pour $name", onMore, tint = k.ink3)
+        KIconButton(KIcons.More, tr("Options pour %1\$s", name), onMore, tint = k.ink3)
     }
 }
 
@@ -772,7 +775,7 @@ private fun ConfirmDialog(title: String, text: String, confirm: String, onDismis
         title = { Text(title, style = KType.title, color = k.ink) },
         text = { Text(text, style = KType.text, color = k.ink2) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, style = KType.labelStrong, color = k.dangerInk) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuler"), style = KType.label, color = k.ink2) } },
     )
 }
 
@@ -830,7 +833,7 @@ private fun PasswordField(
         supportingText = if (support != null) ({ Text(support) }) else null,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
-            KIconButton(if (visible) KIcons.EyeOff else KIcons.Eye, if (visible) "Masquer le mot de passe" else "Afficher le mot de passe", { visible = !visible }, tint = k.ink3)
+            KIconButton(if (visible) KIcons.EyeOff else KIcons.Eye, if (visible) tr("Masquer le mot de passe") else tr("Afficher le mot de passe"), { visible = !visible }, tint = k.ink3)
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone() }),

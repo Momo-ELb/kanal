@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.tools
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -68,10 +70,10 @@ class AnalysisViewModel(app: Application) : AndroidViewModel(app) {
                     val r = s.result ?: return@update s
                     s.copy(
                         result = r.copy(largest = r.largest.filterNot { it.path == item.path }, scannedBytes = r.scannedBytes - item.size),
-                        message = "« ${item.name} » supprimé · ${Fmt.size(item.size)} libérés",
+                        message = tr("« %1\$s » supprimé · %2\$s libérés", item.name, Fmt.size(item.size)),
                     )
                 }
-            } else _ui.update { it.copy(message = "Impossible de supprimer « ${item.name} »") }
+            } else _ui.update { it.copy(message = tr("Impossible de supprimer « %1\$s »", item.name)) }
         }
     }
 
@@ -103,7 +105,7 @@ class DuplicatesViewModel(app: Application) : AndroidViewModel(app) {
 
     fun start() {
         job?.cancel()
-        _ui.update { it.copy(scanning = true, phase = "Inventaire", done = 0, total = 0) }
+        _ui.update { it.copy(scanning = true, phase = tr("Inventaire"), done = 0, total = 0) }
         job = viewModelScope.launch {
             val groups = withContext(Dispatchers.IO) {
                 Duplicates.find(Storage.internalRoot) { phase, done, total -> _ui.update { it.copy(phase = phase, done = done, total = total) } }
@@ -119,7 +121,7 @@ class DuplicatesViewModel(app: Application) : AndroidViewModel(app) {
         val group = s.groups?.firstOrNull { g -> g.files.any { it.path == path } } ?: return@update s
         val next = if (path in s.selected) s.selected - path else s.selected + path
         // Toujours garder au moins une copie par groupe.
-        if (group.files.all { it.path in next }) s.copy(message = "Garde au moins une copie de chaque fichier") else s.copy(selected = next)
+        if (group.files.all { it.path in next }) s.copy(message = tr("Garde au moins une copie de chaque fichier")) else s.copy(selected = next)
     }
 
     fun deleteSelected() {
@@ -137,7 +139,7 @@ class DuplicatesViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update {
                 it.copy(
                     deleting = false, groups = groups, selected = Duplicates.selectToDelete(groups, it.policy),
-                    message = "${deleted.size} copie${if (deleted.size > 1) "s" else ""} supprimée${if (deleted.size > 1) "s" else ""} · ${Fmt.size(freed)} libérés",
+                    message = tr("%1\$s copie%2\$s supprimée%3\$s · %4\$s libérés", deleted.size, if (deleted.size > 1) "s" else "", if (deleted.size > 1) "s" else "", Fmt.size(freed)),
                 )
             }
         }
@@ -192,7 +194,7 @@ class CleanerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val freed = s.checkedBytes
             val n = withContext(Dispatchers.IO) { Junk.clean(chosen) }
-            _ui.update { it.copy(cleaning = false, message = "${Fmt.count(n)} supprimé${if (n > 1) "s" else ""} · ${Fmt.size(freed)} libérés") }
+            _ui.update { it.copy(cleaning = false, message = tr("%1\$s supprimé%2\$s · %3\$s libérés", Fmt.count(n), if (n > 1) "s" else "", Fmt.size(freed))) }
             start()
         }
     }

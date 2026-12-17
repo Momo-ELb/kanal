@@ -1,16 +1,18 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.content.Context
 import android.provider.MediaStore
 import java.io.File
 
 enum class Category(val label: String, val kind: Kind) {
-    IMAGES("Images", Kind.IMAGE),
-    VIDEOS("Vidéos", Kind.VIDEO),
-    AUDIO("Audio", Kind.AUDIO),
-    DOCUMENTS("Documents", Kind.DOC),
+    IMAGES(tr("Images"), Kind.IMAGE),
+    VIDEOS(tr("Vidéos"), Kind.VIDEO),
+    AUDIO(tr("Audio"), Kind.AUDIO),
+    DOCUMENTS(tr("Documents"), Kind.DOC),
     APK("APK", Kind.APK),
-    ARCHIVES("Archives", Kind.ARCHIVE),
+    ARCHIVES(tr("Archives"), Kind.ARCHIVE),
 }
 
 data class CategoryStat(val count: Int, val bytes: Long)
@@ -43,7 +45,7 @@ object Categories {
         ).joinToString(" OR ", "(", ")")
         Category.APK -> "($DATA LIKE '%.apk' OR $DATA LIKE '%.apks' OR $DATA LIKE '%.xapk')"
         Category.ARCHIVES -> listOf("zip", "rar", "7z", "tar", "gz", "tgz")
-            .joinToString(" OR ", "(", ")") { "$DATA LIKE '%.$it'" }
+            .joinToString(" OR ", "(", ")") { tr("%1\$s LIKE '%%.%2\$s'", DATA, it) }
     }
 
     fun list(context: Context, cat: Category, limit: Int = 2000): List<FileItem> {

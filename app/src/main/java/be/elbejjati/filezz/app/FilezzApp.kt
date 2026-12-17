@@ -23,6 +23,10 @@ class FilezzApp : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(be.elbejjati.filezz.app.util.AppLanguage.wrap(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         configureSshd()

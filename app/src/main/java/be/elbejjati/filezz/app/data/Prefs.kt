@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.content.Context
 import android.content.SharedPreferences
 import java.security.SecureRandom
@@ -55,11 +57,16 @@ data class BackupConfig(
 }
 
 /** Double volet : automatique (écran large, TV), toujours, jamais. */
-enum class DualPaneMode(val label: String) { AUTO("Automatique"), ALWAYS("Toujours"), NEVER("Jamais") }
+enum class DualPaneMode(val label: String) { AUTO(tr("Automatique")), ALWAYS(tr("Toujours")), NEVER(tr("Jamais")) }
 
 class Prefs(context: Context) {
     private val app = context.applicationContext
     private val sp: SharedPreferences = app.getSharedPreferences("filezz", Context.MODE_PRIVATE)
+
+    /** Langue de l'app (« fr », « en »…), vide = celle du téléphone. Voir `AppLanguage`. */
+    var language: String
+        get() = sp.getString(be.elbejjati.filezz.app.util.AppLanguage.KEY, "").orEmpty()
+        set(v) = sp.edit().putString(be.elbejjati.filezz.app.util.AppLanguage.KEY, v).commit().let { }
 
     // Explorateur
     var sortBy: SortBy

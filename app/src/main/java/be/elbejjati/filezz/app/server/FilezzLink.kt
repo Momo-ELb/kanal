@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.server
 
+import be.elbejjati.filezz.app.util.tr
+
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,8 +29,8 @@ data class LinkIdentity(val id: String, val name: String, val kind: String) {
 
         fun label(kind: String) = when (kind) {
             TV -> "TV"
-            TABLET -> "Tablette"
-            else -> "Téléphone"
+            TABLET -> tr("Tablette")
+            else -> tr("Téléphone")
         }
     }
 }
@@ -138,7 +140,7 @@ class LinkPairing(
         }
         val bytes = ByteArray(32).also { random.nextBytes(it) }
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-        val client = LinkClient(id.take(64), name.take(60).ifBlank { "Appareil" }, kind.take(16), LinkRegistry.hash(token), clock())
+        val client = LinkClient(id.take(64), name.take(60).ifBlank { tr("Appareil") }, kind.take(16), LinkRegistry.hash(token), clock())
         registry.add(client)
         // Un appairage réussi ferme la session : le code ne sert qu'une fois.
         _session.value = null

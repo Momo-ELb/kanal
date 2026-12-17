@@ -1,5 +1,8 @@
 package be.elbejjati.filezz.app.server
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -103,7 +106,7 @@ object LinkHub {
     }
 
     private fun notifyReceived(count: Int, folder: String, dir: File, from: String) {
-        val text = "${if (count > 1) "$count fichiers reçus" else "1 fichier reçu"} de $from"
+        val text = tr("%1\$s de %2\$s", trn(count, tr("1 fichier reçu"), tr("%1\$s fichiers reçus", count)), from)
         val open = PendingIntent.getActivity(
             app, 7,
             Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)

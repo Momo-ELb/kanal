@@ -21,23 +21,25 @@ import java.util.Date
 import java.util.Locale
 
 object Fmt {
-    private val units = arrayOf("o", "Ko", "Mo", "Go", "To")
-
-    /** 2516582 → « 2,4 Mo » */
+    /** 2516582 → « 2,4 Mo » (« 2.4 MB » en anglais) : unités et séparateur décimal de la langue de l'app. */
     fun size(bytes: Long): String {
-        if (bytes < 1024) return "$bytes o"
+        val units = arrayOf(tr("o"), tr("Ko"), tr("Mo"), tr("Go"), tr("To"))
+        if (bytes < 1024) return "$bytes ${units[0]}"
         var v = bytes.toDouble()
         var i = 0
         while (v >= 1024 && i < units.lastIndex) {
             v /= 1024
             i++
         }
-        val s = if (v >= 100) String.format(Locale.FRANCE, "%.0f", v)
-        else String.format(Locale.FRANCE, "%.1f", v).removeSuffix(",0")
+        val loc = I18n.locale
+        val s = if (v >= 100) String.format(loc, "%.0f", v)
+        else String.format(loc, "%.1f", v).let { t -> if (t.endsWith("0") && t.length >= 2 && !t[t.length - 2].isDigit()) t.dropLast(2) else t }
         return "$s ${units[i]}"
     }
 
-    fun count(n: Int): String = if (n <= 1) "$n élément" else "$n éléments"
+    fun count(n: Int): String = trn(n, tr("%1\$s élément", n), tr("%1\$s éléments", n))
+
+    fun files(n: Int): String = trn(n, tr("%1\$s fichier", n), tr("%1\$s fichiers", n))
 
     /** « aujourd’hui », « hier », « 15 déc. » ou « 15 déc. 2025 ». */
     fun date(ms: Long): String {
@@ -47,32 +49,35 @@ object Fmt {
         val sameYear = now.get(Calendar.YEAR) == then.get(Calendar.YEAR)
         val dayDiff = now.get(Calendar.DAY_OF_YEAR) - then.get(Calendar.DAY_OF_YEAR)
         return when {
-            sameYear && dayDiff == 0 -> "aujourd’hui"
-            sameYear && dayDiff == 1 -> "hier"
-            sameYear -> SimpleDateFormat("d MMM", Locale.FRENCH).format(Date(ms))
-            else -> SimpleDateFormat("d MMM yyyy", Locale.FRENCH).format(Date(ms))
+            sameYear && dayDiff == 0 -> tr("aujourd’hui")
+            sameYear && dayDiff == 1 -> tr("hier")
+            sameYear -> SimpleDateFormat(tr("d MMM"), I18n.locale).format(Date(ms))
+            else -> SimpleDateFormat(tr("d MMM yyyy"), I18n.locale).format(Date(ms))
         }
     }
 
-    fun dateTime(ms: Long): String = SimpleDateFormat("d MMMM yyyy 'à' HH:mm", Locale.FRENCH).format(Date(ms))
+    /** « 17 décembre 2026 à 19:30 » (format de la langue de l'app). */
+    fun dateTime(ms: Long): String =
+        if (I18n.lang == "fr") SimpleDateFormat("d MMMM yyyy 'à' HH:mm", Locale.FRENCH).format(Date(ms))
+        else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.LONG, java.text.DateFormat.SHORT, I18n.locale).format(Date(ms))
 
     /** « à l’instant », « il y a 3 min », « il y a 2 h ». */
     fun ago(ms: Long, now: Long = System.currentTimeMillis()): String {
         val s = ((now - ms) / 1000).coerceAtLeast(0)
         return when {
-            s < 45 -> "à l’instant"
-            s < 3600 -> "il y a ${(s + 30) / 60} min"
-            s < 86400 -> "il y a ${s / 3600} h"
-            else -> "il y a ${s / 86400} j"
+            s < 45 -> tr("à l’instant")
+            s < 3600 -> tr("il y a %1\$s min", (s + 30) / 60)
+            s < 86400 -> tr("il y a %1\$s h", s / 3600)
+            else -> tr("il y a %1\$s j", s / 86400)
         }
     }
 
     fun since(ms: Long, now: Long = System.currentTimeMillis()): String {
         val s = ((now - ms) / 1000).coerceAtLeast(0)
         return when {
-            s < 60 -> "depuis quelques secondes"
-            s < 3600 -> "depuis ${s / 60} min"
-            else -> "depuis ${s / 3600} h ${(s % 3600) / 60} min"
+            s < 60 -> tr("depuis quelques secondes")
+            s < 3600 -> tr("depuis %1\$s min", s / 60)
+            else -> tr("depuis %1\$s h %2\$s min", s / 3600, (s % 3600) / 60)
         }
     }
 }
@@ -85,7 +90,7 @@ object Intents {
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri(context, file), Kinds.mime(file))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        val toStart = if (chooser) Intent.createChooser(intent, "Ouvrir avec") else intent
+        val toStart = if (chooser) Intent.createChooser(intent, tr("Ouvrir avec")) else intent
         try {
             context.startActivity(toStart.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
@@ -94,22 +99,22 @@ object Intents {
                 val any = Intent(Intent.ACTION_VIEW).setDataAndType(uri(context, file), "*/*")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 try {
-                    context.startActivity(Intent.createChooser(any, "Ouvrir avec").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    context.startActivity(Intent.createChooser(any, tr("Ouvrir avec")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: ActivityNotFoundException) {
-                    toast(context, "Aucune app ne peut ouvrir ce fichier")
+                    toast(context, tr("Aucune app ne peut ouvrir ce fichier"))
                 }
             } else {
-                toast(context, "Aucune app ne peut ouvrir ce fichier")
+                toast(context, tr("Aucune app ne peut ouvrir ce fichier"))
             }
         } catch (e: IllegalArgumentException) {
-            toast(context, "Ce fichier ne peut pas être partagé avec une autre app")
+            toast(context, tr("Ce fichier ne peut pas être partagé avec une autre app"))
         }
     }
 
     fun share(context: Context, files: List<File>) {
         val only = files.filter { it.isFile }
         if (only.isEmpty()) {
-            toast(context, "Seuls les fichiers peuvent être partagés")
+            toast(context, tr("Seuls les fichiers peuvent être partagés"))
             return
         }
         try {
@@ -127,16 +132,16 @@ object Intents {
             }
             intent.type = type
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            context.startActivity(Intent.createChooser(intent, "Partager").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent.createChooser(intent, tr("Partager")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
-            toast(context, "Partage impossible : ${e.message}")
+            toast(context, tr("Partage impossible : %1\$s", e.message))
         }
     }
 
     fun shareText(context: Context, text: String) {
         val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        runCatching { context.startActivity(Intent.createChooser(intent, "Partager").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { toast(context, "Partage impossible") }
+        runCatching { context.startActivity(Intent.createChooser(intent, tr("Partager")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { toast(context, tr("Partage impossible")) }
     }
 
     /** Toast affiché sur le fil principal, d'où qu'on l'appelle (coroutines, threads d'E/S). */

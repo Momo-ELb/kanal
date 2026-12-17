@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -72,12 +74,12 @@ object BulkRename {
         return raw.map { (f, name, emptyBase) ->
             val lower = name.lowercase(Locale.ROOT)
             val problem = when {
-                emptyBase || name.isBlank() || name == "." || name == ".." -> "Nom vide"
-                name.contains('/') || name.contains('\u0000') -> "Caractère interdit « / »"
-                name.toByteArray(Charsets.UTF_8).size > MAX_NAME_BYTES -> "Nom trop long"
-                (counts["${f.parent}/$name".lowercase(Locale.ROOT)] ?: 0) > 1 -> "Même nom qu’un autre fichier"
+                emptyBase || name.isBlank() || name == "." || name == ".." -> tr("Nom vide")
+                name.contains('/') || name.contains('\u0000') -> tr("Caractère interdit « / »")
+                name.toByteArray(Charsets.UTF_8).size > MAX_NAME_BYTES -> tr("Nom trop long")
+                (counts["${f.parent}/$name".lowercase(Locale.ROOT)] ?: 0) > 1 -> tr("Même nom qu’un autre fichier")
                 lower != f.name.lowercase(Locale.ROOT) && lower in namesIn(f.parentFile) &&
-                    "${f.parent}/$lower".lowercase(Locale.ROOT) !in batch -> "Existe déjà dans le dossier"
+                    "${f.parent}/$lower".lowercase(Locale.ROOT) !in batch -> tr("Existe déjà dans le dossier")
                 else -> null
             }
             RenamePlan(f, name, problem)

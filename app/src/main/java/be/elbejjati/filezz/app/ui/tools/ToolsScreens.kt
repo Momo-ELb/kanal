@@ -1,5 +1,8 @@
 package be.elbejjati.filezz.app.ui.tools
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -89,7 +92,7 @@ fun ToolHeader(title: String, subtitle: String?, onBack: () -> Unit, action: (@C
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        KIconButton(KIcons.Back, "Retour", onBack, tint = k.ink)
+        KIconButton(KIcons.Back, tr("Retour"), onBack, tint = k.ink)
         Column(Modifier.weight(1f)) {
             Text(title, style = KType.title, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -136,7 +139,7 @@ private fun CheckBox(checked: Boolean, label: String, onToggle: () -> Unit) {
             .size(44.dp)
             .clip(CircleShape)
             .clickable(role = Role.Checkbox, onClickLabel = label, onClick = onToggle)
-            .semantics { contentDescription = label; stateDescription = if (checked) "coché" else "non coché" },
+            .semantics { contentDescription = label; stateDescription = if (checked) tr("coché") else tr("non coché") },
         contentAlignment = Alignment.Center,
     ) {
         if (checked) {
@@ -159,16 +162,16 @@ private fun ConfirmDialog(title: String, text: String, confirm: String, onDismis
         title = { Text(title, style = KType.title, color = k.ink) },
         text = { Text(text, style = KType.text, color = k.ink2) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, style = KType.labelStrong, color = k.dangerInk) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuler"), style = KType.label, color = k.ink2) } },
     )
 }
 
-private fun filesCount(n: Int) = if (n <= 1) "$n fichier" else "${"%,d".format(java.util.Locale.FRENCH, n).replace('\u202F', ' ').replace('\u00A0', ' ')} fichiers"
+private fun filesCount(n: Int) = trn(n, tr("%1\$s fichier", n), tr("%1\$s fichiers", "%,d".format(java.util.Locale.FRENCH, n).replace('\u202F', ' ').replace('\u00A0', ' ')))
 
 private fun relativeFolder(f: File): String {
     val root = Storage.internalRoot.absolutePath
     val parent = f.parentFile?.absolutePath ?: return "/"
-    return parent.removePrefix(root).trim('/').ifEmpty { "Stockage interne" }
+    return parent.removePrefix(root).trim('/').ifEmpty { tr("Stockage interne") }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -191,30 +194,30 @@ fun AnalysisScreen(onBack: () -> Unit, onOpenDir: (File) -> Unit, vm: AnalysisVi
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding()) {
         val r = ui.result
         ToolHeader(
-            "Analyse du stockage",
+            tr("Analyse du stockage"),
             when {
-                ui.scanning -> "Analyse en cours… ${filesCount(ui.files)}"
-                r != null -> "Stockage interne · ${filesCount(r.fileCount)}"
+                ui.scanning -> tr("Analyse en cours… %1\$s", filesCount(ui.files))
+                r != null -> tr("Stockage interne · %1\$s", filesCount(r.fileCount))
                 else -> null
             },
             onBack,
-        ) { KIconButton(KIcons.Refresh, "Relancer l’analyse", { vm.start() }, enabled = !ui.scanning) }
+        ) { KIconButton(KIcons.Refresh, tr("Relancer l’analyse"), { vm.start() }, enabled = !ui.scanning) }
 
         if (r == null) {
-            Scanning("Analyse du stockage…", if (ui.current.isNotEmpty()) "${filesCount(ui.files)} · ${ui.current}" else filesCount(ui.files))
+            Scanning(tr("Analyse du stockage…"), if (ui.current.isNotEmpty()) "${filesCount(ui.files)} · ${ui.current}" else filesCount(ui.files))
             return@Column
         }
         val vol = ui.volume
         val used = vol?.used ?: r.scannedBytes
         val order = listOf(Kind.VIDEO, Kind.IMAGE, Kind.ARCHIVE, Kind.AUDIO, Kind.APK, Kind.DOC, Kind.OTHER)
-        val labels = mapOf(Kind.VIDEO to "Vidéos", Kind.IMAGE to "Images", Kind.ARCHIVE to "Archives", Kind.AUDIO to "Audio", Kind.APK to "APK", Kind.DOC to "Documents", Kind.OTHER to "Autres")
+        val labels = mapOf(Kind.VIDEO to tr("Vidéos"), Kind.IMAGE to tr("Images"), Kind.ARCHIVE to tr("Archives"), Kind.AUDIO to tr("Audio"), Kind.APK to "APK", Kind.DOC to tr("Documents"), Kind.OTHER to tr("Autres"))
         val segments = order.map { Segment(labels.getValue(it), r.byKind[it] ?: 0L, k.cats[it]?.second ?: k.ink2) } +
-            Segment("Système", (used - r.scannedBytes).coerceAtLeast(0), k.off)
+            Segment(tr("Système"), (used - r.scannedBytes).coerceAtLeast(0), k.off)
 
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
             item {
                 KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp, padding = 20.dp) {
-                    Donut(segments, center = Fmt.size(used), sub = vol?.let { "sur ${Fmt.size(it.total)}" } ?: "analysés")
+                    Donut(segments, center = Fmt.size(used), sub = vol?.let { tr("sur %1\$s", Fmt.size(it.total)) } ?: tr("analysés"))
                     Spacer(Modifier.height(16.dp))
                     segments.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -225,7 +228,7 @@ fun AnalysisScreen(onBack: () -> Unit, onOpenDir: (File) -> Unit, vm: AnalysisVi
                 }
             }
             if (r.topFolders.isNotEmpty()) {
-                item { Text("Dossiers les plus lourds", style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp)) }
+                item { Text(tr("Dossiers les plus lourds"), style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp)) }
                 val max = r.topFolders.first().bytes.coerceAtLeast(1)
                 items(r.topFolders.take(5), key = { "f" + it.dir.path }) { f ->
                     Row(
@@ -247,7 +250,7 @@ fun AnalysisScreen(onBack: () -> Unit, onOpenDir: (File) -> Unit, vm: AnalysisVi
                 }
             }
             if (r.largest.isNotEmpty()) {
-                item { Text("Plus gros fichiers", style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp)) }
+                item { Text(tr("Plus gros fichiers"), style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp)) }
                 items(if (showAll) r.largest else r.largest.take(3), key = { "l" + it.path }) { f ->
                     Row(
                         Modifier.fillMaxWidth().height(60.dp).clickable(role = Role.Button) { Intents.open(context, f.file) },
@@ -259,7 +262,7 @@ fun AnalysisScreen(onBack: () -> Unit, onOpenDir: (File) -> Unit, vm: AnalysisVi
                             Text(f.name, style = KType.labelStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${Fmt.size(f.size)} · ${relativeFolder(f.file)}", style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        KIconButton(KIcons.Trash, "Supprimer ${f.name}", { deleteFor = f }, tint = k.ink3, iconSize = 20.dp)
+                        KIconButton(KIcons.Trash, tr("Supprimer %1\$s", f.name), { deleteFor = f }, tint = k.ink3, iconSize = 20.dp)
                     }
                 }
                 if (!showAll && r.largest.size > 3) item {
@@ -267,7 +270,7 @@ fun AnalysisScreen(onBack: () -> Unit, onOpenDir: (File) -> Unit, vm: AnalysisVi
                         Modifier.fillMaxWidth().height(44.dp).clickable(role = Role.Button) { showAll = true },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Voir les ${r.largest.size} plus gros fichiers", style = KType.labelStrong, color = k.accentInk)
+                        Text(tr("Voir les %1\$s plus gros fichiers", r.largest.size), style = KType.labelStrong, color = k.accentInk)
                         Icon(KIcons.Chevron, null, tint = k.accentInk, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -276,7 +279,7 @@ fun AnalysisScreen(onBack: () -> Unit, onOpenDir: (File) -> Unit, vm: AnalysisVi
     }
     deleteFor?.let { f ->
         ConfirmDialog(
-            "Supprimer « ${f.name} » ?", "${Fmt.size(f.size)} seront libérés. La suppression est définitive.", "Supprimer",
+            tr("Supprimer « %1\$s » ?", f.name), tr("%1\$s seront libérés. La suppression est définitive.", Fmt.size(f.size)), tr("Supprimer"),
             onDismiss = { deleteFor = null }, onConfirm = { vm.delete(f); deleteFor = null },
         )
     }
@@ -287,7 +290,7 @@ private fun Donut(segments: List<Segment>, center: String, sub: String) {
     val k = K.c
     val total = segments.sumOf { it.bytes }.coerceAtLeast(1)
     val description = segments.filter { it.bytes > 0 }.joinToString(", ") { "${it.label} ${Fmt.size(it.bytes)}" }
-    Box(Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = "Répartition : $description" }, contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = tr("Répartition : %1\$s", description) }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(180.dp)) {
             val strokePx = 22.dp.toPx()
             val inset = strokePx / 2
@@ -337,19 +340,19 @@ fun DuplicatesScreen(onBack: () -> Unit, vm: DuplicatesViewModel = viewModel()) 
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             val groups = ui.groups
             ToolHeader(
-                "Doublons",
+                tr("Doublons"),
                 when {
                     ui.scanning -> "${ui.phase}…"
-                    groups != null -> "Stockage interne · ${groups.size} groupe${if (groups.size > 1) "s" else ""}"
+                    groups != null -> tr("Stockage interne · %1\$s groupe%2\$s", groups.size, if (groups.size > 1) "s" else "")
                     else -> null
                 },
                 onBack,
-            ) { KIconButton(KIcons.Refresh, "Relancer la recherche", { vm.start() }, enabled = !ui.scanning) }
+            ) { KIconButton(KIcons.Refresh, tr("Relancer la recherche"), { vm.start() }, enabled = !ui.scanning) }
 
             if (groups == null) {
                 Scanning(
-                    if (ui.phase == "Comparaison") "Comparaison des fichiers…" else "Inventaire des fichiers…",
-                    if (ui.total > 0) "${ui.done} sur ${ui.total}" else if (ui.done > 0) filesCount(ui.done) else null,
+                    if (ui.phase == "Comparaison") tr("Comparaison des fichiers…") else tr("Inventaire des fichiers…"),
+                    if (ui.total > 0) tr("%1\$s sur %2\$s", ui.done, ui.total) else if (ui.done > 0) filesCount(ui.done) else null,
                     if (ui.total > 0) ui.done.toFloat() / ui.total else null,
                 )
                 return@Column
@@ -360,8 +363,8 @@ fun DuplicatesScreen(onBack: () -> Unit, vm: DuplicatesViewModel = viewModel()) 
                         Icon(KIcons.Check, null, tint = k.okInk, modifier = Modifier.size(30.dp))
                     }
                     Spacer(Modifier.height(16.dp))
-                    Text("Aucun doublon trouvé", style = KType.bodyStrong, color = k.ink)
-                    Text("Chaque fichier n’existe qu’une fois sur ce stockage.", style = KType.small, color = k.ink3, textAlign = TextAlign.Center)
+                    Text(tr("Aucun doublon trouvé"), style = KType.bodyStrong, color = k.ink)
+                    Text(tr("Chaque fichier n’existe qu’une fois sur ce stockage."), style = KType.small, color = k.ink3, textAlign = TextAlign.Center)
                 }
                 return@Column
             }
@@ -371,10 +374,10 @@ fun DuplicatesScreen(onBack: () -> Unit, vm: DuplicatesViewModel = viewModel()) 
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(Fmt.size(ui.selectedBytes), style = KType.big, color = k.ink)
                             Spacer(Modifier.width(8.dp))
-                            Text("récupérables", style = KType.label, color = k.ink2)
+                            Text(tr("récupérables"), style = KType.label, color = k.ink2)
                         }
                         Text(
-                            "${groups.size} groupe${if (groups.size > 1) "s" else ""} de fichiers identiques · ${ui.extraCopies} copie${if (ui.extraCopies > 1) "s" else ""} en trop",
+                            tr("%1\$s groupe%2\$s de fichiers identiques · %3\$s copie%4\$s en trop", groups.size, if (groups.size > 1) "s" else "", ui.extraCopies, if (ui.extraCopies > 1) "s" else ""),
                             style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 4.dp),
                         )
                         PolicyChip(ui.policy, vm::setPolicy)
@@ -391,8 +394,8 @@ fun DuplicatesScreen(onBack: () -> Unit, vm: DuplicatesViewModel = viewModel()) 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("$n copie${if (n > 1) "s" else ""} sélectionnée${if (n > 1) "s" else ""}", style = KType.bodyStrong, color = k.ink)
-                    Text("${Fmt.size(ui.selectedBytes)} libérés", style = KType.meta, color = k.ink3)
+                    Text(tr("%1\$s copie%2\$s sélectionnée%3\$s", n, if (n > 1) "s" else "", if (n > 1) "s" else ""), style = KType.bodyStrong, color = k.ink)
+                    Text(tr("%1\$s libérés", Fmt.size(ui.selectedBytes)), style = KType.meta, color = k.ink3)
                 }
                 Row(
                     Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(if (n > 0) k.danger else k.danger.copy(alpha = 0.4f))
@@ -401,16 +404,16 @@ fun DuplicatesScreen(onBack: () -> Unit, vm: DuplicatesViewModel = viewModel()) 
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(KIcons.Trash, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    Text(if (ui.deleting) "Suppression…" else "Supprimer", style = KType.bodyStrong, color = Color.White)
+                    Text(if (ui.deleting) tr("Suppression…") else tr("Supprimer"), style = KType.bodyStrong, color = Color.White)
                 }
             }
         }
     }
     if (confirm) {
         ConfirmDialog(
-            "Supprimer ${ui.selected.size} copie${if (ui.selected.size > 1) "s" else ""} ?",
-            "Une copie de chaque fichier est gardée. ${Fmt.size(ui.selectedBytes)} seront libérés, sans corbeille.",
-            "Supprimer",
+            tr("Supprimer %1\$s copie%2\$s ?", ui.selected.size, if (ui.selected.size > 1) "s" else ""),
+            tr("Une copie de chaque fichier est gardée. %1\$s seront libérés, sans corbeille.", Fmt.size(ui.selectedBytes)),
+            tr("Supprimer"),
             onDismiss = { confirm = false }, onConfirm = { vm.deleteSelected(); confirm = false },
         )
     }
@@ -427,12 +430,12 @@ private fun PolicyChip(policy: KeepPolicy, onChange: (KeepPolicy) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("Garder : ${policy.label}", style = KType.smallStrong, color = k.accentInk)
+            Text(tr("Garder : %1\$s", policy.label), style = KType.smallStrong, color = k.accentInk)
             Icon(KIcons.ChevronDown, null, tint = k.accentInk, modifier = Modifier.size(16.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = k.surface) {
             KeepPolicy.entries.forEach { p ->
-                DropdownMenuItem(text = { Text("Garder ${p.label}", style = KType.label) }, onClick = { open = false; onChange(p) })
+                DropdownMenuItem(text = { Text(tr("Garder %1\$s", p.label), style = KType.label) }, onClick = { open = false; onChange(p) })
             }
         }
     }
@@ -446,21 +449,21 @@ private fun GroupCard(g: DupGroup, selected: Set<String>, onToggle: (String) -> 
             FileThumb(g.files.first(), 40.dp, 12.dp, 20.dp)
             Column(Modifier.weight(1f)) {
                 Text(g.files.first().name, style = KType.labelStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${g.files.size} copies · ${Fmt.size(g.size)} chacune", style = KType.meta, color = k.ink3)
+                Text(tr("%1\$s copies · %2\$s chacune", g.files.size, Fmt.size(g.size)), style = KType.meta, color = k.ink3)
             }
         }
         KDivider(Modifier.padding(horizontal = 16.dp))
         g.files.forEach { f ->
             val sel = f.path in selected
             Row(Modifier.padding(start = 4.dp, end = 16.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                CheckBox(sel, "Supprimer la copie dans ${relativeFolder(f.file)}") { onToggle(f.path) }
+                CheckBox(sel, tr("Supprimer la copie dans %1\$s", relativeFolder(f.file))) { onToggle(f.path) }
                 Column(Modifier.weight(1f)) {
                     Text(relativeFolder(f.file), style = KType.small.copy(fontWeight = KType.label.fontWeight), color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(Fmt.date(f.modified), style = KType.meta, color = k.ink3)
                 }
                 if (!sel) {
                     Box(Modifier.height(24.dp).clip(RoundedCornerShape(8.dp)).background(k.okSoft).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                        Text("Gardé", style = KType.meta.copy(fontWeight = KType.labelStrong.fontWeight), color = k.okInk)
+                        Text(tr("Gardé"), style = KType.meta.copy(fontWeight = KType.labelStrong.fontWeight), color = k.okInk)
                     }
                 }
             }
@@ -492,12 +495,12 @@ fun CleanerScreen(onBack: () -> Unit, vm: CleanerViewModel = viewModel()) {
 
     Box(Modifier.fillMaxSize().background(k.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            ToolHeader("Nettoyage", if (ui.scanning) "Recherche en cours…" else "Stockage interne", onBack) {
-                KIconButton(KIcons.Refresh, "Relancer la recherche", { vm.start() }, enabled = !ui.scanning)
+            ToolHeader(tr("Nettoyage"), if (ui.scanning) tr("Recherche en cours…") else tr("Stockage interne"), onBack) {
+                KIconButton(KIcons.Refresh, tr("Relancer la recherche"), { vm.start() }, enabled = !ui.scanning)
             }
             val groups = ui.groups
             if (groups == null) {
-                Scanning("Recherche des fichiers inutiles…", null)
+                Scanning(tr("Recherche des fichiers inutiles…"), null)
                 return@Column
             }
             LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 110.dp)) {
@@ -509,18 +512,18 @@ fun CleanerScreen(onBack: () -> Unit, vm: CleanerViewModel = viewModel()) {
                             }
                             Column {
                                 if (groups.isEmpty()) {
-                                    Text("Tout est propre", style = KType.big.copy(fontSize = KType.big.fontSize * 0.8f), color = k.ink)
-                                    Text("Rien d’inutile à retirer", style = KType.label, color = k.ink2)
+                                    Text(tr("Tout est propre"), style = KType.big.copy(fontSize = KType.big.fontSize * 0.8f), color = k.ink)
+                                    Text(tr("Rien d’inutile à retirer"), style = KType.label, color = k.ink2)
                                 } else {
                                     Text(Fmt.size(ui.checkedBytes), style = KType.big, color = k.ink)
-                                    Text("à libérer sans risque", style = KType.label, color = k.ink2)
+                                    Text(tr("à libérer sans risque"), style = KType.label, color = k.ink2)
                                 }
                             }
                         }
                     }
                 }
                 if (groups.isNotEmpty()) {
-                    item { Text("Ce que Filezz peut retirer", style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp, bottom = 12.dp)) }
+                    item { Text(tr("Ce que Filezz peut retirer"), style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp, bottom = 12.dp)) }
                     item {
                         KCard(Modifier.fillMaxWidth()) {
                             groups.forEachIndexed { i, g ->
@@ -545,7 +548,7 @@ fun CleanerScreen(onBack: () -> Unit, vm: CleanerViewModel = viewModel()) {
                                         g.files.take(20).forEach { f ->
                                             Text(f.absolutePath.removePrefix(Storage.internalRoot.absolutePath).trimStart('/'), style = KType.meta, color = k.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
-                                        if (g.files.size > 20) Text("et ${g.files.size - 20} autres…", style = KType.meta, color = k.ink3)
+                                        if (g.files.size > 20) Text(tr("et %1\$s autres…", g.files.size - 20), style = KType.meta, color = k.ink3)
                                     }
                                 }
                             }
@@ -553,7 +556,7 @@ fun CleanerScreen(onBack: () -> Unit, vm: CleanerViewModel = viewModel()) {
                     }
                     item {
                         Text(
-                            "Rien n’est supprimé sans ton accord. Touche une ligne pour voir les fichiers concernés.",
+                            tr("Rien n’est supprimé sans ton accord. Touche une ligne pour voir les fichiers concernés."),
                             style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 12.dp, start = 4.dp),
                         )
                     }
@@ -562,7 +565,7 @@ fun CleanerScreen(onBack: () -> Unit, vm: CleanerViewModel = viewModel()) {
         }
         if (!ui.groups.isNullOrEmpty()) {
             PrimaryButton(
-                text = if (ui.cleaning) "Nettoyage…" else "Nettoyer ${Fmt.size(ui.checkedBytes)}",
+                text = if (ui.cleaning) tr("Nettoyage…") else tr("Nettoyer %1\$s", Fmt.size(ui.checkedBytes)),
                 icon = KIcons.Sparkle,
                 enabled = ui.checkedCount > 0 && !ui.cleaning,
                 onClick = { confirm = true },
@@ -572,9 +575,9 @@ fun CleanerScreen(onBack: () -> Unit, vm: CleanerViewModel = viewModel()) {
     }
     if (confirm) {
         ConfirmDialog(
-            "Nettoyer ${Fmt.count(ui.checkedCount)} ?",
-            "${Fmt.size(ui.checkedBytes)} seront libérés. Les fichiers retirés ne vont pas dans une corbeille.",
-            "Nettoyer",
+            tr("Nettoyer %1\$s ?", Fmt.count(ui.checkedCount)),
+            tr("%1\$s seront libérés. Les fichiers retirés ne vont pas dans une corbeille.", Fmt.size(ui.checkedBytes)),
+            tr("Nettoyer"),
             onDismiss = { confirm = false }, onConfirm = { vm.clean(); confirm = false },
         )
     }

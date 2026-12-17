@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.content.Context
 import android.os.Build
 import android.os.Handler
@@ -76,7 +78,7 @@ object VaultSession {
         busy.incrementAndGet()
         try {
             return mutex.withLock {
-                val s = _store.value ?: throw IOException("Le coffre est verrouillé")
+                val s = _store.value ?: throw IOException(tr("Le coffre est verrouillé"))
                 block(s)
             }
         } finally {
@@ -141,8 +143,8 @@ object VaultBiometric {
     /** Pourquoi l'empreinte n'est pas proposée (null : elle l'est). */
     fun unavailableReason(context: Context): String? = when (runCatching { BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) }.getOrNull()) {
         BiometricManager.BIOMETRIC_SUCCESS -> null
-        BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "Aucune empreinte enregistrée sur cet appareil"
-        else -> "Pas de lecteur d’empreinte sur cet appareil"
+        BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> tr("Aucune empreinte enregistrée sur cet appareil")
+        else -> tr("Pas de lecteur d’empreinte sur cet appareil")
     }
 
     fun enabled(context: Context): Boolean = sp(context).getString(KEY, null) != null
@@ -158,10 +160,10 @@ object VaultBiometric {
             runCatching { keyStore().deleteEntry(ALIAS) }
             Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, newKey()) }
         } catch (e: Exception) {
-            done("Empreinte indisponible : ${e.message}")
+            done(tr("Empreinte indisponible : %1\$s", e.message))
             return
         }
-        prompt(activity, "Ouvrir le coffre avec l’empreinte", cipher, onError = done) { c ->
+        prompt(activity, tr("Ouvrir le coffre avec l’empreinte"), cipher, onError = done) { c ->
             val data = c.doFinal(masterKey)
             val json = JSONObject().put("iv", Base64.getEncoder().encodeToString(c.iv)).put("data", Base64.getEncoder().encodeToString(data))
             sp(activity).edit().putString(KEY, json.toString()).apply()
@@ -171,7 +173,7 @@ object VaultBiometric {
 
     /** Rend la clé maître après l'empreinte. [onError] reçoit null si l'utilisateur a choisi le mot de passe. */
     fun unlock(activity: FragmentActivity, onKey: (ByteArray) -> Unit, onError: (String?) -> Unit) {
-        val stored = sp(activity).getString(KEY, null)?.let { JSONObject(it) } ?: return onError("Empreinte non activée")
+        val stored = sp(activity).getString(KEY, null)?.let { JSONObject(it) } ?: return onError(tr("Empreinte non activée"))
         val iv = Base64.getDecoder().decode(stored.getString("iv"))
         val data = Base64.getDecoder().decode(stored.getString("data"))
         val cipher = try {
@@ -179,25 +181,25 @@ object VaultBiometric {
             Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv)) }
         } catch (e: KeyPermanentlyInvalidatedException) {
             disable(activity)
-            return onError("Les empreintes de l’appareil ont changé : ouvre avec le mot de passe, puis réactive l’empreinte")
+            return onError(tr("Les empreintes de l’appareil ont changé : ouvre avec le mot de passe, puis réactive l’empreinte"))
         } catch (e: Exception) {
-            return onError("Empreinte indisponible : ${e.message}")
+            return onError(tr("Empreinte indisponible : %1\$s", e.message))
         }
-        prompt(activity, "Ouvrir le coffre", cipher, onError = onError) { c -> onKey(c.doFinal(data)) }
+        prompt(activity, tr("Ouvrir le coffre"), cipher, onError = onError) { c -> onKey(c.doFinal(data)) }
     }
 
     private fun prompt(activity: FragmentActivity, title: String, cipher: Cipher, onError: (String?) -> Unit, onOk: (Cipher) -> Unit) {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle("Filezz")
-            .setNegativeButtonText("Utiliser le mot de passe")
+            .setNegativeButtonText(tr("Utiliser le mot de passe"))
             .setAllowedAuthenticators(BIOMETRIC_STRONG)
             .setConfirmationRequired(false)
             .build()
         val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                val c = result.cryptoObject?.cipher ?: return onError("Empreinte refusée")
-                try { onOk(c) } catch (e: Exception) { onError("Empreinte refusée : ${e.message}") }
+                val c = result.cryptoObject?.cipher ?: return onError(tr("Empreinte refusée"))
+                try { onOk(c) } catch (e: Exception) { onError(tr("Empreinte refusée : %1\$s", e.message)) }
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {

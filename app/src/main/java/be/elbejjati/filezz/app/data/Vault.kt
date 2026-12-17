@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
@@ -19,8 +21,8 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-class WrongPasswordException : IOException("Mot de passe incorrect")
-class VaultCorruptedException(what: String) : IOException("Coffre abîmé : $what")
+class WrongPasswordException : IOException(tr("Mot de passe incorrect"))
+class VaultCorruptedException(what: String) : IOException(tr("Coffre abîmé : %1\$s", what))
 
 /**
  * Un fichier du coffre. [path] : chemin dans le coffre (« Papiers/passeport.jpg »), jamais écrit en clair sur le disque.
@@ -140,7 +142,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
     /** Déchiffre [entry] dans [out] ; [VaultCorruptedException] si le fichier a été modifié ou tronqué. */
     suspend fun read(entry: VaultEntry, out: OutputStream, onBytes: (Long) -> Unit = {}) {
         val f = blobOf(entry)
-        if (!f.isFile) throw VaultCorruptedException("fichier manquant (${entry.name})")
+        if (!f.isFile) throw VaultCorruptedException(tr("fichier manquant (%1\$s)", entry.name))
         f.inputStream().buffered(CHUNK * 2).use { decrypt(it, out, entry.id, onBytes) }
     }
 
@@ -186,9 +188,9 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
 
     fun rename(entry: VaultEntry, newName: String): VaultEntry {
         val clean = newName.trim()
-        if (clean.isEmpty() || clean.contains('/') || clean == "." || clean == "..") throw IOException("Nom invalide")
+        if (clean.isEmpty() || clean.contains('/') || clean == "." || clean == "..") throw IOException(tr("Nom invalide"))
         val path = join(entry.folder, clean)
-        if (entries.any { it.path == path && it.id != entry.id }) throw IOException("« $clean » existe déjà")
+        if (entries.any { it.path == path && it.id != entry.id }) throw IOException(tr("« %1\$s » existe déjà", clean))
         val e = entry.copy(path = path)
         entries = entries.map { if (it.id == entry.id) e else it }.toMutableList()
         writeIndex()
@@ -276,7 +278,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
     private suspend fun decrypt(input: InputStream, out: OutputStream, id: String, onBytes: (Long) -> Unit) {
         val ctx = currentCoroutineContext()
         val head = ByteArray(MAGIC.size + 8)
-        if (readFull(input, head) != head.size || !head.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) throw VaultCorruptedException("en-tête")
+        if (readFull(input, head) != head.size || !head.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) throw VaultCorruptedException(tr("en-tête"))
         val prefix = head.copyOfRange(MAGIC.size, head.size)
         val sealed = CHUNK + TAG
         var cur = ByteArray(sealed)
@@ -285,13 +287,13 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
         var counter = 0
         while (true) {
             ctx.ensureActive()
-            if (curLen < TAG) throw VaultCorruptedException("fichier tronqué")
+            if (curLen < TAG) throw VaultCorruptedException(tr("fichier tronqué"))
             val nextLen = if (curLen == sealed) readFull(input, next) else 0
             val last = nextLen <= 0
             val c = Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce(prefix, counter)))
             c.updateAAD(chunkAad(id, last))
-            val plain = try { c.doFinal(cur, 0, curLen) } catch (e: AEADBadTagException) { throw VaultCorruptedException("contenu modifié ou tronqué") }
+            val plain = try { c.doFinal(cur, 0, curLen) } catch (e: AEADBadTagException) { throw VaultCorruptedException(tr("contenu modifié ou tronqué")) }
             out.write(plain)
             if (plain.isNotEmpty()) onBytes(plain.size.toLong())
             if (last) break
@@ -319,8 +321,8 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
 
         /** Crée un coffre vide protégé par [password]. */
         fun create(dir: File, password: String, iterations: Int = DEFAULT_ITERATIONS): VaultStore {
-            if (exists(dir)) throw IOException("Un coffre existe déjà ici")
-            if (password.length < MIN_PASSWORD) throw IOException("$MIN_PASSWORD caractères au moins")
+            if (exists(dir)) throw IOException(tr("Un coffre existe déjà ici"))
+            if (password.length < MIN_PASSWORD) throw IOException(tr("%1\$s caractères au moins", MIN_PASSWORD))
             dir.mkdirs()
             File(dir, ".nomedia").createNewFile()
             val key = ByteArray(32).also { random.nextBytes(it) }
@@ -331,7 +333,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
         /** Ouvre le coffre avec le mot de passe ; [WrongPasswordException] sinon. */
         fun unlock(dir: File, password: String): VaultStore {
             val f = File(dir, HEADER)
-            if (!f.isFile) throw IOException("Pas de coffre ici")
+            if (!f.isFile) throw IOException(tr("Pas de coffre ici"))
             val h = JSONObject(f.readText())
             val salt = Base64.getDecoder().decode(h.getString("salt"))
             val pk = passwordKey(password, salt, h.getInt("iterations"))
@@ -342,12 +344,12 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
 
         /** Ouvre le coffre avec la clé maître (rendue par l'empreinte). Une mauvaise clé est refusée à la lecture de l'index. */
         fun unlockWithKey(dir: File, key: ByteArray): VaultStore {
-            if (!exists(dir)) throw IOException("Pas de coffre ici")
+            if (!exists(dir)) throw IOException(tr("Pas de coffre ici"))
             return VaultStore(dir, key.copyOf())
         }
 
         private fun writeHeader(dir: File, password: String, key: ByteArray, iterations: Int) {
-            if (password.length < MIN_PASSWORD) throw IOException("$MIN_PASSWORD caractères au moins")
+            if (password.length < MIN_PASSWORD) throw IOException(tr("%1\$s caractères au moins", MIN_PASSWORD))
             val salt = ByteArray(16).also { random.nextBytes(it) }
             val pk = passwordKey(password, salt, iterations)
             val h = JSONObject()
@@ -370,7 +372,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
         }
 
         fun openSmall(data: ByteArray, key: ByteArray, aad: ByteArray): ByteArray {
-            if (data.size < 12 + TAG) throw VaultCorruptedException("bloc trop court")
+            if (data.size < 12 + TAG) throw VaultCorruptedException(tr("bloc trop court"))
             val c = Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, data, 0, 12))
             c.updateAAD(aad)
@@ -397,7 +399,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
             tmp.writeBytes(bytes)
             if (!tmp.renameTo(f)) {
                 f.delete()
-                if (!tmp.renameTo(f)) throw IOException("Écriture impossible : ${f.name}")
+                if (!tmp.renameTo(f)) throw IOException(tr("Écriture impossible : %1\$s", f.name))
             }
         }
     }

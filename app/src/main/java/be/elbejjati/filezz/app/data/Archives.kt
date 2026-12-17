@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import com.github.junrar.exception.RarException
 import com.github.junrar.exception.UnsupportedRarV5Exception
 import kotlinx.coroutines.currentCoroutineContext
@@ -58,7 +60,7 @@ enum class ArchiveFormat(val label: String, val extension: String, val canCreate
     }
 }
 
-enum class Compression(val label: String) { FAST("Rapide"), NORMAL("Normale"), MAX("Maximale") }
+enum class Compression(val label: String) { FAST(tr("Rapide")), NORMAL(tr("Normale")), MAX(tr("Maximale")) }
 
 data class ArchiveEntry(val path: String, val isDir: Boolean, val size: Long, val modified: Long) {
     val name: String get() = path.substringAfterLast('/')
@@ -66,7 +68,7 @@ data class ArchiveEntry(val path: String, val isDir: Boolean, val size: Long, va
 
 /** L'archive est chiffrée : il faut un mot de passe (ou celui donné est faux). */
 class PasswordNeededException(val wrong: Boolean) :
-    IOException(if (wrong) "Mot de passe incorrect" else "Cette archive est protégée par un mot de passe")
+    IOException(if (wrong) tr("Mot de passe incorrect") else tr("Cette archive est protégée par un mot de passe"))
 
 class UnsupportedArchiveException(message: String) : IOException(message)
 
@@ -78,7 +80,7 @@ object Archives {
 
     /** Toutes les entrées de l'archive, dossiers intermédiaires compris (chemins sans « / » final). */
     fun list(file: File, password: String? = null): List<ArchiveEntry> {
-        val raw = when (ArchiveFormat.of(file.name) ?: throw UnsupportedArchiveException("Format d’archive inconnu")) {
+        val raw = when (ArchiveFormat.of(file.name) ?: throw UnsupportedArchiveException(tr("Format d’archive inconnu"))) {
             ArchiveFormat.ZIP -> zip(file, password).use { z -> z.fileHeaders.map {
                 ArchiveEntry(clean(it.fileName), it.isDirectory, it.uncompressedSize, it.lastModifiedTimeEpoch)
             } }
@@ -166,7 +168,7 @@ object Archives {
                 val rel = if (stripPrefix.isNotEmpty() && path.startsWith("$stripPrefix/")) path.removePrefix("$stripPrefix/") else path
                 val t = File(destRoot, rel).canonicalFile
                 if (t != destRoot && !t.path.startsWith(destRoot.path + File.separator)) {
-                    throw IOException("Chemin refusé dans l’archive : $path")
+                    throw IOException(tr("Chemin refusé dans l’archive : %1\$s", path))
                 }
                 return t
             }
@@ -265,7 +267,7 @@ object Archives {
         password: String? = null,
         onProgress: (Long, Long, String) -> Unit = { _, _, _ -> },
     ): File {
-        require(format.canCreate) { "Création non prise en charge pour ${format.label}" }
+        require(format.canCreate) { tr("Création non prise en charge pour %1\$s", format.label) }
         val ctx = currentCoroutineContext()
         val files = sources.flatMap { src ->
             val base = src.parentFile
@@ -363,7 +365,7 @@ object Archives {
                         }
                     }
                 }
-                else -> throw UnsupportedArchiveException("Création non prise en charge")
+                else -> throw UnsupportedArchiveException(tr("Création non prise en charge"))
             }
         } catch (e: Throwable) {
             dest.delete()
@@ -392,7 +394,7 @@ object Archives {
     private fun zip(file: File, password: String?): ZipFile {
         val z = if (password.isNullOrEmpty()) ZipFile(file) else ZipFile(file, password.toCharArray())
         z.setCharset(Charsets.UTF_8)
-        if (!z.isValidZipFile) throw UnsupportedArchiveException("Archive ZIP illisible ou abîmée")
+        if (!z.isValidZipFile) throw UnsupportedArchiveException(tr("Archive ZIP illisible ou abîmée"))
         return z
     }
 
@@ -424,8 +426,8 @@ object Archives {
     private fun rar(file: File, password: String?): com.github.junrar.Archive = try {
         com.github.junrar.Archive(file, password)
     } catch (e: UnsupportedRarV5Exception) {
-        throw UnsupportedArchiveException("Les archives RAR 5 ne sont pas encore prises en charge (RAR 4 oui)")
+        throw UnsupportedArchiveException(tr("Les archives RAR 5 ne sont pas encore prises en charge (RAR 4 oui)"))
     } catch (e: RarException) {
-        throw IOException(e.message ?: "Archive RAR illisible", e)
+        throw IOException(e.message ?: tr("Archive RAR illisible"), e)
     }
 }

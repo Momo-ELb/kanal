@@ -1,5 +1,8 @@
 package be.elbejjati.filezz.app
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -49,12 +52,16 @@ class ShareActivity : ComponentActivity() {
         else -> emptyList()
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(be.elbejjati.filezz.app.util.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val items = uris(intent)
         if (items.isEmpty()) {
-            Toast.makeText(this, "Rien à envoyer", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr("Rien à envoyer"), Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -66,16 +73,16 @@ class ShareActivity : ComponentActivity() {
                 val devices = remember { Prefs(this).linkedDevices() }
                 var target by remember { mutableStateOf<String?>(null) }
                 Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding()) {
-                    ToolHeader(getString(R.string.share_to_filezz), if (items.size > 1) "${items.size} fichiers" else "1 fichier", onBack = { send.job?.cancel(); finish() })
+                    ToolHeader(getString(R.string.share_to_filezz), trn(items.size, tr("1 fichier"), tr("%1\$s fichiers", items.size)), onBack = { send.job?.cancel(); finish() })
                     Column(Modifier.padding(top = 8.dp)) {
                         if (target == null) {
-                            DeviceChooser(if (items.size > 1) "${items.size} fichiers" else "ce fichier", devices) { conn ->
+                            DeviceChooser(trn(items.size, tr("ce fichier"), tr("%1\$s fichiers", items.size)), devices) { conn ->
                                 target = conn.label
                                 send.job = scope.launch {
                                     val r = withContext(Dispatchers.IO) { runCatching { LinkSender.sendUris(this@ShareActivity, conn, items) { send.progress = it } } }
                                     send.progress = null
                                     r.onSuccess { n ->
-                                        be.elbejjati.filezz.app.util.Intents.toast(this@ShareActivity, "${if (n > 1) "$n fichiers envoyés" else "1 fichier envoyé"} à « ${conn.label} »")
+                                        be.elbejjati.filezz.app.util.Intents.toast(this@ShareActivity, tr("%1\$s à « %2\$s »", trn(n, tr("1 fichier envoyé"), tr("%1\$s fichiers envoyés", n)), conn.label))
                                         finish()
                                     }.onFailure { e ->
                                         if (e !is kotlinx.coroutines.CancellationException) { send.error = Remotes.describe(e); target = null }
@@ -84,11 +91,11 @@ class ShareActivity : ComponentActivity() {
                             }
                         } else {
                             Column(Modifier.padding(horizontal = 20.dp)) {
-                                Text("Envoi vers « $target »…", style = KType.title, color = k.ink)
+                                Text(tr("Envoi vers « %1\$s »…", target), style = KType.title, color = k.ink)
                                 SendProgress(send) { send.job?.cancel(); finish() }
                             }
                         }
-                        send.error?.let { Text("Envoi impossible : $it", style = KType.label, color = k.dangerInk, modifier = Modifier.padding(20.dp)) }
+                        send.error?.let { Text(tr("Envoi impossible : %1\$s", it), style = KType.label, color = k.dangerInk, modifier = Modifier.padding(20.dp)) }
                     }
                 }
             }

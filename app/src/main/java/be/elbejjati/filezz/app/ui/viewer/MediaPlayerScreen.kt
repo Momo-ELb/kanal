@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.viewer
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.net.Uri
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
@@ -135,13 +137,13 @@ fun MediaPlayerScreen(file: File, onBack: () -> Unit) {
         Box(Modifier.background(if (video) Color.Black else k.bg)) {
             if (video) {
                 Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 4.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    KIconButton(KIcons.Back, "Retour", onBack, tint = Color.White)
+                    KIconButton(KIcons.Back, tr("Retour"), onBack, tint = Color.White)
                     Text(file.name, style = KType.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    KIconButton(KIcons.Share, "Partager", { Intents.share(context, listOf(file)) }, tint = Color.White)
+                    KIconButton(KIcons.Share, tr("Partager"), { Intents.share(context, listOf(file)) }, tint = Color.White)
                 }
             } else {
-                ViewerHeader("Lecture", file.parentFile?.name, onBack) {
-                    KIconButton(KIcons.Share, "Partager", { Intents.share(context, listOf(file)) })
+                ViewerHeader(tr("Lecture"), file.parentFile?.name, onBack) {
+                    KIconButton(KIcons.Share, tr("Partager"), { Intents.share(context, listOf(file)) })
                 }
             }
         }
@@ -160,7 +162,7 @@ fun MediaPlayerScreen(file: File, onBack: () -> Unit) {
                             this.player = player
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(aspect.coerceIn(0.3f, 3f)).semantics { contentDescription = "Vidéo ${file.name}" },
+                    modifier = Modifier.fillMaxWidth().aspectRatio(aspect.coerceIn(0.3f, 3f)).semantics { contentDescription = tr("Vidéo %1\$s", file.name) },
                 )
             } else {
                 Box(Modifier.size(220.dp).clip(RoundedCornerShape(40.dp)).background(k.cats[Kind.AUDIO]?.first ?: k.surface2), contentAlignment = Alignment.Center) {
@@ -174,7 +176,7 @@ fun MediaPlayerScreen(file: File, onBack: () -> Unit) {
                 )
             }
             if (error != null) {
-                Text("Lecture impossible : $error", style = KType.small, color = if (video) Color(0xFFFFA3A6) else k.dangerInk, modifier = Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
+                Text(tr("Lecture impossible : %1\$s", error), style = KType.small, color = if (video) Color(0xFFFFA3A6) else k.dangerInk, modifier = Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
             }
         }
         val fg = if (video) Color.White else k.ink
@@ -186,7 +188,7 @@ fun MediaPlayerScreen(file: File, onBack: () -> Unit) {
                 onValueChange = { seeking = it },
                 onValueChangeFinished = { seeking?.let { player.seekTo((it * duration).toLong()) }; seeking = null },
                 colors = SliderDefaults.colors(thumbColor = k.accent, activeTrackColor = k.accent, inactiveTrackColor = if (video) Color(0x55FFFFFF) else k.off),
-                modifier = Modifier.semantics { contentDescription = "Position de lecture" },
+                modifier = Modifier.semantics { contentDescription = tr("Position de lecture") },
             )
             Row(Modifier.fillMaxWidth()) {
                 Text(clock(seeking?.let { (it * duration).toLong() } ?: position), style = KType.meta.copy(fontFamily = KType.mono.fontFamily), color = fg3, modifier = Modifier.weight(1f))
@@ -194,14 +196,14 @@ fun MediaPlayerScreen(file: File, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                RoundButton(KIcons.Back10, "Reculer de 10 secondes", 52, if (video) Color(0x33FFFFFF) else k.surface, fg) { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)) }
-                RoundButton(if (playing) KIcons.Pause else KIcons.Play, if (playing) "Pause" else "Lecture", 76, k.accent, k.onAccent) {
+                RoundButton(KIcons.Back10, tr("Reculer de 10 secondes"), 52, if (video) Color(0x33FFFFFF) else k.surface, fg) { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)) }
+                RoundButton(if (playing) KIcons.Pause else KIcons.Play, if (playing) tr("Pause") else tr("Lecture"), 76, k.accent, k.onAccent) {
                     if (player.isPlaying) player.pause() else {
                         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
                         player.play()
                     }
                 }
-                RoundButton(KIcons.Fwd10, "Avancer de 10 secondes", 52, if (video) Color(0x33FFFFFF) else k.surface, fg) {
+                RoundButton(KIcons.Fwd10, tr("Avancer de 10 secondes"), 52, if (video) Color(0x33FFFFFF) else k.surface, fg) {
                     val d = player.duration
                     player.seekTo(if (d > 0) (player.currentPosition + 10_000).coerceAtMost(d) else player.currentPosition + 10_000)
                 }
@@ -217,7 +219,7 @@ fun MediaPlayerScreen(file: File, onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(KIcons.Speed, null, tint = fg3, modifier = Modifier.size(16.dp))
-                Text("Vitesse ${speedLabel(speed)}", style = KType.smallStrong, color = fg3)
+                Text(tr("Vitesse %1\$s", speedLabel(speed)), style = KType.smallStrong, color = fg3)
             }
         }
     }

@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.quickshare
 
+import be.elbejjati.filezz.app.util.tr
+
 import be.elbejjati.filezz.app.quickshare.proto.connections.OfflineWireFormatsProto.DisconnectionFrame
 import be.elbejjati.filezz.app.quickshare.proto.connections.OfflineWireFormatsProto.KeepAliveFrame
 import be.elbejjati.filezz.app.quickshare.proto.connections.OfflineWireFormatsProto.OfflineFrame
@@ -59,12 +61,12 @@ object QsProtocol {
     data class Endpoint(val name: String, val deviceType: Int)
 
     fun parseEndpointInfo(b: ByteArray): Endpoint {
-        if (b.size < 18) throw IOException("Informations de l’appareil trop courtes")
+        if (b.size < 18) throw IOException(tr("Informations de l’appareil trop courtes"))
         val type = (b[0].toInt() shr 1) and 7
         val hidden = (b[0].toInt() shr 4) and 1 == 1
-        if (hidden) return Endpoint("Appareil", type)
+        if (hidden) return Endpoint(tr("Appareil"), type)
         val len = b[17].toInt() and 0xFF
-        if (b.size < 18 + len) throw IOException("Nom de l’appareil tronqué")
+        if (b.size < 18 + len) throw IOException(tr("Nom de l’appareil tronqué"))
         return Endpoint(String(b, 18, len, Charsets.UTF_8), type)
     }
 
@@ -72,8 +74,8 @@ object QsProtocol {
 
     fun readFrame(input: InputStream): ByteArray {
         val d = DataInputStream(input)
-        val len = try { d.readInt() } catch (e: EOFException) { throw EOFException("Connexion fermée") }
-        if (len < 0 || len > MAX_FRAME) throw IOException("Trame de taille inattendue : $len")
+        val len = try { d.readInt() } catch (e: EOFException) { throw EOFException(tr("Connexion fermée")) }
+        if (len < 0 || len > MAX_FRAME) throw IOException(tr("Trame de taille inattendue : %1\$s", len))
         val buf = ByteArray(len)
         d.readFully(buf)
         return buf

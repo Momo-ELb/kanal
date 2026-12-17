@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.transfer
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -116,8 +118,8 @@ fun TransferScreen(onOpenSettings: () -> Unit, onPair: () -> Unit = {}) {
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
     ) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Transfert Wi-Fi", style = KType.display, color = k.ink, modifier = Modifier.weight(1f))
-            KIconButton(KIcons.Settings, "Réglages du serveur", onOpenSettings)
+            Text(tr("Transfert Wi-Fi"), style = KType.display, color = k.ink, modifier = Modifier.weight(1f))
+            KIconButton(KIcons.Settings, tr("Réglages du serveur"), onOpenSettings)
         }
 
         if (state.running) {
@@ -159,14 +161,14 @@ private fun QuickShareCard() {
             Column(Modifier.weight(1f)) {
                 Text("Quick Share", style = KType.section, color = k.ink)
                 Text(
-                    name?.let { "Visible sous le nom « $it »" } ?: "Annonce sur le Wi-Fi…",
+                    name?.let { tr("Visible sous le nom « %1\$s »", it) } ?: tr("Annonce sur le Wi-Fi…"),
                     style = KType.small, color = if (name != null) k.okInk else k.ink3,
                 )
             }
         }
         Text(
-            "Sur un téléphone Android du même Wi-Fi : Partager › Quick Share, puis choisis ${name?.let { "« $it »" } ?: "cet appareil"}. " +
-                "Si rien n’apparaît : le téléphone doit être sur ce Wi-Fi (pas en données mobiles) et le routeur ne doit pas isoler les appareils. Les fichiers arrivent dans Download/Quick Share.",
+            tr("Sur un téléphone Android du même Wi-Fi : Partager › Quick Share, puis choisis %1\$s. ", name?.let { "« $it »" } ?: tr("cet appareil")) +
+                tr("Si rien n’apparaît : le téléphone doit être sur ce Wi-Fi (pas en données mobiles) et le routeur ne doit pas isoler les appareils. Les fichiers arrivent dans Download/Quick Share."),
             style = KType.small, color = k.ink2, modifier = Modifier.padding(top = 10.dp),
         )
     }
@@ -183,10 +185,10 @@ private fun LinkCard(onPair: () -> Unit) {
                 Icon(KIcons.Link, null, tint = k.accent, modifier = Modifier.size(20.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text("Appareils Filezz", style = KType.section, color = k.ink)
+                Text(tr("Appareils Filezz"), style = KType.section, color = k.ink)
                 Text(
-                    if (clients.isEmpty()) "Relie un téléphone, une tablette ou une TV du même Wi-Fi"
-                    else "${clients.size} appairé${if (clients.size > 1) "s" else ""} : ${clients.joinToString { it.name }}",
+                    if (clients.isEmpty()) tr("Relie un téléphone, une tablette ou une TV du même Wi-Fi")
+                    else tr("%1\$s appairé%2\$s : %3\$s", clients.size, if (clients.size > 1) "s" else "", clients.joinToString { it.name }),
                     style = KType.small, color = k.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -199,7 +201,7 @@ private fun LinkCard(onPair: () -> Unit) {
         ) {
             Icon(KIcons.Link, null, tint = k.accentInk, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Appairer un appareil", style = KType.bodyStrong, color = k.accentInk)
+            Text(tr("Appairer un appareil"), style = KType.bodyStrong, color = k.accentInk)
         }
     }
 }
@@ -237,14 +239,14 @@ private fun Stopped(
             Column {
                 Text(
                     when {
-                        ip == null -> "Aucun réseau local"
-                        onWifi -> "Connecté au réseau local"
-                        else -> "Point d’accès ou réseau partagé"
+                        ip == null -> tr("Aucun réseau local")
+                        onWifi -> tr("Connecté au réseau local")
+                        else -> tr("Point d’accès ou réseau partagé")
                     },
                     style = KType.bodyStrong, color = k.ink,
                 )
                 Text(
-                    if (ip != null) "Adresse IP : $ip" else "Connecte le téléphone au même Wi-Fi que ton PC",
+                    if (ip != null) tr("Adresse IP : %1\$s", ip) else tr("Connecte le téléphone au même Wi-Fi que ton PC"),
                     style = KType.small, color = k.ink3,
                 )
             }
@@ -254,18 +256,18 @@ private fun Stopped(
     Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(112.dp).clip(CircleShape).background(k.surface).border(1.dp, k.border, CircleShape)
-                .clickable(enabled = !starting && any, role = Role.Button, onClickLabel = "Démarrer le serveur", onClick = onStart),
+                .clickable(enabled = !starting && any, role = Role.Button, onClickLabel = tr("Démarrer le serveur"), onClick = onStart),
             contentAlignment = Alignment.Center,
         ) {
             if (starting) CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.size(40.dp))
             else Icon(KIcons.Power, null, tint = k.ink2, modifier = Modifier.size(40.dp))
         }
         Text(
-            if (starting) "Démarrage…" else "Serveur arrêté",
+            if (starting) tr("Démarrage…") else tr("Serveur arrêté"),
             style = KType.title, color = k.ink, modifier = Modifier.padding(top = 20.dp),
         )
         Text(
-            "Démarre le serveur pour ouvrir ton téléphone depuis FileZilla, WinSCP, l’explorateur de ton PC ou un simple navigateur.",
+            tr("Démarre le serveur pour ouvrir ton téléphone depuis FileZilla, WinSCP, l’explorateur de ton PC ou un simple navigateur."),
             style = KType.text, color = k.ink2, textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp).widthIn(max = 300.dp),
         )
@@ -278,7 +280,7 @@ private fun Stopped(
     }
 
     PrimaryButton(
-        text = if (starting) "Démarrage…" else "Démarrer le serveur",
+        text = if (starting) tr("Démarrage…") else tr("Démarrer le serveur"),
         onClick = onStart,
         icon = KIcons.Power,
         enabled = !starting && any,
@@ -286,16 +288,16 @@ private fun Stopped(
     )
     if (!any) {
         Text(
-            "Active au moins un protocole.", style = KType.small, color = k.ink3,
+            tr("Active au moins un protocole."), style = KType.small, color = k.ink3,
             modifier = Modifier.padding(top = 8.dp).fillMaxWidth(), textAlign = TextAlign.Center,
         )
     }
     Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ProtocolCard(KIcons.Server, "FTP", "Port $ftpPort", ftpOn, onFtp, Modifier.weight(1f))
-        ProtocolCard(KIcons.Shield, "SFTP", "Port $sftpPort · chiffré", sftpOn, onSftp, Modifier.weight(1f))
+        ProtocolCard(KIcons.Server, "FTP", tr("Port %1\$s", ftpPort), ftpOn, onFtp, Modifier.weight(1f))
+        ProtocolCard(KIcons.Shield, "SFTP", tr("Port %1\$s · chiffré", sftpPort), sftpOn, onSftp, Modifier.weight(1f))
     }
-    ProtocolCard(KIcons.Globe, "Page web", "Port $webPort · depuis un navigateur, avec QR code", webOn, onWeb, Modifier.padding(top = 10.dp).fillMaxWidth())
-    ProtocolCard(KIcons.Send, "Quick Share", "Les téléphones Android envoient sans rien installer", qsOn, onQuickShare, Modifier.padding(top = 10.dp).fillMaxWidth())
+    ProtocolCard(KIcons.Globe, tr("Page web"), tr("Port %1\$s · depuis un navigateur, avec QR code", webPort), webOn, onWeb, Modifier.padding(top = 10.dp).fillMaxWidth())
+    ProtocolCard(KIcons.Send, "Quick Share", tr("Les téléphones Android envoient sans rien installer"), qsOn, onQuickShare, Modifier.padding(top = 10.dp).fillMaxWidth())
 }
 
 @Composable
@@ -326,7 +328,7 @@ private fun Running(state: be.elbejjati.filezz.app.server.ServerUi, prefs: Prefs
     }
     fun copy(text: String, what: String) {
         clipboard.setText(AnnotatedString(text))
-        if (Build.VERSION.SDK_INT < 33) Intents.toast(context, "$what copié")
+        if (Build.VERSION.SDK_INT < 33) Intents.toast(context, tr("%1\$s copié", what))
     }
     val ip = state.ip
 
@@ -338,7 +340,7 @@ private fun Running(state: be.elbejjati.filezz.app.server.ServerUi, prefs: Prefs
         ) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (ip != null) k.ok else k.danger))
             Text(
-                if (ip != null) "En ligne · ${Fmt.since(state.startedAt, now)}" else "En ligne · pas de réseau",
+                if (ip != null) tr("En ligne · %1\$s", Fmt.since(state.startedAt, now)) else tr("En ligne · pas de réseau"),
                 style = KType.smallStrong, color = if (ip != null) k.okInk else k.dangerInk,
             )
         }
@@ -350,7 +352,7 @@ private fun Running(state: be.elbejjati.filezz.app.server.ServerUi, prefs: Prefs
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(KIcons.Power, null, tint = k.dangerInk, modifier = Modifier.size(18.dp))
-            Text("Arrêter", style = KType.labelStrong, color = k.dangerInk)
+            Text(tr("Arrêter"), style = KType.labelStrong, color = k.dangerInk)
         }
     }
 
@@ -359,20 +361,20 @@ private fun Running(state: be.elbejjati.filezz.app.server.ServerUi, prefs: Prefs
         KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp, padding = 20.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.size(112.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, k.border, RoundedCornerShape(12.dp)).padding(2.dp)) {
-                    QrCode(web, Modifier.fillMaxSize(), description = "QR code de la page web")
+                    QrCode(web, Modifier.fillMaxSize(), description = tr("QR code de la page web"))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Page web", style = KType.section, color = k.ink)
+                    Text(tr("Page web"), style = KType.section, color = k.ink)
                     Text(
-                        "Scanne le QR code ou ouvre l’adresse dans un navigateur du même Wi-Fi pour envoyer et recevoir des fichiers.",
+                        tr("Scanne le QR code ou ouvre l’adresse dans un navigateur du même Wi-Fi pour envoyer et recevoir des fichiers."),
                         style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
             Spacer(Modifier.height(14.dp))
-            AddressRow("WEB", web.removePrefix("http://")) { copy(web, "Adresse de la page web") }
+            AddressRow("WEB", web.removePrefix("http://")) { copy(web, tr("Adresse de la page web")) }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallAction("Partager le lien", KIcons.Share) { Intents.shareText(context, web) }
+                SmallAction(tr("Partager le lien"), KIcons.Share) { Intents.shareText(context, web) }
             }
         }
     }
@@ -380,13 +382,13 @@ private fun Running(state: be.elbejjati.filezz.app.server.ServerUi, prefs: Prefs
     if (state.quickShare) QuickShareCard()
 
     if (state.ftpPort != null || state.sftpPort != null) KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp, padding = 20.dp) {
-        Text("Connecte-toi depuis ton PC", style = KType.section, color = k.ink)
-        Text("Avec FileZilla, WinSCP ou ton explorateur", style = KType.small, color = k.ink3)
+        Text(tr("Connecte-toi depuis ton PC"), style = KType.section, color = k.ink)
+        Text(tr("Avec FileZilla, WinSCP ou ton explorateur"), style = KType.small, color = k.ink3)
         Spacer(Modifier.height(16.dp))
         val host = ip ?: "—"
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.ftpPort?.let { p -> AddressRow("FTP", "$host:$p") { copy("ftp://$host:$p", "Adresse FTP") } }
-            state.sftpPort?.let { p -> AddressRow("SFTP", "$host:$p") { copy("sftp://$host:$p", "Adresse SFTP") } }
+            state.ftpPort?.let { p -> AddressRow("FTP", "$host:$p") { copy("ftp://$host:$p", tr("Adresse FTP")) } }
+            state.sftpPort?.let { p -> AddressRow("SFTP", "$host:$p") { copy("sftp://$host:$p", tr("Adresse SFTP")) } }
         }
         if (state.error != null) {
             Text(state.error, style = KType.small, color = k.dangerInk, modifier = Modifier.padding(top = 12.dp))
@@ -394,30 +396,30 @@ private fun Running(state: be.elbejjati.filezz.app.server.ServerUi, prefs: Prefs
     }
 
     if (state.ftpPort != null || state.sftpPort != null) KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp) {
-        CredentialRow("Utilisateur", prefs.user, onCopy = { copy(prefs.user, "Utilisateur") })
+        CredentialRow(tr("Utilisateur"), prefs.user, onCopy = { copy(prefs.user, tr("Utilisateur")) })
         KDivider(Modifier.padding(start = 20.dp, end = 20.dp))
         CredentialRow(
-            "Mot de passe",
+            tr("Mot de passe"),
             if (showPassword) prefs.password else "•".repeat(prefs.password.length.coerceAtMost(12)),
-            onCopy = { copy(prefs.password, "Mot de passe") },
+            onCopy = { copy(prefs.password, tr("Mot de passe")) },
             reveal = showPassword,
             onReveal = { showPassword = !showPassword },
         )
     }
     if (prefs.anonymous && state.ftpPort != null) {
         Text(
-            "Connexion anonyme FTP active (lecture seule).", style = KType.small, color = k.ink3,
+            tr("Connexion anonyme FTP active (lecture seule)."), style = KType.small, color = k.ink3,
             modifier = Modifier.padding(top = 8.dp, start = 4.dp),
         )
     }
 
     Text(
-        if (state.clients.isEmpty()) "Appareils connectés" else "Appareils connectés · ${state.clients.size}",
+        if (state.clients.isEmpty()) tr("Appareils connectés") else tr("Appareils connectés · %1\$s", state.clients.size),
         style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp),
     )
     Spacer(Modifier.height(10.dp))
     if (state.clients.isEmpty()) {
-        Text("Personne pour l’instant. Les appareils apparaissent ici dès qu’ils se connectent.", style = KType.small, color = k.ink3)
+        Text(tr("Personne pour l’instant. Les appareils apparaissent ici dès qu’ils se connectent."), style = KType.small, color = k.ink3)
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.clients.forEach { c ->
@@ -444,7 +446,7 @@ private fun Running(state: be.elbejjati.filezz.app.server.ServerUi, prefs: Prefs
     }
 
     if (state.events.isNotEmpty()) {
-        Text("Activité récente", style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp))
+        Text(tr("Activité récente"), style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp))
         Spacer(Modifier.height(6.dp))
         state.events.take(12).forEach { e ->
             Row(
@@ -464,7 +466,7 @@ private fun Running(state: be.elbejjati.filezz.app.server.ServerUi, prefs: Prefs
                 Column(Modifier.weight(1f)) {
                     Text(e.name, style = KType.labelStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${if (e.incoming) "Reçu de ${e.address}" else "Envoyé à ${e.address}"} · ${Fmt.size(e.size)} · ${Fmt.ago(e.at, now)}",
+                        "${if (e.incoming) tr("Reçu de %1\$s", e.address) else tr("Envoyé à %1\$s", e.address)} · ${Fmt.size(e.size)} · ${Fmt.ago(e.at, now)}",
                         style = KType.meta, color = k.ink3, maxLines = 1,
                     )
                 }
@@ -499,7 +501,7 @@ private fun AddressRow(tag: String, address: String, onCopy: () -> Unit) {
             Text(tag, style = KType.meta.copy(fontWeight = KType.labelStrong.fontWeight), color = k.accentInk)
         }
         Text(address, style = KType.mono, color = k.ink, modifier = Modifier.weight(1f), maxLines = 1)
-        KIconButton(KIcons.Copy, "Copier l’adresse $tag", onCopy, iconSize = 20.dp)
+        KIconButton(KIcons.Copy, tr("Copier l’adresse %1\$s", tag), onCopy, iconSize = 20.dp)
     }
 }
 
@@ -515,8 +517,8 @@ private fun CredentialRow(label: String, value: String, onCopy: () -> Unit, reve
             Text(value, style = KType.mono, color = k.ink, maxLines = 1)
         }
         if (onReveal != null) {
-            KIconButton(if (reveal == true) KIcons.EyeOff else KIcons.Eye, if (reveal == true) "Masquer" else "Afficher", onReveal, iconSize = 20.dp)
+            KIconButton(if (reveal == true) KIcons.EyeOff else KIcons.Eye, if (reveal == true) tr("Masquer") else tr("Afficher"), onReveal, iconSize = 20.dp)
         }
-        KIconButton(KIcons.Copy, "Copier : $label", onCopy, iconSize = 20.dp)
+        KIconButton(KIcons.Copy, tr("Copier : %1\$s", label), onCopy, iconSize = 20.dp)
     }
 }

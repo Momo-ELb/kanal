@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.components
 
+import be.elbejjati.filezz.app.util.tr
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
@@ -17,7 +19,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 /** QR code (ZXing) dessiné en carrés noirs sur fond blanc, quel que soit le thème, pour rester lisible. */
 @Composable
-fun QrCode(text: String, modifier: Modifier = Modifier, description: String = "QR code de l’adresse") {
+fun QrCode(text: String, modifier: Modifier = Modifier, description: String = tr("QR code de l’adresse")) {
     val matrix = remember(text) {
         runCatching {
             QRCodeWriter().encode(

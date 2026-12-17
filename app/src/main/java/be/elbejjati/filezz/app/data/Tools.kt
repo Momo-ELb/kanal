@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.currentCoroutineContext
@@ -72,7 +74,7 @@ data class DupGroup(val size: Long, val files: List<FileItem>) {
     val wasted: Long get() = size * (files.size - 1)
 }
 
-enum class KeepPolicy(val label: String) { OLDEST("le plus ancien"), NEWEST("le plus récent") }
+enum class KeepPolicy(val label: String) { OLDEST(tr("le plus ancien")), NEWEST(tr("le plus récent")) }
 
 object Duplicates {
     private const val CHUNK = 16 * 1024
@@ -95,7 +97,7 @@ object Duplicates {
             val len = f.length()
             if (len < minSize) continue
             bySize.getOrPut(len) { ArrayList(2) }.add(f)
-            if (++seen % 400 == 0) onProgress("Inventaire", seen, 0)
+            if (++seen % 400 == 0) onProgress(tr("Inventaire"), seen, 0)
         }
         val candidates = bySize.filterValues { it.size > 1 }
         val total = candidates.values.sumOf { it.size }
@@ -111,7 +113,7 @@ object Duplicates {
                 confirmed.forEach { g -> groups += DupGroup(size, g.map { FileItem.of(it, countChildren = false) }) }
             }
             done += files.size
-            onProgress("Comparaison", done, total)
+            onProgress(tr("Comparaison"), done, total)
         }
         return groups.sortedByDescending { it.wasted }
     }
@@ -165,11 +167,11 @@ object Duplicates {
 // ---------------------------------------------------------------------------------------------
 
 enum class JunkKind(val title: String, val description: String) {
-    INSTALLED_APKS("APK déjà installés", "Fichiers d’installation d’apps déjà sur le téléphone"),
-    THUMBNAILS("Miniatures en cache", "Dossiers .thumbnails, recréés au besoin"),
-    EMPTY_FILES("Fichiers vides", "Fichiers de 0 octet"),
-    EMPTY_DIRS("Dossiers vides", "Dossiers sans aucun contenu"),
-    LOGS("Journaux et temporaires", "Fichiers .log et .tmp"),
+    INSTALLED_APKS(tr("APK déjà installés"), tr("Fichiers d’installation d’apps déjà sur le téléphone")),
+    THUMBNAILS(tr("Miniatures en cache"), tr("Dossiers .thumbnails, recréés au besoin")),
+    EMPTY_FILES(tr("Fichiers vides"), tr("Fichiers de 0 octet")),
+    EMPTY_DIRS(tr("Dossiers vides"), tr("Dossiers sans aucun contenu")),
+    LOGS(tr("Journaux et temporaires"), tr("Fichiers .log et .tmp")),
 }
 
 data class JunkGroup(val kind: JunkKind, val files: List<File>, val bytes: Long)

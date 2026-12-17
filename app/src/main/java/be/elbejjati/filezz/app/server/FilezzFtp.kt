@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.server
 
+import be.elbejjati.filezz.app.util.tr
+
 import be.elbejjati.filezz.app.data.ServerConfig
 import org.apache.ftpserver.ConnectionConfigFactory
 import org.apache.ftpserver.DataConnectionConfigurationFactory
@@ -103,7 +105,7 @@ private class FilezzUserManager(private val cfg: ServerConfig) : UserManager {
             is AnonymousAuthentication ->
                 if (cfg.anonymous) return build(ANONYMOUS, false)
         }
-        throw AuthenticationFailedException("Identifiants incorrects")
+        throw AuthenticationFailedException(tr("Identifiants incorrects"))
     }
 
     override fun getAdminName(): String = cfg.user

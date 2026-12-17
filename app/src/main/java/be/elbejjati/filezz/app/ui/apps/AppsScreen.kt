@@ -2,6 +2,8 @@
 
 package be.elbejjati.filezz.app.ui.apps
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -119,29 +121,29 @@ fun AppsScreen(onBack: () -> Unit, vm: AppsViewModel = viewModel()) {
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
             Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 4.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                KIconButton(KIcons.Back, "Fermer la recherche", { vm.setSearching(false) }, tint = k.ink)
+                KIconButton(KIcons.Back, tr("Fermer la recherche"), { vm.setSearching(false) }, tint = k.ink)
                 Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp)).background(k.surface2).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
-                    if (ui.query.isEmpty()) Text("Rechercher une app", style = KType.label, color = k.ink3)
+                    if (ui.query.isEmpty()) Text(tr("Rechercher une app"), style = KType.label, color = k.ink3)
                     BasicTextField(
                         ui.query, vm::setQuery, singleLine = true, textStyle = KType.label.copy(color = k.ink), cursorBrush = SolidColor(k.accent),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Nom de l’app" },
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = tr("Nom de l’app") },
                     )
                 }
             }
         } else {
             val shownSize = ui.all.filter { it.system == (ui.filter == AppFilter.SYSTEM) }.sumOf { it.apkSize }
-            ToolHeader("Apps", if (ui.loading) "Chargement…" else "${ui.userCount} apps · ${Fmt.size(shownSize)}", onBack) {
-                KIconButton(KIcons.Search, "Rechercher une app", { vm.setSearching(true) })
+            ToolHeader(tr("Apps"), if (ui.loading) tr("Chargement…") else tr("%1\$s apps · %2\$s", ui.userCount, Fmt.size(shownSize)), onBack) {
+                KIconButton(KIcons.Search, tr("Rechercher une app"), { vm.setSearching(true) })
             }
         }
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Chip("Par toi · ${ui.userCount}", ui.filter == AppFilter.USER) { vm.setFilter(AppFilter.USER) }
-            Chip("Système · ${ui.systemCount}", ui.filter == AppFilter.SYSTEM) { vm.setFilter(AppFilter.SYSTEM) }
+            Chip(tr("Par toi · %1\$s", ui.userCount), ui.filter == AppFilter.USER) { vm.setFilter(AppFilter.USER) }
+            Chip(tr("Système · %1\$s", ui.systemCount), ui.filter == AppFilter.SYSTEM) { vm.setFilter(AppFilter.SYSTEM) }
             Box {
-                Chip("Tri : ${ui.sort.label}", false) { sortMenu = true }
+                Chip(tr("Tri : %1\$s", ui.sort.label), false) { sortMenu = true }
                 DropdownMenu(sortMenu, { sortMenu = false }, containerColor = k.surface) {
                     AppSort.entries.forEach { s -> DropdownMenuItem(text = { Text(s.label, style = KType.label) }, onClick = { vm.setSort(s); sortMenu = false }) }
                 }
@@ -152,13 +154,13 @@ fun AppsScreen(onBack: () -> Unit, vm: AppsViewModel = viewModel()) {
         } else {
             val shown = ui.shown
             if (shown.isEmpty()) {
-                Text(if (ui.query.isNotBlank()) "Aucune app ne correspond à « ${ui.query} »" else "Aucune app", style = KType.small, color = k.ink3, modifier = Modifier.padding(24.dp))
+                Text(if (ui.query.isNotBlank()) tr("Aucune app ne correspond à « %1\$s »", ui.query) else tr("Aucune app"), style = KType.small, color = k.ink3, modifier = Modifier.padding(24.dp))
             }
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(shown, key = { it.packageName }) { a ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
-                            .clickable(role = Role.Button, onClickLabel = "Actions pour ${a.label}") { selected = a }
+                            .clickable(role = Role.Button, onClickLabel = tr("Actions pour %1\$s", a.label)) { selected = a }
                             .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -167,7 +169,7 @@ fun AppsScreen(onBack: () -> Unit, vm: AppsViewModel = viewModel()) {
                         Column(Modifier.weight(1f)) {
                             Text(a.label, style = KType.body, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                listOfNotNull(a.versionName.takeIf { it.isNotBlank() }?.let { "v$it" }, Fmt.size(a.apkSize), "installée ${Fmt.date(a.installedAt)}").joinToString(" · "),
+                                listOfNotNull(a.versionName.takeIf { it.isNotBlank() }?.let { "v$it" }, Fmt.size(a.apkSize), tr("installée %1\$s", Fmt.date(a.installedAt))).joinToString(" · "),
                                 style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -186,7 +188,7 @@ fun AppsScreen(onBack: () -> Unit, vm: AppsViewModel = viewModel()) {
             onShare = { vm.share(a) },
             onOpen = {
                 context.packageManager.getLaunchIntentForPackage(a.packageName)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    ?: Toast.makeText(context, "Cette app ne s’ouvre pas depuis un lanceur", Toast.LENGTH_SHORT).show()
+                    ?: Toast.makeText(context, tr("Cette app ne s’ouvre pas depuis un lanceur"), Toast.LENGTH_SHORT).show()
             },
             onInfo = {
                 runCatching {
@@ -240,9 +242,9 @@ private fun AppSheet(
                 }
             }
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stat(Fmt.size(a.apkSize), if (a.splits.isEmpty()) "APK" else "APK (${a.splits.size + 1} parties)", Modifier.weight(1f))
-                Stat(Fmt.date(a.installedAt), "Installée", Modifier.weight(1f))
-                Stat(Fmt.date(a.updatedAt), "Mise à jour", Modifier.weight(1f))
+                Stat(Fmt.size(a.apkSize), if (a.splits.isEmpty()) "APK" else tr("APK (%1\$s parties)", a.splits.size + 1), Modifier.weight(1f))
+                Stat(Fmt.date(a.installedAt), tr("Installée"), Modifier.weight(1f))
+                Stat(Fmt.date(a.updatedAt), tr("Mise à jour"), Modifier.weight(1f))
             }
             if (busy != null) {
                 Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -251,13 +253,13 @@ private fun AppSheet(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            SheetAction(KIcons.Download, "Extraire l’APK", "Enregistré dans Download/Filezz") { onExtract() }
-            SheetAction(KIcons.Share, "Partager l’APK", "Envoyer le fichier d’installation") { onShare() }
-            SheetAction(KIcons.External, "Ouvrir l’app", null) { close(onOpen) }
-            SheetAction(KIcons.Info, "Infos de l’app", "Autorisations, stockage, notifications") { close(onInfo) }
+            SheetAction(KIcons.Download, tr("Extraire l’APK"), tr("Enregistré dans Download/Filezz")) { onExtract() }
+            SheetAction(KIcons.Share, tr("Partager l’APK"), tr("Envoyer le fichier d’installation")) { onShare() }
+            SheetAction(KIcons.External, tr("Ouvrir l’app"), null) { close(onOpen) }
+            SheetAction(KIcons.Info, tr("Infos de l’app"), tr("Autorisations, stockage, notifications")) { close(onInfo) }
             if (onUninstall != null) {
                 KDivider(Modifier.padding(vertical = 4.dp))
-                SheetAction(KIcons.Uninstall, "Désinstaller", "Android te demande de confirmer", danger = true) { onUninstall() }
+                SheetAction(KIcons.Uninstall, tr("Désinstaller"), tr("Android te demande de confirmer"), danger = true) { onUninstall() }
             }
         }
     }

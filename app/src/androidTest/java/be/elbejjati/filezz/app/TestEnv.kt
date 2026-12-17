@@ -26,6 +26,8 @@ object TestEnv {
 
     /** « Accès à tous les fichiers » et notifications, comme si l'utilisateur les avait acceptés. */
     fun grantPermissions() {
+        // Les tests trouvent les éléments par leurs textes français : Filezz tourne en français quelle que soit la langue de l'émulateur.
+        be.elbejjati.filezz.app.data.Prefs(InstrumentationRegistry.getInstrumentation().targetContext).language = "fr"
         shell("appops set --user 0 $PKG MANAGE_EXTERNAL_STORAGE allow")
         shell("pm grant $PKG android.permission.POST_NOTIFICATIONS")
         shell("pm grant $PKG android.permission.READ_EXTERNAL_STORAGE")

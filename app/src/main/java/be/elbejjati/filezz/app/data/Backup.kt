@@ -1,5 +1,8 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -143,7 +146,7 @@ class BackupRunner(
 
     suspend fun run(onProgress: (BackupProgress) -> Unit = {}): BackupRun {
         val ctx = currentCoroutineContext()
-        if (!reachable()) return record(BackupRun(now(), BackupOutcome.UNREACHABLE, left = candidates().size, message = "Destination injoignable"))
+        if (!reachable()) return record(BackupRun(now(), BackupOutcome.UNREACHABLE, left = candidates().size, message = tr("Destination injoignable")))
         val todo = candidates()
         var sent = 0
         var bytes = 0L
@@ -191,7 +194,7 @@ class BackupRunner(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (!reachable()) return record(result(BackupOutcome.UNREACHABLE, "Destination injoignable"))
+                    if (!reachable()) return record(result(BackupOutcome.UNREACHABLE, tr("Destination injoignable")))
                     failed++
                     consecutive++
                     lastError = e
@@ -199,11 +202,11 @@ class BackupRunner(
                 }
             }
             return record(
-                if (failed > 0) result(BackupOutcome.ERROR, "${if (failed > 1) "$failed fichiers" else "1 fichier"} non envoyé${if (failed > 1) "s" else ""} : ${lastError?.let { Remotes.describe(it) }}")
+                if (failed > 0) result(BackupOutcome.ERROR, tr("%1\$s non envoyé%2\$s : %3\$s", trn(failed, tr("1 fichier"), tr("%1\$s fichiers", failed)), if (failed > 1) "s" else "", lastError?.let { Remotes.describe(it) }))
                 else result(BackupOutcome.OK),
             )
         } catch (e: CancellationException) {
-            record(result(BackupOutcome.CANCELLED, "Interrompue"))
+            record(result(BackupOutcome.CANCELLED, tr("Interrompue")))
             throw e
         } catch (e: Exception) {
             return record(result(if (reachable()) BackupOutcome.ERROR else BackupOutcome.UNREACHABLE, Remotes.describe(e)))
@@ -227,7 +230,7 @@ class BackupRunner(
             cur = RemotePaths.join(cur, p)
             if (cur in ok) continue
             val st = fs.stat(cur)
-            if (st == null) fs.mkdir(cur) else if (!st.isDir) throw IOException("« $cur » n’est pas un dossier")
+            if (st == null) fs.mkdir(cur) else if (!st.isDir) throw IOException(tr("« %1\$s » n’est pas un dossier", cur))
             ok += cur
         }
     }

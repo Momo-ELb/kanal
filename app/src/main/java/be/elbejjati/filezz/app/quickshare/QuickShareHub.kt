@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.quickshare
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -151,7 +153,7 @@ object QuickShareHub {
             if (isUrl && text != null) {
                 val open = Intent(Intent.ACTION_VIEW, Uri.parse(text)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 if (open.resolveActivity(app.packageManager) != null && runCatching { app.startActivity(open) }.isSuccess) return
-                Intents.toast(app, "Lien reçu de $sender : $text", long = true)
+                Intents.toast(app, tr("Lien reçu de %1\$s : %2\$s", sender, text), long = true)
                 return
             }
             LinkHub.announceReceived(files.size, FOLDER, inbox(), sender)
@@ -162,19 +164,19 @@ object QuickShareHub {
             if (_request.value?.id == id) _request.value = null
             if (_progress.value?.id == id) _progress.value = null
             runCatching { NotificationManagerCompat.from(app).cancel(NOTIF_REQUEST) }
-            if (reason != "Refusé" && sender != null) Intents.toast(app, "Quick Share : $reason")
+            if (reason != tr("Refusé") && sender != null) Intents.toast(app, tr("Quick Share : %1\$s", reason))
         }
     }
 
     private fun describe(r: QuickShareReceiver.Request): String = when {
-        r.text != null -> if (r.isUrl) "un lien" else "un texte"
+        r.text != null -> if (r.isUrl) tr("un lien") else tr("un texte")
         r.files.size == 1 -> "« ${r.files[0].name} »"
-        r.files.all { it.mime.startsWith("image/") } -> "${r.files.size} photos"
-        r.files.all { it.mime.startsWith("video/") } -> "${r.files.size} vidéos"
-        else -> "${r.files.size} fichiers"
+        r.files.all { it.mime.startsWith("image/") } -> tr("%1\$s photos", r.files.size)
+        r.files.all { it.mime.startsWith("video/") } -> tr("%1\$s vidéos", r.files.size)
+        else -> tr("%1\$s fichiers", r.files.size)
     }
 
-    fun title(r: QuickShareReceiver.Request) = "« ${r.sender} » veut t’envoyer ${describe(r)}"
+    fun title(r: QuickShareReceiver.Request) = tr("« %1\$s » veut t’envoyer %2\$s", r.sender, describe(r))
 
     private fun notifyRequest(r: QuickShareReceiver.Request) {
         fun action(accept: Boolean, code: Int) = PendingIntent.getService(
@@ -190,14 +192,14 @@ object QuickShareHub {
         val n = NotificationCompat.Builder(app, FilezzApp.CHANNEL_RECEIVED)
             .setSmallIcon(R.drawable.ic_stat_filezz)
             .setContentTitle(title(r))
-            .setContentText("Quick Share · code ${r.pin}")
+            .setContentText(tr("Quick Share · code %1\$s", r.pin))
             .setColor(ContextCompat.getColor(app, R.color.filezz_accent))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setContentIntent(open)
             .setAutoCancel(true)
-            .addAction(0, "Refuser", action(false, 11))
-            .addAction(0, "Accepter", action(true, 12))
+            .addAction(0, tr("Refuser"), action(false, 11))
+            .addAction(0, tr("Accepter"), action(true, 12))
             .build()
         if (NotificationManagerCompat.from(app).areNotificationsEnabled()) {
             runCatching { NotificationManagerCompat.from(app).notify(NOTIF_REQUEST, n) }

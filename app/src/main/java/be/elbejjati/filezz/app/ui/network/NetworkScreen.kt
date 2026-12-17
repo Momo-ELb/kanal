@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.network
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -110,8 +112,8 @@ fun NetworkScreen(
     BackHandler(onBack = onBack)
 
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding()) {
-        ToolHeader("Connexions", "SMB, FTP, SFTP et WebDAV (Nextcloud)", onBack) {
-            KIconButton(KIcons.Refresh, "Actualiser", vm::refresh)
+        ToolHeader(tr("Connexions"), tr("SMB, FTP, SFTP et WebDAV (Nextcloud)"), onBack) {
+            KIconButton(KIcons.Refresh, tr("Actualiser"), vm::refresh)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             KCard(Modifier.padding(top = 8.dp).fillMaxWidth(), padding = 16.dp) {
@@ -123,11 +125,11 @@ fun NetworkScreen(
                     ) { Icon(KIcons.Wifi, null, tint = if (online) k.okInk else k.ink3, modifier = Modifier.size(20.dp)) }
                     Column {
                         Text(
-                            if (online) "Connecté au réseau local" else "Pas de réseau local",
+                            if (online) tr("Connecté au réseau local") else tr("Pas de réseau local"),
                             style = KType.labelStrong, color = k.ink,
                         )
                         Text(
-                            ui.ip?.let { "Adresse IP : $it" } ?: "Connecte-toi au Wi-Fi pour voir tes partages",
+                            ui.ip?.let { tr("Adresse IP : %1\$s", it) } ?: tr("Connecte-toi au Wi-Fi pour voir tes partages"),
                             style = KType.meta, color = k.ink3,
                         )
                     }
@@ -136,13 +138,13 @@ fun NetworkScreen(
 
             // Filezz Link : les autres Filezz du Wi-Fi (TV, téléphone, tablette).
             Row(Modifier.padding(top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Appareils Filezz à proximité", style = KType.section, color = k.ink, modifier = Modifier.weight(1f))
-                Text("même Wi-Fi", style = KType.small, color = k.ink3)
+                Text(tr("Appareils Filezz à proximité"), style = KType.section, color = k.ink, modifier = Modifier.weight(1f))
+                Text(tr("même Wi-Fi"), style = KType.small, color = k.ink3)
             }
             val peers = vm.newPeers(ui)
             if (peers.isEmpty()) {
                 Text(
-                    "Démarre le serveur dans Filezz sur l’autre appareil (onglet Transfert) : il apparaît ici.",
+                    tr("Démarre le serveur dans Filezz sur l’autre appareil (onglet Transfert) : il apparaît ici."),
                     style = KType.small, color = k.ink3,
                 )
             } else {
@@ -154,14 +156,14 @@ fun NetworkScreen(
                 }
             }
             Text(
-                "Ajouter un appareil Filezz par son adresse",
+                tr("Ajouter un appareil Filezz par son adresse"),
                 style = KType.labelStrong, color = k.accentInk,
                 modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { addressDialog = true }
                     .padding(vertical = 10.dp, horizontal = 2.dp),
             )
 
             if (ui.conns.isNotEmpty()) {
-                Text("Mes connexions", style = KType.section, color = k.ink, modifier = Modifier.padding(top = 16.dp, bottom = 12.dp))
+                Text(tr("Mes connexions"), style = KType.section, color = k.ink, modifier = Modifier.padding(top = 16.dp, bottom = 12.dp))
                 KCard(Modifier.fillMaxWidth()) {
                     ui.conns.forEachIndexed { i, c ->
                         if (i > 0) KDivider(Modifier.padding(horizontal = 16.dp))
@@ -176,20 +178,20 @@ fun NetworkScreen(
             }
 
             Row(Modifier.padding(top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Trouvés sur le Wi-Fi", style = KType.section, color = k.ink, modifier = Modifier.weight(1f))
+                Text(tr("Trouvés sur le Wi-Fi"), style = KType.section, color = k.ink, modifier = Modifier.weight(1f))
                 if (ui.scanning) {
                     CircularProgressIndicator(color = k.accent, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Recherche…", style = KType.small, color = k.ink3)
+                    Text(tr("Recherche…"), style = KType.small, color = k.ink3)
                 }
             }
             val hosts = vm.newHosts(ui)
             if (hosts.isEmpty()) {
                 Text(
                     when {
-                        ui.ip == null -> "La recherche démarre dès que tu es sur un Wi-Fi."
-                        ui.scanning -> "Filezz cherche les appareils qui partagent des dossiers…"
-                        else -> "Aucun autre appareil ne partage de dossiers (SMB) sur ce réseau."
+                        ui.ip == null -> tr("La recherche démarre dès que tu es sur un Wi-Fi.")
+                        ui.scanning -> tr("Filezz cherche les appareils qui partagent des dossiers…")
+                        else -> tr("Aucun autre appareil ne partage de dossiers (SMB) sur ce réseau.")
                     },
                     style = KType.small, color = k.ink3,
                 )
@@ -211,10 +213,10 @@ fun NetworkScreen(
             ) {
                 Icon(KIcons.Plus, null, tint = k.accentInk, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Ajouter une connexion", style = KType.bodyStrong, color = k.accentInk)
+                Text(tr("Ajouter une connexion"), style = KType.bodyStrong, color = k.accentInk)
             }
             Text(
-                "FTP et SFTP : NAS, VPS, Raspberry Pi. WebDAV : Nextcloud, ownCloud, Synology.",
+                tr("FTP et SFTP : NAS, VPS, Raspberry Pi. WebDAV : Nextcloud, ownCloud, Synology."),
                 style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 10.dp),
             )
         }
@@ -233,7 +235,7 @@ internal fun connIcon(type: ConnType, kind: String = ""): ImageVector = when (ty
 private fun ConnRow(c: ConnRef, status: ServerStatus?, onOpen: () -> Unit, onEdit: () -> Unit) {
     val k = K.c
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(role = Role.Button, onClickLabel = "Ouvrir ${c.label}", onClick = onOpen)
+        Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(role = Role.Button, onClickLabel = tr("Ouvrir %1\$s", c.label), onClick = onOpen)
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -254,11 +256,11 @@ private fun ConnRow(c: ConnRef, status: ServerStatus?, onOpen: () -> Unit, onEdi
                 when (status) {
                     is ServerStatus.Online -> Text(status.summary, style = KType.meta, color = k.okInk, maxLines = 1)
                     is ServerStatus.Offline -> Text(status.reason, style = KType.meta, color = k.dangerInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    else -> Text("Connexion…", style = KType.meta, color = k.ink3)
+                    else -> Text(tr("Connexion…"), style = KType.meta, color = k.ink3)
                 }
             }
         }
-        KIconButton(KIcons.Edit, "Modifier ${c.label}", onEdit, tint = k.ink3, iconSize = 20.dp)
+        KIconButton(KIcons.Edit, tr("Modifier %1\$s", c.label), onEdit, tint = k.ink3, iconSize = 20.dp)
     }
 }
 
@@ -279,12 +281,12 @@ private fun PeerRow(p: be.elbejjati.filezz.app.data.LinkPeer, onPair: () -> Unit
         }
         Row(
             Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(k.accentSoft)
-                .clickable(role = Role.Button, onClickLabel = "Appairer ${p.name}", onClick = onPair).padding(horizontal = 12.dp),
+                .clickable(role = Role.Button, onClickLabel = tr("Appairer %1\$s", p.name), onClick = onPair).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(KIcons.Link, null, tint = k.accentInk, modifier = Modifier.size(16.dp))
-            Text("Appairer", style = KType.smallStrong, color = k.accentInk)
+            Text(tr("Appairer"), style = KType.smallStrong, color = k.accentInk)
         }
     }
 }
@@ -298,7 +300,7 @@ private fun PairCodeForm(peer: be.elbejjati.filezz.app.data.LinkPeer, pairing: B
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding().imePadding()) {
-        ToolHeader("Appairer « ${peer.name} »", "${be.elbejjati.filezz.app.server.LinkIdentity.label(peer.kind)} · ${peer.host}", onBack)
+        ToolHeader(tr("Appairer « %1\$s »", peer.name), "${be.elbejjati.filezz.app.server.LinkIdentity.label(peer.kind)} · ${peer.host}", onBack)
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -307,15 +309,15 @@ private fun PairCodeForm(peer: be.elbejjati.filezz.app.data.LinkPeer, pairing: B
             Box(Modifier.size(88.dp).clip(RoundedCornerShape(28.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
                 Icon(connIcon(ConnType.FILEZZ, peer.kind), null, tint = k.accent, modifier = Modifier.size(44.dp))
             }
-            Text("Tape le code affiché sur ${if (peer.kind == be.elbejjati.filezz.app.server.LinkIdentity.TV) "la TV" else "l’appareil"}", style = KType.title, color = k.ink)
+            Text(tr("Tape le code affiché sur %1\$s", if (peer.kind == be.elbejjati.filezz.app.server.LinkIdentity.TV) tr("la TV") else tr("l’appareil")), style = KType.title, color = k.ink)
             Text(
-                "Sur ${peer.name} : Transfert › Appairer un appareil. Le code change toutes les 5 minutes.",
+                tr("Sur %1\$s : Transfert › Appairer un appareil. Le code change toutes les 5 minutes.", peer.name),
                 style = KType.text, color = k.ink2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             OutlinedTextField(
                 value = code,
                 onValueChange = { v -> code = v.filter(Char::isDigit).take(6); if (code.length == 6 && !pairing) onPair(code) },
-                label = { Text("Code à 6 chiffres", style = KType.small) },
+                label = { Text(tr("Code à 6 chiffres"), style = KType.small) },
                 singleLine = true,
                 textStyle = KType.mono.copy(color = k.ink, fontSize = 28.sp, letterSpacing = 8.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
@@ -332,11 +334,11 @@ private fun PairCodeForm(peer: be.elbejjati.filezz.app.data.LinkPeer, pairing: B
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(KIcons.Lock, null, tint = k.ink2, modifier = Modifier.size(18.dp))
-                Text("Une seule fois : ensuite, les deux appareils se reconnaissent tout seuls.", style = KType.small, color = k.ink2)
+                Text(tr("Une seule fois : ensuite, les deux appareils se reconnaissent tout seuls."), style = KType.small, color = k.ink2)
             }
         }
         Row(Modifier.fillMaxWidth().background(k.surface).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
-            PrimaryButton(if (pairing) "Appairage…" else "Appairer", { onPair(code) }, modifier = Modifier.fillMaxWidth(), enabled = code.length == 6 && !pairing)
+            PrimaryButton(if (pairing) tr("Appairage…") else tr("Appairer"), { onPair(code) }, modifier = Modifier.fillMaxWidth(), enabled = code.length == 6 && !pairing)
         }
     }
 }
@@ -348,20 +350,20 @@ private fun AddressDialog(lookingUp: Boolean, error: String?, onDismiss: () -> U
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = k.surface,
-        title = { Text("Appareil Filezz par son adresse", style = KType.title, color = k.ink) },
+        title = { Text(tr("Appareil Filezz par son adresse"), style = KType.title, color = k.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("L’adresse est affichée sur l’autre appareil, onglet Transfert (ligne WEB).", style = KType.small, color = k.ink2)
-                FormField("Adresse de l’appareil", address, { address = it.trim() }, hint = "Ex. 192.168.1.50 ou 192.168.1.50:8080", keyboard = KeyboardType.Uri)
+                Text(tr("L’adresse est affichée sur l’autre appareil, onglet Transfert (ligne WEB)."), style = KType.small, color = k.ink2)
+                FormField(tr("Adresse de l’appareil"), address, { address = it.trim() }, hint = tr("Ex. 192.168.1.50 ou 192.168.1.50:8080"), keyboard = KeyboardType.Uri)
                 if (error != null) Text(error, style = KType.small, color = k.dangerInk)
             }
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = { onLookup(address) }, enabled = address.isNotBlank() && !lookingUp) {
-                Text(if (lookingUp) "Recherche…" else "Continuer", style = KType.labelStrong, color = k.accentInk)
+                Text(if (lookingUp) tr("Recherche…") else tr("Continuer"), style = KType.labelStrong, color = k.accentInk)
             }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr("Annuler"), style = KType.label, color = k.ink2) } },
     )
 }
 
@@ -382,12 +384,12 @@ private fun FoundRow(h: LanScanner.Host, onAdd: () -> Unit) {
         }
         Row(
             Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(k.accentSoft)
-                .clickable(role = Role.Button, onClickLabel = "Ajouter ${h.name ?: h.ip}", onClick = onAdd).padding(horizontal = 12.dp),
+                .clickable(role = Role.Button, onClickLabel = tr("Ajouter %1\$s", h.name ?: h.ip), onClick = onAdd).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(KIcons.Plus, null, tint = k.accentInk, modifier = Modifier.size(16.dp))
-            Text("Ajouter", style = KType.smallStrong, color = k.accentInk)
+            Text(tr("Ajouter"), style = KType.smallStrong, color = k.accentInk)
         }
     }
 }
@@ -414,12 +416,12 @@ private fun ConnForm(
     val t = d.type
 
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding().imePadding()) {
-        ToolHeader(if (isNew) "Ajouter une connexion" else "Modifier la connexion", t.label + when (t) {
-            ConnType.SMB -> " · partage Windows, macOS, NAS"
-            ConnType.FTP -> " · NAS, hébergeur, autre téléphone"
-            ConnType.SFTP -> " · via SSH, chiffré"
-            ConnType.WEBDAV -> " · Nextcloud, ownCloud, Synology"
-            ConnType.FILEZZ -> " · appareil Filezz"
+        ToolHeader(if (isNew) tr("Ajouter une connexion") else tr("Modifier la connexion"), t.label + when (t) {
+            ConnType.SMB -> tr(" · partage Windows, macOS, NAS")
+            ConnType.FTP -> tr(" · NAS, hébergeur, autre téléphone")
+            ConnType.SFTP -> tr(" · via SSH, chiffré")
+            ConnType.WEBDAV -> tr(" · Nextcloud, ownCloud, Synology")
+            ConnType.FILEZZ -> tr(" · appareil Filezz")
         }, onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -434,7 +436,7 @@ private fun ConnForm(
                             Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp))
                                 .background(if (on) k.surface else k.surface2)
                                 .semantics { selected = on }
-                                .clickable(role = Role.RadioButton, onClickLabel = "Type ${type.label}") {
+                                .clickable(role = Role.RadioButton, onClickLabel = tr("Type %1\$s", type.label)) {
                                     edit(d.copy(type = type, secure = type == ConnType.WEBDAV, port = ""))
                                 },
                             contentAlignment = Alignment.Center,
@@ -446,71 +448,71 @@ private fun ConnForm(
             }
             if (t == ConnType.WEBDAV) {
                 FormField(
-                    "Adresse", d.host, { edit(d.copy(host = it)) },
-                    hint = "Ex. cloud.exemple.be ou l’adresse WebDAV complète de Nextcloud", keyboard = KeyboardType.Uri,
+                    tr("Adresse"), d.host, { edit(d.copy(host = it)) },
+                    hint = tr("Ex. cloud.exemple.be ou l’adresse WebDAV complète de Nextcloud"), keyboard = KeyboardType.Uri,
                 )
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.weight(1f)) {
                         FormField(
-                            "Adresse", d.host, { edit(d.copy(host = it)) },
-                            hint = if (t == ConnType.SMB) "Adresse IP ou nom, ex. NAS-MAISON" else "Adresse IP ou nom",
+                            tr("Adresse"), d.host, { edit(d.copy(host = it)) },
+                            hint = if (t == ConnType.SMB) tr("Adresse IP ou nom, ex. NAS-MAISON") else tr("Adresse IP ou nom"),
                             keyboard = KeyboardType.Uri,
                         )
                     }
                     if (t != ConnType.SMB) {
                         Box(Modifier.width(104.dp)) {
-                            FormField("Port", d.port, { v -> edit(d.copy(port = v.filter(Char::isDigit).take(5))) }, hint = d.defaultPort.toString(), keyboard = KeyboardType.Number)
+                            FormField(tr("Port"), d.port, { v -> edit(d.copy(port = v.filter(Char::isDigit).take(5))) }, hint = d.defaultPort.toString(), keyboard = KeyboardType.Number)
                         }
                     }
                 }
             }
-            FormField("Nom affiché", d.label, { edit(d.copy(label = it)) }, hint = "Facultatif", keyboard = KeyboardType.Text)
+            FormField(tr("Nom affiché"), d.label, { edit(d.copy(label = it)) }, hint = tr("Facultatif"), keyboard = KeyboardType.Text)
             FormField(
-                "Utilisateur", d.user, { edit(d.copy(user = it)) }, enabled = !(t == ConnType.SMB && d.guest), keyboard = KeyboardType.Ascii,
-                hint = if (t == ConnType.FTP) "Vide : connexion anonyme" else null,
+                tr("Utilisateur"), d.user, { edit(d.copy(user = it)) }, enabled = !(t == ConnType.SMB && d.guest), keyboard = KeyboardType.Ascii,
+                hint = if (t == ConnType.FTP) tr("Vide : connexion anonyme") else null,
             )
             FormField(
-                "Mot de passe", d.password, { edit(d.copy(password = it)) }, enabled = !(t == ConnType.SMB && d.guest),
+                tr("Mot de passe"), d.password, { edit(d.copy(password = it)) }, enabled = !(t == ConnType.SMB && d.guest),
                 hidden = !showPassword, keyboard = KeyboardType.Password,
-                hint = if (t == ConnType.WEBDAV) "Nextcloud : de préférence un mot de passe d’application" else null,
+                hint = if (t == ConnType.WEBDAV) tr("Nextcloud : de préférence un mot de passe d’application") else null,
                 trailing = {
                     KIconButton(
                         if (showPassword) KIcons.EyeOff else KIcons.Eye,
-                        if (showPassword) "Masquer le mot de passe" else "Afficher le mot de passe",
+                        if (showPassword) tr("Masquer le mot de passe") else tr("Afficher le mot de passe"),
                         { showPassword = !showPassword }, tint = k.ink3, iconSize = 20.dp,
                     )
                 },
             )
             if (t == ConnType.SMB) {
-                FormField("Domaine (facultatif)", d.domain, { edit(d.copy(domain = it)) }, enabled = !d.guest, keyboard = KeyboardType.Ascii)
-                SwitchCard("Connexion invité", "Sans identifiant, si le partage l’autorise", d.guest) { edit(d.copy(guest = it)) }
+                FormField(tr("Domaine (facultatif)"), d.domain, { edit(d.copy(domain = it)) }, enabled = !d.guest, keyboard = KeyboardType.Ascii)
+                SwitchCard(tr("Connexion invité"), tr("Sans identifiant, si le partage l’autorise"), d.guest) { edit(d.copy(guest = it)) }
                 Text(
-                    "SMB 2 et 3 : compatible Windows 10 et 11, macOS et la plupart des NAS (Synology, QNAP).",
+                    tr("SMB 2 et 3 : compatible Windows 10 et 11, macOS et la plupart des NAS (Synology, QNAP)."),
                     style = KType.small, color = k.ink3,
                 )
             } else {
                 FormField(
-                    "Dossier de départ", d.path, { edit(d.copy(path = it)) },
+                    tr("Dossier de départ"), d.path, { edit(d.copy(path = it)) },
                     hint = when (t) {
-                        ConnType.SFTP -> "Vide : dossier personnel. Ex. /srv/partage"
-                        ConnType.WEBDAV -> "Vide : la racine de l’adresse"
-                        else -> "Vide : dossier d’accueil du serveur"
+                        ConnType.SFTP -> tr("Vide : dossier personnel. Ex. /srv/partage")
+                        ConnType.WEBDAV -> tr("Vide : la racine de l’adresse")
+                        else -> tr("Vide : dossier d’accueil du serveur")
                     },
                     keyboard = KeyboardType.Uri,
                 )
                 when (t) {
-                    ConnType.FTP -> SwitchCard("Connexion chiffrée (FTPS)", "TLS explicite, si le serveur le propose", d.secure) { edit(d.copy(secure = it, port = d.port)) }
-                    ConnType.WEBDAV -> SwitchCard("Connexion chiffrée (HTTPS)", "Recommandé : indispensable hors de ton réseau", d.secure) { edit(d.copy(secure = it)) }
+                    ConnType.FTP -> SwitchCard(tr("Connexion chiffrée (FTPS)"), tr("TLS explicite, si le serveur le propose"), d.secure) { edit(d.copy(secure = it, port = d.port)) }
+                    ConnType.WEBDAV -> SwitchCard(tr("Connexion chiffrée (HTTPS)"), tr("Recommandé : indispensable hors de ton réseau"), d.secure) { edit(d.copy(secure = it)) }
                     ConnType.SFTP -> if (d.hostKey.isNotBlank()) {
                         KCard(Modifier.fillMaxWidth(), padding = 16.dp) {
-                            Text("Clé du serveur enregistrée", style = KType.labelStrong, color = k.ink)
+                            Text(tr("Clé du serveur enregistrée"), style = KType.labelStrong, color = k.ink)
                             Text(d.hostKey, style = KType.mono, color = k.ink2, modifier = Modifier.padding(top = 4.dp))
-                            Text("Filezz refuse la connexion si cette clé change.", style = KType.meta, color = k.ink3, modifier = Modifier.padding(top = 4.dp))
+                            Text(tr("Filezz refuse la connexion si cette clé change."), style = KType.meta, color = k.ink3, modifier = Modifier.padding(top = 4.dp))
                         }
                     } else {
                         Text(
-                            "La clé du serveur est enregistrée à la première connexion, puis vérifiée à chaque fois.",
+                            tr("La clé du serveur est enregistrée à la première connexion, puis vérifiée à chaque fois."),
                             style = KType.small, color = k.ink3,
                         )
                     }
@@ -525,7 +527,7 @@ private fun ConnForm(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (test == null) {
                             CircularProgressIndicator(color = k.accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                            Text("Connexion en cours…", style = KType.label, color = k.ink2)
+                            Text(tr("Connexion en cours…"), style = KType.label, color = k.ink2)
                         } else {
                             Icon(if (test.ok) KIcons.Check else KIcons.Close, null, tint = if (test.ok) k.okInk else k.dangerInk, modifier = Modifier.size(18.dp))
                             Text(test.text, style = KType.label, color = if (test.ok) k.okInk else k.dangerInk)
@@ -534,19 +536,19 @@ private fun ConnForm(
                     val key = test?.hostKey
                     if (t == ConnType.SFTP && key != null && (d.hostKey.isBlank() || test.keyChanged)) {
                         Text(
-                            (if (test.keyChanged) "Nouvelle clé : " else "Clé du serveur : ") + key,
+                            (if (test.keyChanged) tr("Nouvelle clé : ") else tr("Clé du serveur : ")) + key,
                             style = KType.mono, color = k.ink2, modifier = Modifier.padding(top = 8.dp),
                         )
                         if (test.keyChanged) {
                             Text(
-                                "Si tu as réinstallé le serveur, tu peux faire confiance à la nouvelle clé. Sinon, quelqu’un s’intercale peut-être.",
+                                tr("Si tu as réinstallé le serveur, tu peux faire confiance à la nouvelle clé. Sinon, quelqu’un s’intercale peut-être."),
                                 style = KType.meta, color = k.dangerInk, modifier = Modifier.padding(top = 4.dp),
                             )
                             Row(
                                 Modifier.padding(top = 8.dp).height(36.dp).clip(RoundedCornerShape(18.dp)).background(k.surface)
                                     .clickable(role = Role.Button) { d = d.copy(hostKey = key); onTest(d.copy(hostKey = key)) }.padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                            ) { Text("Faire confiance à la nouvelle clé", style = KType.labelStrong, color = k.dangerInk) }
+                            ) { Text(tr("Faire confiance à la nouvelle clé"), style = KType.labelStrong, color = k.dangerInk) }
                         }
                     }
                 }
@@ -559,7 +561,7 @@ private fun ConnForm(
                 ) {
                     Icon(KIcons.Trash, null, tint = k.dangerInk, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Retirer cette connexion", style = KType.labelStrong, color = k.dangerInk)
+                    Text(tr("Retirer cette connexion"), style = KType.labelStrong, color = k.dangerInk)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -575,9 +577,9 @@ private fun ConnForm(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Tester", style = KType.bodyStrong, color = if (valid) k.ink else k.ink3)
+                Text(tr("Tester"), style = KType.bodyStrong, color = if (valid) k.ink else k.ink3)
             }
-            PrimaryButton("Enregistrer", { onSave(d) }, modifier = Modifier.weight(1.4f), enabled = valid && !testing)
+            PrimaryButton(tr("Enregistrer"), { onSave(d) }, modifier = Modifier.weight(1.4f), enabled = valid && !testing)
         }
     }
 }

@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.viewer
 
+import be.elbejjati.filezz.app.util.tr
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -102,17 +104,17 @@ fun ImageViewer(images: List<File>, start: File, onBack: () -> Unit) {
                 Modifier.fillMaxWidth().background(Scrim).statusBarsPadding().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DarkIconButton(KIcons.Back, "Retour", onBack)
+                DarkIconButton(KIcons.Back, tr("Retour"), onBack)
                 Column(Modifier.weight(1f)) {
                     Text(current?.name ?: "", style = KType.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (current != null) {
                         Text(
-                            "${pager.currentPage + 1} sur ${list.size} · ${Fmt.size(current.length())} · ${Fmt.date(current.lastModified())}",
+                            tr("%1\$s sur %2\$s · %3\$s · %4\$s", pager.currentPage + 1, list.size, Fmt.size(current.length()), Fmt.date(current.lastModified())),
                             style = KType.meta, color = OnDark2, maxLines = 1,
                         )
                     }
                 }
-                if (list.size > 1) DarkIconButton(KIcons.Slides, if (slideshow) "Arrêter le diaporama" else "Diaporama", { slideshow = !slideshow })
+                if (list.size > 1) DarkIconButton(KIcons.Slides, if (slideshow) tr("Arrêter le diaporama") else tr("Diaporama"), { slideshow = !slideshow })
             }
         }
 
@@ -121,21 +123,21 @@ fun ImageViewer(images: List<File>, start: File, onBack: () -> Unit) {
                 Modifier.fillMaxWidth().background(Scrim).navigationBarsPadding().padding(vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
             ) {
-                BottomAction(KIcons.Share, "Partager") { current?.let { Intents.share(context, listOf(it)) } }
-                BottomAction(KIcons.External, "Ouvrir avec") { current?.let { Intents.open(context, it, chooser = true) } }
-                BottomAction(KIcons.Info, "Détails") { current?.let { details = FileItem.of(it) } }
-                BottomAction(KIcons.Trash, "Supprimer") {
+                BottomAction(KIcons.Share, tr("Partager")) { current?.let { Intents.share(context, listOf(it)) } }
+                BottomAction(KIcons.External, tr("Ouvrir avec")) { current?.let { Intents.open(context, it, chooser = true) } }
+                BottomAction(KIcons.Info, tr("Détails")) { current?.let { details = FileItem.of(it) } }
+                BottomAction(KIcons.Trash, tr("Supprimer")) {
                     val f = current ?: return@BottomAction
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) {
                             DeviceTrash.get(context).moveToTrash(listOf(f)).isNotEmpty().also { MediaScan.scan(context, listOf(f.absolutePath)) }
                         }
                         if (ok) {
-                            Intents.toast(context, "« ${f.name} » mis à la corbeille")
+                            Intents.toast(context, tr("« %1\$s » mis à la corbeille", f.name))
                             list.remove(f)
                             if (list.isEmpty()) onBack()
                         } else {
-                            Intents.toast(context, "Impossible de supprimer « ${f.name} »")
+                            Intents.toast(context, tr("Impossible de supprimer « %1\$s »", f.name))
                         }
                     }
                 }

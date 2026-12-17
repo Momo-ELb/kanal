@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.data
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.webkit.MimeTypeMap
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -9,7 +11,7 @@ import java.util.Locale
 
 enum class Kind { DIR, IMAGE, VIDEO, AUDIO, DOC, APK, ARCHIVE, OTHER }
 
-enum class SortBy(val label: String) { NAME("Nom"), DATE("Date"), SIZE("Taille"), TYPE("Type") }
+enum class SortBy(val label: String) { NAME(tr("Nom")), DATE(tr("Date")), SIZE(tr("Taille")), TYPE(tr("Type")) }
 
 /** D'où vient un élément : stockage du téléphone, intérieur d'une archive, ou partage SMB. */
 /** D'où vient un élément : le téléphone, l'intérieur d'une archive, ou une connexion (SMB, FTP, SFTP, WebDAV). */
@@ -78,9 +80,9 @@ object Kinds {
     }
 
     fun label(kind: Kind, ext: String): String = when (kind) {
-        Kind.DIR -> "Dossier"
-        Kind.APK -> "Application Android"
-        else -> if (ext.isNotEmpty()) ext.uppercase(Locale.ROOT) else "Fichier"
+        Kind.DIR -> tr("Dossier")
+        Kind.APK -> tr("Application Android")
+        else -> if (ext.isNotEmpty()) ext.uppercase(Locale.ROOT) else tr("Fichier")
     }
 }
 
@@ -145,7 +147,7 @@ object FileOps {
     ): Int {
         for (src in sources) {
             if (src.isDirectory && isInside(destDir, src)) {
-                throw IOException("Impossible de copier « ${src.name} » dans lui-même")
+                throw IOException(tr("Impossible de copier « %1\$s » dans lui-même", src.name))
             }
         }
         val total = totalSize(sources).coerceAtLeast(1L)
@@ -178,7 +180,7 @@ object FileOps {
     ): Long {
         var done = doneStart
         if (src.isDirectory) {
-            if (!target.exists() && !target.mkdirs()) throw IOException("Impossible de créer « ${target.name} »")
+            if (!target.exists() && !target.mkdirs()) throw IOException(tr("Impossible de créer « %1\$s »", target.name))
             src.listFiles()?.forEach { child ->
                 done = copyRecursive(child, File(target, child.name), done, total, onProgress)
             }

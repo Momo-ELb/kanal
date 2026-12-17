@@ -2,6 +2,9 @@
 
 package be.elbejjati.filezz.app.ui.link
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -111,7 +114,7 @@ internal fun SendProgress(s: SendState, onCancel: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth()) {
             Text(
-                "Envoi de ${p.name} · ${p.index} sur ${p.count}", style = KType.small, color = k.ink2,
+                tr("Envoi de %1\$s · %2\$s sur %3\$s", p.name, p.index, p.count), style = KType.small, color = k.ink2,
                 modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text("${Fmt.size(p.done)} / ${Fmt.size(p.total)}", style = KType.small, color = k.ink3)
@@ -120,7 +123,7 @@ internal fun SendProgress(s: SendState, onCancel: () -> Unit) {
             progress = { (p.done.toFloat() / p.total).coerceIn(0f, 1f) },
             color = k.accent, trackColor = k.surface2, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
         )
-        Text("Annuler", style = KType.labelStrong, color = k.dangerInk, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onCancel).padding(8.dp))
+        Text(tr("Annuler"), style = KType.labelStrong, color = k.dangerInk, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onCancel).padding(8.dp))
     }
 }
 
@@ -153,24 +156,24 @@ fun LinkDeviceScreen(connId: String, onBack: () -> Unit, onBrowse: (String) -> U
                 runCatching { LinkSender.sendUris(context, conn, uris) { p -> send.progress = p } }
             }
             send.progress = null
-            r.onSuccess { n -> send.result = "${if (n > 1) "$n fichiers envoyés" else "1 fichier envoyé"} à « ${conn.label} »" }
+            r.onSuccess { n -> send.result = tr("%1\$s à « %2\$s »", trn(n, tr("1 fichier envoyé"), tr("%1\$s fichiers envoyés", n)), conn.label) }
                 .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) send.error = Remotes.describe(e) }
         }
     }
 
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding().navigationBarsPadding()) {
-        ToolHeader(conn.label, "Appareil Filezz · ${LinkIdentity.label(conn.kind)}", onBack) {
+        ToolHeader(conn.label, tr("Appareil Filezz · %1\$s", LinkIdentity.label(conn.kind)), onBack) {
             Box {
-                KIconButton(KIcons.More, "Options de l’appareil", { menu = true })
+                KIconButton(KIcons.More, tr("Options de l’appareil"), { menu = true })
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = k.surface) {
                     DropdownMenuItem(
-                        text = { Text("Retirer cet appareil", style = KType.label, color = k.dangerInk) },
+                        text = { Text(tr("Retirer cet appareil"), style = KType.label, color = k.dangerInk) },
                         leadingIcon = { Icon(KIcons.Trash, null, tint = k.dangerInk, modifier = Modifier.size(20.dp)) },
                         onClick = {
                             menu = false
                             prefs.deleteRemote(conn.id)
                             Remotes.forget(conn.id)
-                            Toast.makeText(context, "« ${conn.label} » retiré", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, tr("« %1\$s » retiré", conn.label), Toast.LENGTH_SHORT).show()
                             onBack()
                         },
                     )
@@ -192,9 +195,9 @@ fun LinkDeviceScreen(connId: String, onBack: () -> Unit, onBrowse: (String) -> U
                             Box(Modifier.size(8.dp).clip(CircleShape).background(if (online == true) k.ok else if (online == false) k.danger else k.ink3))
                             Text(
                                 when (online) {
-                                    true -> "En ligne · appairé · ${conn.host}"
-                                    false -> "Hors ligne · démarre le serveur sur l’appareil"
-                                    null -> "Connexion…"
+                                    true -> tr("En ligne · appairé · %1\$s", conn.host)
+                                    false -> tr("Hors ligne · démarre le serveur sur l’appareil")
+                                    null -> tr("Connexion…")
                                 },
                                 style = KType.small, color = if (online == true) k.okInk else if (online == false) k.dangerInk else k.ink3,
                             )
@@ -203,23 +206,23 @@ fun LinkDeviceScreen(connId: String, onBack: () -> Unit, onBrowse: (String) -> U
                 }
             }
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigAction(KIcons.Send, "Envoyer des fichiers", "Photos, vidéos, APK… dans Download/Filezz", k.accentSoft, k.accent) {
+                BigAction(KIcons.Send, tr("Envoyer des fichiers"), tr("Photos, vidéos, APK… dans Download/Filezz"), k.accentSoft, k.accent) {
                     if (!send.busy) picker.launch(arrayOf("*/*"))
                 }
                 val (folderBg, folderFg) = k.cats.getValue(be.elbejjati.filezz.app.data.Kind.VIDEO)
-                BigAction(KIcons.Folder, "Parcourir ${if (conn.kind == LinkIdentity.TV) "la TV" else "l’appareil"}", "Son dossier partagé, comme une connexion", folderBg, folderFg) {
+                BigAction(KIcons.Folder, tr("Parcourir %1\$s", if (conn.kind == LinkIdentity.TV) tr("la TV") else tr("l’appareil")), tr("Son dossier partagé, comme une connexion"), folderBg, folderFg) {
                     onBrowse(conn.id)
                 }
                 val (remBg, remFg) = k.cats.getValue(be.elbejjati.filezz.app.data.Kind.AUDIO)
-                BigAction(KIcons.Remote, "Télécommande", "Piloter Filezz sur ${if (conn.kind == LinkIdentity.TV) "la TV" else "l’appareil"}", remBg, remFg) {
+                BigAction(KIcons.Remote, tr("Télécommande"), tr("Piloter Filezz sur %1\$s", if (conn.kind == LinkIdentity.TV) tr("la TV") else tr("l’appareil")), remBg, remFg) {
                     onRemote(conn.id)
                 }
             }
             SendProgress(send) { send.job?.cancel(); send.progress = null }
             send.result?.let { Text(it, style = KType.labelStrong, color = k.okInk, modifier = Modifier.padding(top = 12.dp)) }
-            send.error?.let { Text("Envoi impossible : $it", style = KType.label, color = k.dangerInk, modifier = Modifier.padding(top = 12.dp)) }
+            send.error?.let { Text(tr("Envoi impossible : %1\$s", it), style = KType.label, color = k.dangerInk, modifier = Modifier.padding(top = 12.dp)) }
             Text(
-                "Pour envoyer depuis une autre app (galerie, WhatsApp…), utilise « Partager » puis « ${context.getString(be.elbejjati.filezz.app.R.string.share_to_filezz)} ».",
+                tr("Pour envoyer depuis une autre app (galerie, WhatsApp…), utilise « Partager » puis « %1\$s ».", context.getString(be.elbejjati.filezz.app.R.string.share_to_filezz)),
                 style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 16.dp, bottom = 24.dp),
             )
         }
@@ -275,7 +278,7 @@ fun RemoteScreen(connId: String, onBack: () -> Unit) {
     fun press(key: String) { keys.trySend(key) }
 
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding().navigationBarsPadding()) {
-        ToolHeader("Télécommande", "${conn.label} · ${if (error == null) "Filezz sur l’appareil" else "hors ligne"}", onBack)
+        ToolHeader(tr("Télécommande"), "${conn.label} · ${if (error == null) tr("Filezz sur l’appareil") else tr("hors ligne")}", onBack)
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -299,26 +302,26 @@ fun RemoteScreen(connId: String, onBack: () -> Unit) {
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                PadKey(KIcons.ArrowUp, "Haut", Modifier.align(Alignment.TopCenter).offset(y = 10.dp)) { press("up") }
-                PadKey(KIcons.ArrowDown, "Bas", Modifier.align(Alignment.BottomCenter).offset(y = (-10).dp)) { press("down") }
-                PadKey(KIcons.ArrowLeft, "Gauche", Modifier.align(Alignment.CenterStart).offset(x = 10.dp)) { press("left") }
-                PadKey(KIcons.ArrowRight, "Droite", Modifier.align(Alignment.CenterEnd).offset(x = (-10).dp)) { press("right") }
+                PadKey(KIcons.ArrowUp, tr("Haut"), Modifier.align(Alignment.TopCenter).offset(y = 10.dp)) { press("up") }
+                PadKey(KIcons.ArrowDown, tr("Bas"), Modifier.align(Alignment.BottomCenter).offset(y = (-10).dp)) { press("down") }
+                PadKey(KIcons.ArrowLeft, tr("Gauche"), Modifier.align(Alignment.CenterStart).offset(x = 10.dp)) { press("left") }
+                PadKey(KIcons.ArrowRight, tr("Droite"), Modifier.align(Alignment.CenterEnd).offset(x = (-10).dp)) { press("right") }
                 Box(
                     Modifier.size(112.dp).clip(CircleShape).background(k.accent).clickable(role = Role.Button, onClickLabel = "OK") { press("ok") },
                     contentAlignment = Alignment.Center,
                 ) { Text("OK", style = KType.display.copy(fontSize = 26.sp), color = k.onAccent) }
             }
             Row(Modifier.padding(top = 28.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                RoundKey(KIcons.Back, "Retour") { press("back") }
-                RoundKey(KIcons.Home, "Accueil de Filezz") { press("home") }
+                RoundKey(KIcons.Back, tr("Retour")) { press("back") }
+                RoundKey(KIcons.Home, tr("Accueil de Filezz")) { press("home") }
             }
             Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(KIcons.Folder, "Fichiers") { press("files") }
-                Chip(KIcons.Wifi, "Transfert") { press("transfer") }
+                Chip(KIcons.Folder, tr("Fichiers")) { press("files") }
+                Chip(KIcons.Wifi, tr("Transfert")) { press("transfer") }
             }
             error?.let { Text(it, style = KType.small, color = k.dangerInk, modifier = Modifier.padding(top = 16.dp)) }
             Text(
-                "Glisse sur le cercle pour aller plus vite. La télécommande pilote Filezz sur l’appareil, pas ses autres apps.",
+                tr("Glisse sur le cercle pour aller plus vite. La télécommande pilote Filezz sur l’appareil, pas ses autres apps."),
                 style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 20.dp).widthIn(max = 320.dp),
             )
         }
@@ -376,11 +379,11 @@ fun SendToDeviceSheet(what: String, onDismiss: () -> Unit, onPick: (RemoteConn) 
 internal fun DeviceChooser(what: String, devices: List<RemoteConn>, onPick: (RemoteConn) -> Unit) {
     val k = K.c
     Column(Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
-        Text("Envoyer $what vers…", style = KType.title, color = k.ink)
+        Text(tr("Envoyer %1\$s vers…", what), style = KType.title, color = k.ink)
         Spacer(Modifier.height(14.dp))
         if (devices.isEmpty()) {
             Text(
-                "Aucun appareil appairé. Sur l’autre appareil : Transfert › Appairer un appareil ; ici : Connexions › Appareils Filezz.",
+                tr("Aucun appareil appairé. Sur l’autre appareil : Transfert › Appairer un appareil ; ici : Connexions › Appareils Filezz."),
                 style = KType.text, color = k.ink2,
             )
         }
@@ -389,7 +392,7 @@ internal fun DeviceChooser(what: String, devices: List<RemoteConn>, onPick: (Rem
                 val online = rememberOnline(c)
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, k.border, RoundedCornerShape(18.dp))
-                        .clickable(role = Role.Button, onClickLabel = "Envoyer à ${c.label}") { onPick(c) }.padding(horizontal = 14.dp),
+                        .clickable(role = Role.Button, onClickLabel = tr("Envoyer à %1\$s", c.label)) { onPick(c) }.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -399,7 +402,7 @@ internal fun DeviceChooser(what: String, devices: List<RemoteConn>, onPick: (Rem
                     Column(Modifier.weight(1f)) {
                         Text(c.label, style = KType.bodyStrong, color = k.ink)
                         Text(
-                            when (online) { true -> "En ligne · Download/Filezz"; false -> "Hors ligne"; null -> "Connexion…" },
+                            when (online) { true -> tr("En ligne · Download/Filezz"); false -> tr("Hors ligne"); null -> tr("Connexion…") },
                             style = KType.small, color = if (online == false) k.dangerInk else k.ink3,
                         )
                     }

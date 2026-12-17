@@ -1,5 +1,8 @@
 package be.elbejjati.filezz.app.ui
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import android.app.Activity
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -83,7 +86,7 @@ import be.elbejjati.filezz.app.ui.transfer.TransferScreen
 import be.elbejjati.filezz.app.ui.transfer.TransferSettingsScreen
 import be.elbejjati.filezz.app.util.Perms
 
-enum class Tab(val label: String) { HOME("Accueil"), FILES("Fichiers"), TRANSFER("Transfert") }
+enum class Tab(val label: String) { HOME(tr("Accueil")), FILES(tr("Fichiers")), TRANSFER(tr("Transfert")) }
 
 /** Écrans plein écran ouverts par-dessus les onglets. */
 enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK, TRASH, APPS, VIEWER, BULK_RENAME, PAIR, LINK_DEVICE, LINK_REMOTE, VAULT, BACKUP, BACKUP_FOLDER }
@@ -357,7 +360,7 @@ private fun LinkBanners(onOpen: (java.io.File) -> Unit) {
             ) {
                 val fg = k.cats.getValue(be.elbejjati.filezz.app.data.Kind.AUDIO).second
                 Icon(KIcons.Remote, null, tint = fg, modifier = Modifier.size(16.dp))
-                Text("Télécommande : ${rem.from}", style = KType.smallStrong, color = fg)
+                Text(tr("Télécommande : %1\$s", rem.from), style = KType.smallStrong, color = fg)
             }
         }
         val r = received
@@ -371,7 +374,7 @@ private fun LinkBanners(onOpen: (java.io.File) -> Unit) {
                 Icon(KIcons.Download, null, tint = k.bg, modifier = Modifier.size(22.dp))
                 Column(Modifier.weight(1f, fill = false)) {
                     Text(
-                        "${if (r.count > 1) "${r.count} fichiers reçus" else "1 fichier reçu"} de ${r.from}",
+                        tr("%1\$s de %2\$s", trn(r.count, tr("1 fichier reçu"), tr("%1\$s fichiers reçus", r.count)), r.from),
                         style = KType.bodyStrong, color = k.bg,
                     )
                     Text(r.folder, style = KType.small, color = k.bg.copy(alpha = 0.75f))
@@ -380,7 +383,7 @@ private fun LinkBanners(onOpen: (java.io.File) -> Unit) {
                     Modifier.height(40.dp).clip(RoundedCornerShape(12.dp)).background(k.accent)
                         .clickable(role = Role.Button) { LinkHub.consumeReceived(); onOpen(java.io.File(r.dir)) }.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                ) { Text("Ouvrir", style = KType.labelStrong, color = k.onAccent) }
+                ) { Text(tr("Ouvrir"), style = KType.labelStrong, color = k.onAccent) }
             }
         }
     }
@@ -478,22 +481,22 @@ private fun PermissionScreen(adbCommand: String?, onGrant: () -> Unit) {
                 }
             }
             Text(
-                "Filezz a besoin d’accéder à tes fichiers",
+                tr("Filezz a besoin d’accéder à tes fichiers"),
                 style = KType.display, color = k.ink, modifier = Modifier.padding(top = 40.dp),
             )
             Text(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-                    "Android demande l’autorisation « Accès à tous les fichiers » pour qu’un explorateur puisse parcourir, copier et partager ton stockage."
+                    tr("Android demande l’autorisation « Accès à tous les fichiers » pour qu’un explorateur puisse parcourir, copier et partager ton stockage.")
                 else
-                    "Android demande l’accès au stockage pour qu’un explorateur puisse parcourir, copier et partager tes fichiers.",
+                    tr("Android demande l’accès au stockage pour qu’un explorateur puisse parcourir, copier et partager tes fichiers."),
                 style = KType.text.copy(fontSize = KType.body.fontSize, lineHeight = KType.body.lineHeight * 1.1f),
                 color = k.ink2, modifier = Modifier.padding(top = 12.dp),
             )
             Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
-                    "Tes fichiers restent sur ton téléphone",
-                    "Aucune publicité, aucun traceur",
-                    "Le serveur Wi-Fi ne démarre que si tu le lances",
+                    tr("Tes fichiers restent sur ton téléphone"),
+                    tr("Aucune publicité, aucun traceur"),
+                    tr("Le serveur Wi-Fi ne démarre que si tu le lances"),
                 ).forEach { line ->
                     Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(32.dp).clip(CircleShape).background(k.okSoft), contentAlignment = Alignment.Center) {
@@ -510,19 +513,19 @@ private fun PermissionScreen(adbCommand: String?, onGrant: () -> Unit) {
             Column(
                 Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(k.accentSoft).padding(16.dp),
             ) {
-                Text("Cet appareil n’a pas l’écran d’autorisation", style = KType.labelStrong, color = k.accentInk)
+                Text(tr("Cet appareil n’a pas l’écran d’autorisation"), style = KType.labelStrong, color = k.accentInk)
                 Text(
-                    "Depuis un PC sur le même réseau, active le débogage ADB de l’appareil puis tape :",
+                    tr("Depuis un PC sur le même réseau, active le débogage ADB de l’appareil puis tape :"),
                     style = KType.small, color = k.accentInk, modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(adbCommand, style = KType.mono, color = k.ink, modifier = Modifier.padding(top = 8.dp))
-                Text("Reviens ensuite dans Filezz.", style = KType.small, color = k.accentInk, modifier = Modifier.padding(top = 8.dp))
+                Text(tr("Reviens ensuite dans Filezz."), style = KType.small, color = k.accentInk, modifier = Modifier.padding(top = 8.dp))
             }
         }
-        PrimaryButton("Autoriser l’accès", onGrant, modifier = Modifier.padding(top = 16.dp))
+        PrimaryButton(tr("Autoriser l’accès"), onGrant, modifier = Modifier.padding(top = 16.dp))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Text(
-                "Dans l’écran qui s’ouvre, active « Autoriser l’accès pour gérer tous les fichiers », puis reviens ici.",
+                tr("Dans l’écran qui s’ouvre, active « Autoriser l’accès pour gérer tous les fichiers », puis reviens ici."),
                 style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 12.dp),
             )
         }

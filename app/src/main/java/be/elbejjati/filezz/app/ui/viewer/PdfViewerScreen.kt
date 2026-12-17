@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.viewer
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.graphics.Bitmap
 import android.graphics.Color as AColor
 import android.graphics.pdf.PdfRenderer
@@ -115,7 +117,7 @@ fun PdfViewerScreen(file: File, onBack: () -> Unit) {
     val load by produceState<PdfLoad>(PdfLoad.Loading, file) {
         value = withContext(pdfDispatcher) {
             runCatching { PdfLoad.Ready(PdfDoc(file)) }.getOrElse { e ->
-                PdfLoad.Failed(if (e is SecurityException) "Ce PDF est protégé par un mot de passe" else "PDF illisible ou abîmé")
+                PdfLoad.Failed(if (e is SecurityException) tr("Ce PDF est protégé par un mot de passe") else tr("PDF illisible ou abîmé"))
             }
         }
     }
@@ -132,17 +134,17 @@ fun PdfViewerScreen(file: File, onBack: () -> Unit) {
             Box(Modifier.background(k.surface).statusBarsPadding()) {
                 ViewerHeader(
                     file.name,
-                    (load as? PdfLoad.Ready)?.let { "PDF · ${it.doc.pageCount} page${if (it.doc.pageCount > 1) "s" else ""} · ${Fmt.size(file.length())}" },
+                    (load as? PdfLoad.Ready)?.let { tr("PDF · %1\$s page%2\$s · %3\$s", it.doc.pageCount, if (it.doc.pageCount > 1) "s" else "", Fmt.size(file.length())) },
                     onBack,
                 ) {
-                    KIconButton(KIcons.Share, "Partager", { Intents.share(context, listOf(file)) })
+                    KIconButton(KIcons.Share, tr("Partager"), { Intents.share(context, listOf(file)) })
                 }
             }
             when (val l = load) {
                 PdfLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.size(36.dp))
                 }
-                is PdfLoad.Failed -> CannotShow(KIcons.Doc, l.message, "Tu peux l’ouvrir dans une autre app.", file)
+                is PdfLoad.Failed -> CannotShow(KIcons.Doc, l.message, tr("Tu peux l’ouvrir dans une autre app."), file)
                 is PdfLoad.Ready -> BoxWithConstraints(Modifier.fillMaxSize()) {
                     val pageWidth = maxWidth * zoom
                     val density = LocalDensity.current
@@ -168,9 +170,9 @@ fun PdfViewerScreen(file: File, onBack: () -> Unit) {
                     .height(52.dp).padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                KIconButton(KIcons.ZoomOut, "Dézoomer", { zoom = ZOOMS.lastOrNull { it < zoom } ?: zoom }, tint = k.onBar, enabled = zoom > ZOOMS.first())
-                Text("Page $pageNow sur ${ready.doc.pageCount}", style = KType.labelStrong, color = k.onBar, modifier = Modifier.padding(horizontal = 6.dp))
-                KIconButton(KIcons.ZoomIn, "Zoomer", { zoom = ZOOMS.firstOrNull { it > zoom } ?: zoom }, tint = k.onBar, enabled = zoom < ZOOMS.last())
+                KIconButton(KIcons.ZoomOut, tr("Dézoomer"), { zoom = ZOOMS.lastOrNull { it < zoom } ?: zoom }, tint = k.onBar, enabled = zoom > ZOOMS.first())
+                Text(tr("Page %1\$s sur %2\$s", pageNow, ready.doc.pageCount), style = KType.labelStrong, color = k.onBar, modifier = Modifier.padding(horizontal = 6.dp))
+                KIconButton(KIcons.ZoomIn, tr("Zoomer"), { zoom = ZOOMS.firstOrNull { it > zoom } ?: zoom }, tint = k.onBar, enabled = zoom < ZOOMS.last())
             }
         }
     }
@@ -184,7 +186,7 @@ private fun PdfPage(doc: PdfDoc, index: Int, widthPx: Int) {
     Box(
         Modifier.fillMaxWidth().aspectRatio(doc.ratios.getOrElse(index) { 0.707f }.coerceIn(0.2f, 5f))
             .shadow(2.dp, RoundedCornerShape(4.dp)).background(Color.White)
-            .semantics { contentDescription = "Page ${index + 1}" },
+            .semantics { contentDescription = tr("Page %1\$s", index + 1) },
         contentAlignment = Alignment.Center,
     ) {
         val b = bmp

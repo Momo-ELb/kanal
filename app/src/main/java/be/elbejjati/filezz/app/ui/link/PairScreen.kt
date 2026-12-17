@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.link
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -84,7 +86,7 @@ fun PairScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         LinkHub.paired.collect { c ->
             justPaired = c
-            be.elbejjati.filezz.app.util.Intents.toast(context, "« ${c.name} » appairé")
+            be.elbejjati.filezz.app.util.Intents.toast(context, tr("« %1\$s » appairé", c.name))
         }
     }
     // Compte à rebours ; un code expiré est remplacé tout seul.
@@ -97,7 +99,7 @@ fun PairScreen(onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding().navigationBarsPadding()) {
-        ToolHeader("Appairer un appareil", "${me.name} · ${LinkIdentity.label(me.kind)}", onBack)
+        ToolHeader(tr("Appairer un appareil"), "${me.name} · ${LinkIdentity.label(me.kind)}", onBack)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth >= 720.dp
             val codePart: @Composable () -> Unit = {
@@ -107,28 +109,28 @@ fun PairScreen(onBack: () -> Unit) {
                     when {
                         !server.running -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (server.error == null) CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
-                            Text(server.error ?: "Démarrage du serveur…", style = KType.body, color = if (server.error != null) k.dangerInk else k.ink2)
+                            Text(server.error ?: tr("Démarrage du serveur…"), style = KType.body, color = if (server.error != null) k.dangerInk else k.ink2)
                         }
                         s == null && paired != null -> {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Box(Modifier.size(48.dp).clip(CircleShape).background(k.okSoft), contentAlignment = Alignment.Center) {
                                     Icon(KIcons.Check, null, tint = k.okInk, modifier = Modifier.size(26.dp))
                                 }
-                                Text("« ${paired.name} » est appairé", style = KType.title, color = k.ink)
+                                Text(tr("« %1\$s » est appairé", paired.name), style = KType.title, color = k.ink)
                             }
                             Text(
-                                "Sur ${paired.name}, l’appareil est dans Connexions : envoie des fichiers, parcours-le ou pilote Filezz à distance.",
+                                tr("Sur %1\$s, l’appareil est dans Connexions : envoie des fichiers, parcours-le ou pilote Filezz à distance.", paired.name),
                                 style = KType.text, color = k.ink2,
                             )
                             Row(
                                 Modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, k.border, RoundedCornerShape(16.dp))
                                     .clickable(role = Role.Button) { justPaired = null; LinkHub.pairing.start() }.padding(horizontal = 18.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                            ) { Text("Appairer un autre appareil", style = KType.labelStrong, color = k.accentInk) }
+                            ) { Text(tr("Appairer un autre appareil"), style = KType.labelStrong, color = k.accentInk) }
                         }
                         s != null -> {
                             Row(
-                                Modifier.clearAndSetSemantics { contentDescription = "Code d’appairage ${s.code.toList().joinToString(" ")}" },
+                                Modifier.clearAndSetSemantics { contentDescription = tr("Code d’appairage %1\$s", s.code.toList().joinToString(" ")) },
                                 horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 6.dp),
                             ) {
                                 s.code.forEach { d ->
@@ -140,19 +142,19 @@ fun PairScreen(onBack: () -> Unit) {
                                 }
                             }
                             val left = ((s.expiresAt - now) / 1000).coerceAtLeast(0)
-                            Step(1, "Ouvre Filezz sur l’autre appareil, connecté au même Wi-Fi")
-                            Step(2, "Connexions › Appareils Filezz à proximité › ${me.name} › Appairer")
-                            Step(3, "Tape ce code : il change dans ${left / 60} min ${"%02d".format(left % 60)}")
-                            if (s.triesLeft < 5) Text("Code faux tapé : encore ${s.triesLeft} essai${if (s.triesLeft > 1) "s" else ""}.", style = KType.small, color = k.dangerInk)
+                            Step(1, tr("Ouvre Filezz sur l’autre appareil, connecté au même Wi-Fi"))
+                            Step(2, tr("Connexions › Appareils Filezz à proximité › %1\$s › Appairer", me.name))
+                            Step(3, tr("Tape ce code : il change dans %1\$s min %2\$s", left / 60, "%02d".format(left % 60)))
+                            if (s.triesLeft < 5) Text(tr("Code faux tapé : encore %1\$s essai%2\$s.", s.triesLeft, if (s.triesLeft > 1) "s" else ""), style = KType.small, color = k.dangerInk)
                         }
                     }
                 }
             }
             val pairedPart: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Appareils appairés", style = KType.section, color = k.ink)
+                    Text(tr("Appareils appairés"), style = KType.section, color = k.ink)
                     if (clients.isEmpty()) {
-                        Text("Aucun pour l’instant.", style = KType.small, color = k.ink3)
+                        Text(tr("Aucun pour l’instant."), style = KType.small, color = k.ink3)
                     } else {
                         KCard(Modifier.fillMaxWidth()) {
                             clients.forEachIndexed { i, c ->
@@ -165,25 +167,25 @@ fun PairScreen(onBack: () -> Unit) {
                                     Icon(if (c.kind == LinkIdentity.TV) KIcons.Tv else KIcons.Phone, null, tint = k.accent, modifier = Modifier.size(22.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(c.name, style = KType.labelStrong, color = k.ink)
-                                        Text("Appairé ${Fmt.ago(c.pairedAt, now)}", style = KType.meta, color = k.ink3)
+                                        Text(tr("Appairé %1\$s", Fmt.ago(c.pairedAt, now)), style = KType.meta, color = k.ink3)
                                     }
                                     Row(
                                         Modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).background(k.dangerSoft)
-                                            .clickable(role = Role.Button, onClickLabel = "Retirer ${c.name}") {
+                                            .clickable(role = Role.Button, onClickLabel = tr("Retirer %1\$s", c.name)) {
                                                 LinkHub.registry.remove(c.id)
-                                                Toast.makeText(context, "« ${c.name} » n’a plus accès", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, tr("« %1\$s » n’a plus accès", c.name), Toast.LENGTH_SHORT).show()
                                             }.padding(horizontal = 14.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                    ) { Text("Retirer", style = KType.labelStrong, color = k.dangerInk) }
+                                    ) { Text(tr("Retirer"), style = KType.labelStrong, color = k.dangerInk) }
                                 }
                             }
                         }
                     }
                     Text(
-                        "Un appareil appairé peut envoyer des fichiers, parcourir le dossier partagé et piloter Filezz. Retire-le pour lui couper l’accès.",
+                        tr("Un appareil appairé peut envoyer des fichiers, parcourir le dossier partagé et piloter Filezz. Retire-le pour lui couper l’accès."),
                         style = KType.small, color = k.ink3,
                     )
-                    PrimaryButton("Terminé", onBack, modifier = Modifier.padding(top = 8.dp))
+                    PrimaryButton(tr("Terminé"), onBack, modifier = Modifier.padding(top = 8.dp))
                 }
             }
             if (wide) {

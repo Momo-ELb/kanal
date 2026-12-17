@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.explorer
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -344,10 +346,10 @@ private fun TabStrip(ws: WorkspaceViewModel, pane: Int, p: PaneTabs, focused: Bo
                         .weight(1f, fill = false)
                         .fillMaxHeight()
                         .clearAndSetSemantics {
-                            contentDescription = "Onglet $title"
+                            contentDescription = tr("Onglet %1\$s", title)
                             role = Role.Tab
                             selected = on
-                            onClick(label = "Afficher l’onglet $title") { ws.select(pane, id); true }
+                            onClick(label = tr("Afficher l’onglet %1\$s", title)) { ws.select(pane, id); true }
                         }
                         .clickable { ws.select(pane, id) }
                         .padding(start = 10.dp, end = if (p.tabs.size > 1) 4.dp else 12.dp),
@@ -372,7 +374,7 @@ private fun TabStrip(ws: WorkspaceViewModel, pane: Int, p: PaneTabs, focused: Bo
                     Box(
                         Modifier.padding(end = 3.dp).size(28.dp).clip(RoundedCornerShape(8.dp))
                             .clearAndSetSemantics {
-                                contentDescription = "Fermer l’onglet $title"
+                                contentDescription = tr("Fermer l’onglet %1\$s", title)
                                 role = Role.Button
                                 onClick { ws.closeTab(pane, id); true }
                             }
@@ -385,7 +387,7 @@ private fun TabStrip(ws: WorkspaceViewModel, pane: Int, p: PaneTabs, focused: Bo
         Box(
             Modifier.size(34.dp).clip(RoundedCornerShape(12.dp))
                 .clearAndSetSemantics {
-                    contentDescription = "Nouvel onglet"
+                    contentDescription = tr("Nouvel onglet")
                     role = Role.Button
                     onClick { ws.newTab(pane); true }
                 }
@@ -405,7 +407,7 @@ private fun DropHint(name: String) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(KIcons.Download, null, tint = k.accentInk, modifier = Modifier.size(28.dp))
-            Text("Lâche pour copier ou déplacer ici", style = KType.labelStrong, color = k.accentInk, modifier = Modifier.padding(top = 6.dp))
+            Text(tr("Lâche pour copier ou déplacer ici"), style = KType.labelStrong, color = k.accentInk, modifier = Modifier.padding(top = 6.dp))
             if (name.isNotEmpty()) Text("« $name »", style = KType.small, color = k.accentInk)
         }
     }
@@ -429,7 +431,7 @@ private fun DragGhost(dd: DragDrop) {
     ) {
         Icon(if (first.isDir) KIcons.Folder else if (first.kind == Kind.IMAGE) KIcons.Image else KIcons.File, null, tint = k.accent, modifier = Modifier.size(20.dp))
         Text(
-            if (dd.items.size > 1) "${dd.items.size} éléments" else first.name,
+            if (dd.items.size > 1) tr("%1\$s éléments", dd.items.size) else first.name,
             style = KType.labelStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp),
         )
     }
@@ -442,27 +444,27 @@ private fun DropDialog(p: DragDrop.Pending, targetName: String, canMove: Boolean
     val n = p.items.size
     val what = when {
         n == 1 -> "« ${p.items[0].name} »"
-        p.items.all { it.kind == Kind.IMAGE } -> "$n photos"
-        p.items.all { it.isDir } -> "$n dossiers"
-        p.items.none { it.isDir } -> "$n fichiers"
-        else -> "$n éléments"
+        p.items.all { it.kind == Kind.IMAGE } -> tr("%1\$s photos", n)
+        p.items.all { it.isDir } -> tr("%1\$s dossiers", n)
+        p.items.none { it.isDir } -> tr("%1\$s fichiers", n)
+        else -> tr("%1\$s éléments", n)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = k.surface,
-        title = { Text("$what vers « $targetName »", style = KType.title, color = k.ink) },
+        title = { Text(tr("%1\$s vers « %2\$s »", what, targetName), style = KType.title, color = k.ink) },
         text = {
             Text(
-                "Depuis « ${p.fromName} ». Copier garde l’original ; déplacer le retire de « ${p.fromName} ».",
+                tr("Depuis « %1\$s ». Copier garde l’original ; déplacer le retire de « %2\$s ».", p.fromName, p.fromName),
                 style = KType.text, color = k.ink2,
             )
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (canMove) TextButton(onClick = { onConfirm(true) }) { Text("Déplacer", style = KType.labelStrong, color = k.accentInk) }
-                TextButton(onClick = { onConfirm(false) }) { Text(if (p.source is Source.Archive) "Extraire" else "Copier", style = KType.labelStrong, color = k.accentInk) }
+                if (canMove) TextButton(onClick = { onConfirm(true) }) { Text(tr("Déplacer"), style = KType.labelStrong, color = k.accentInk) }
+                TextButton(onClick = { onConfirm(false) }) { Text(if (p.source is Source.Archive) tr("Extraire") else tr("Copier"), style = KType.labelStrong, color = k.accentInk) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuler"), style = KType.label, color = k.ink2) } },
     )
 }

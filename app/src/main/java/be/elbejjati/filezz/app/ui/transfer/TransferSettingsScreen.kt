@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.transfer
 
+import be.elbejjati.filezz.app.util.tr
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -79,10 +81,10 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
     val volumes = remember { Storage.volumes(context) }
 
     fun portError(v: String, vararg others: String): String? {
-        val p = v.toIntOrNull() ?: return "Nombre entre 1024 et 65535"
-        if (p !in 1024..65535) return "Entre 1024 et 65535"
-        if (others.any { it == v }) return "Déjà utilisé"
-        if (p in 50000..50040) return "Réservé au mode passif FTP"
+        val p = v.toIntOrNull() ?: return tr("Nombre entre 1024 et 65535")
+        if (p !in 1024..65535) return tr("Entre 1024 et 65535")
+        if (others.any { it == v }) return tr("Déjà utilisé")
+        if (p in 50000..50040) return tr("Réservé au mode passif FTP")
         return null
     }
     val ftpErr = portError(ftpPort, sftpPort, webPort)
@@ -109,8 +111,8 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
             Modifier.fillMaxWidth().height(56.dp).padding(start = 4.dp, end = 8.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KIconButton(KIcons.Back, "Retour", onBack, tint = k.ink)
-            Text("Réglages du serveur", style = KType.title, color = k.ink)
+            KIconButton(KIcons.Back, tr("Retour"), onBack, tint = k.ink)
+            Text(tr("Réglages du serveur"), style = KType.title, color = k.ink)
         }
         Column(
             Modifier
@@ -122,50 +124,50 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
         ) {
             if (server.running) {
                 Text(
-                    "Le serveur tourne : les changements s’appliqueront au prochain démarrage.",
+                    tr("Le serveur tourne : les changements s’appliqueront au prochain démarrage."),
                     style = KType.small, color = k.accentInk,
                     modifier = Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .background(k.accentSoft).padding(12.dp),
                 )
             }
 
-            GroupLabel("Protocoles")
+            GroupLabel(tr("Protocoles"))
             KCard(Modifier.fillMaxWidth()) {
-                SettingRow("FTP", "Rapide, compatible partout, non chiffré", ftp, { ftp = it })
+                SettingRow("FTP", tr("Rapide, compatible partout, non chiffré"), ftp, { ftp = it })
                 KDivider(Modifier.padding(horizontal = 16.dp))
-                SettingRow("SFTP", "Chiffré via SSH, recommandé", sftp, { sftp = it })
+                SettingRow("SFTP", tr("Chiffré via SSH, recommandé"), sftp, { sftp = it })
                 KDivider(Modifier.padding(horizontal = 16.dp))
-                SettingRow("Page web", "Envoyer et recevoir depuis un navigateur, protégée par une clé", web, { web = it })
+                SettingRow(tr("Page web"), tr("Envoyer et recevoir depuis un navigateur, protégée par une clé"), web, { web = it })
                 KDivider(Modifier.padding(horizontal = 16.dp))
-                SettingRow("Quick Share", "Recevoir depuis le partage des téléphones Android du même Wi-Fi", qs, { qs = it })
+                SettingRow("Quick Share", tr("Recevoir depuis le partage des téléphones Android du même Wi-Fi"), qs, { qs = it })
             }
             KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), padding = 16.dp) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Field("Port FTP", ftpPort, { ftpPort = it.filter(Char::isDigit).take(5) }, ftpErr, number = true, modifier = Modifier.weight(1f))
-                    Field("Port SFTP", sftpPort, { sftpPort = it.filter(Char::isDigit).take(5) }, sftpErr, number = true, modifier = Modifier.weight(1f))
+                    Field(tr("Port FTP"), ftpPort, { ftpPort = it.filter(Char::isDigit).take(5) }, ftpErr, number = true, modifier = Modifier.weight(1f))
+                    Field(tr("Port SFTP"), sftpPort, { sftpPort = it.filter(Char::isDigit).take(5) }, sftpErr, number = true, modifier = Modifier.weight(1f))
                 }
-                Field("Port de la page web", webPort, { webPort = it.filter(Char::isDigit).take(5) }, webErr, number = true, modifier = Modifier.padding(top = 12.dp))
+                Field(tr("Port de la page web"), webPort, { webPort = it.filter(Char::isDigit).take(5) }, webErr, number = true, modifier = Modifier.padding(top = 12.dp))
             }
 
-            GroupLabel("Accès")
+            GroupLabel(tr("Accès"))
             KCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Field("Nom d’utilisateur", user, { user = it.replace(" ", "") }, if (user.isBlank()) "Obligatoire" else null)
+                    Field(tr("Nom d’utilisateur"), user, { user = it.replace(" ", "") }, if (user.isBlank()) tr("Obligatoire") else null)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Field(
-                            "Mot de passe", password, { password = it.replace(" ", "") },
-                            if (password.length < 4) "4 caractères minimum" else null,
+                            tr("Mot de passe"), password, { password = it.replace(" ", "") },
+                            if (password.length < 4) tr("4 caractères minimum") else null,
                             hidden = !showPassword, modifier = Modifier.weight(1f),
                         )
-                        KIconButton(if (showPassword) KIcons.EyeOff else KIcons.Eye, if (showPassword) "Masquer" else "Afficher", { showPassword = !showPassword })
-                        KIconButton(KIcons.Refresh, "Générer un nouveau mot de passe", { password = Prefs.generatePassword(); showPassword = true }, tint = k.accentInk)
+                        KIconButton(if (showPassword) KIcons.EyeOff else KIcons.Eye, if (showPassword) tr("Masquer") else tr("Afficher"), { showPassword = !showPassword })
+                        KIconButton(KIcons.Refresh, tr("Générer un nouveau mot de passe"), { password = Prefs.generatePassword(); showPassword = true }, tint = k.accentInk)
                     }
                 }
                 KDivider(Modifier.padding(horizontal = 16.dp))
-                SettingRow("Connexion anonyme", "FTP sans mot de passe, en lecture seule", anonymous, { anonymous = it }, enabled = ftp)
+                SettingRow(tr("Connexion anonyme"), tr("FTP sans mot de passe, en lecture seule"), anonymous, { anonymous = it }, enabled = ftp)
             }
 
-            GroupLabel("Dossier partagé")
+            GroupLabel(tr("Dossier partagé"))
             var menu by remember { mutableStateOf(false) }
             val current = volumes.firstOrNull { it.root.absolutePath == root }
             Box {
@@ -177,10 +179,10 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
                     ) {
                         KindTile(Kind.DIR, size = 40.dp, radius = 12.dp, iconSize = 20.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(current?.label ?: "Dossier personnalisé", style = KType.bodyStrong, color = k.ink)
+                            Text(current?.label ?: tr("Dossier personnalisé"), style = KType.bodyStrong, color = k.ink)
                             Text(root, style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text("Changer", style = KType.labelStrong, color = k.accentInk)
+                        Text(tr("Changer"), style = KType.labelStrong, color = k.accentInk)
                     }
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = k.surface) {
@@ -199,17 +201,17 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
                 }
             }
             Text(
-                "Les ordinateurs connectés ne voient que ce dossier et ses sous-dossiers.",
+                tr("Les ordinateurs connectés ne voient que ce dossier et ses sous-dossiers."),
                 style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 8.dp, start = 4.dp),
             )
 
-            GroupLabel("Dans FileZilla")
+            GroupLabel(tr("Dans FileZilla"))
             KCard(Modifier.fillMaxWidth(), padding = 16.dp) {
                 Text(
-                    "Hôte : l’adresse affichée sur l’écran Transfert (ex. 192.168.1.42)\n" +
-                        "Port : $ftpPort pour FTP, $sftpPort pour SFTP\n" +
-                        "Identifiant : $user — mot de passe : celui ci-dessus\n" +
-                        "En FTP, garde le mode passif (réglage par défaut).",
+                    tr("Hôte : l’adresse affichée sur l’écran Transfert (ex. 192.168.1.42)\n") +
+                        tr("Port : %1\$s pour FTP, %2\$s pour SFTP\n", ftpPort, sftpPort) +
+                        tr("Identifiant : %1\$s — mot de passe : celui ci-dessus\n", user) +
+                        tr("En FTP, garde le mode passif (réglage par défaut)."),
                     style = KType.small, color = k.ink2,
                 )
             }

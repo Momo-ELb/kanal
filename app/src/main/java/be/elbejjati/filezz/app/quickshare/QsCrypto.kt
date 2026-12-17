@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.quickshare
 
+import be.elbejjati.filezz.app.util.tr
+
 import be.elbejjati.filezz.app.quickshare.proto.connections.OfflineWireFormatsProto.OfflineFrame
 import be.elbejjati.filezz.app.quickshare.proto.securegcm.DeviceToDeviceMessagesProto.DeviceToDeviceMessage
 import be.elbejjati.filezz.app.quickshare.proto.securegcm.SecureGcmProto.GcmMetadata
@@ -95,7 +97,7 @@ object QsCrypto {
         .build()
 
     fun decodePublicKey(g: GenericPublicKey): ECPublicKey {
-        if (!g.hasEcP256PublicKey()) throw IOException("Clé publique absente")
+        if (!g.hasEcP256PublicKey()) throw IOException(tr("Clé publique absente"))
         val x = BigInteger(1, g.ecP256PublicKey.x.toByteArray().takeLast(32).toByteArray())
         val y = BigInteger(1, g.ecP256PublicKey.y.toByteArray().takeLast(32).toByteArray())
         return KeyFactory.getInstance("EC").generatePublic(ECPublicKeySpec(ECPoint(x, y), p256)) as ECPublicKey
@@ -116,8 +118,8 @@ object QsCrypto {
 
     fun deriveKeys(derivedSecret: ByteArray, clientInit: ByteArray, serverInit: ByteArray, server: Boolean): Keys {
         val info = clientInit + serverInit
-        val auth = hkdf(derivedSecret, "UKEY2 v1 auth".toByteArray(), info, 32)
-        val next = hkdf(derivedSecret, "UKEY2 v1 next".toByteArray(), info, 32)
+        val auth = hkdf(derivedSecret, tr("UKEY2 v1 auth").toByteArray(), info, 32)
+        val next = hkdf(derivedSecret, tr("UKEY2 v1 next").toByteArray(), info, 32)
         val d2dClient = hkdf(next, D2D_SALT, "client".toByteArray(), 32)
         val d2dServer = hkdf(next, D2D_SALT, "server".toByteArray(), 32)
         val clientEnc = hkdf(d2dClient, SECURE_MESSAGE_SALT, "ENC:2".toByteArray(), 32)
@@ -159,13 +161,13 @@ class QsSecureChannel(private val keys: QsCrypto.Keys) {
     fun open(raw: ByteArray): OfflineFrame {
         val sm = SecureMessage.parseFrom(raw)
         val hb = sm.headerAndBody.toByteArray()
-        if (!MessageDigest.isEqual(QsCrypto.hmacSha256(keys.recvHmac, hb), sm.signature.toByteArray())) throw IOException("Signature du message invalide")
+        if (!MessageDigest.isEqual(QsCrypto.hmacSha256(keys.recvHmac, hb), sm.signature.toByteArray())) throw IOException(tr("Signature du message invalide"))
         val parsed = HeaderAndBody.parseFrom(hb)
         val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keys.decrypt, "AES"), IvParameterSpec(parsed.header.iv.toByteArray()))
         val d2d = DeviceToDeviceMessage.parseFrom(cipher.doFinal(parsed.body.toByteArray()))
         recvSeq++
-        if (d2d.sequenceNumber != recvSeq) throw IOException("Numéro de séquence inattendu : ${d2d.sequenceNumber}, attendu $recvSeq")
+        if (d2d.sequenceNumber != recvSeq) throw IOException(tr("Numéro de séquence inattendu : %1\$s, attendu %2\$s", d2d.sequenceNumber, recvSeq))
         return OfflineFrame.parseFrom(d2d.message)
     }
 }

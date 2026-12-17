@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.viewer
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -83,7 +85,7 @@ fun TextEditorScreen(file: File, onBack: () -> Unit) {
         Load.Loading -> {
             BackHandler(onBack = onBack)
             Column(Modifier.fillMaxSize().background(k.surface).statusBarsPadding()) {
-                ViewerHeader(file.name, "Ouverture…", onBack)
+                ViewerHeader(file.name, tr("Ouverture…"), onBack)
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.size(36.dp))
                 }
@@ -94,9 +96,9 @@ fun TextEditorScreen(file: File, onBack: () -> Unit) {
             Column(Modifier.fillMaxSize().background(k.surface).statusBarsPadding()) {
                 ViewerHeader(file.name, null, onBack)
                 when (val e = l.error) {
-                    is TooLargeForEditorException -> CannotShow(KIcons.Doc, "Fichier trop grand pour l’éditeur", "${Fmt.size(e.size)} : au-delà de ${Fmt.size(TextDocs.MAX_BYTES)}, ouvre-le dans une autre app.", file)
-                    is BinaryFileException -> CannotShow(KIcons.Doc, "Ce fichier n’est pas du texte", "Il contient des données binaires.", file)
-                    else -> CannotShow(KIcons.Doc, "Lecture impossible", e.message ?: e.javaClass.simpleName, file)
+                    is TooLargeForEditorException -> CannotShow(KIcons.Doc, tr("Fichier trop grand pour l’éditeur"), tr("%1\$s : au-delà de %2\$s, ouvre-le dans une autre app.", Fmt.size(e.size), Fmt.size(TextDocs.MAX_BYTES)), file)
+                    is BinaryFileException -> CannotShow(KIcons.Doc, tr("Ce fichier n’est pas du texte"), tr("Il contient des données binaires."), file)
+                    else -> CannotShow(KIcons.Doc, tr("Lecture impossible"), e.message ?: e.javaClass.simpleName, file)
                 }
             }
         }
@@ -145,10 +147,10 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
             saving = false
             r.onSuccess {
                 saved = text
-                be.elbejjati.filezz.app.util.Intents.toast(context, "Enregistré")
+                be.elbejjati.filezz.app.util.Intents.toast(context, tr("Enregistré"))
                 then()
             }.onFailure {
-                be.elbejjati.filezz.app.util.Intents.toast(context, "Enregistrement impossible : ${it.message}", long = true)
+                be.elbejjati.filezz.app.util.Intents.toast(context, tr("Enregistrement impossible : %1\$s", it.message), long = true)
             }
         }
     }
@@ -157,7 +159,7 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
         if (query.isEmpty()) return
         val from = value.selection.max
         val idx = value.text.indexOf(query, from, ignoreCase = true).takeIf { it >= 0 } ?: value.text.indexOf(query, 0, ignoreCase = true)
-        if (idx < 0) Toast.makeText(context, "« $query » introuvable", Toast.LENGTH_SHORT).show()
+        if (idx < 0) Toast.makeText(context, tr("« %1\$s » introuvable", query), Toast.LENGTH_SHORT).show()
         else value = value.copy(selection = TextRange(idx, idx + query.length))
     }
 
@@ -176,7 +178,7 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(k.surface).statusBarsPadding().imePadding()) {
         ViewerHeader(
             file.name,
-            (if (dirty) "Modifié · " else "") + "${value.text.length} caractères",
+            (if (dirty) tr("Modifié · ") else "") + tr("%1\$s caractères", value.text.length),
             onBack = { if (dirty) askSave = true else onBack() },
         ) {
             Row(
@@ -186,7 +188,7 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(KIcons.Check, null, tint = if (dirty) k.onAccent else k.ink3, modifier = Modifier.size(18.dp))
-                Text(if (saving) "Enregistrement…" else "Enregistrer", style = KType.labelStrong, color = if (dirty) k.onAccent else k.ink3)
+                Text(if (saving) tr("Enregistrement…") else tr("Enregistrer"), style = KType.labelStrong, color = if (dirty) k.onAccent else k.ink3)
             }
         }
         if (searching) {
@@ -197,17 +199,17 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("Rechercher dans le texte", style = KType.label, color = k.ink3)
+                    if (query.isEmpty()) Text(tr("Rechercher dans le texte"), style = KType.label, color = k.ink3)
                     BasicTextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
                         textStyle = KType.label.copy(color = k.ink), cursorBrush = SolidColor(k.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { findNext() }),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Texte à rechercher" },
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = tr("Texte à rechercher") },
                     )
                 }
-                KIconButton(KIcons.Chevron, "Occurrence suivante", { findNext() }, tint = k.ink2, iconSize = 20.dp)
-                KIconButton(KIcons.Close, "Fermer la recherche", { searching = false }, tint = k.ink2, iconSize = 20.dp)
+                KIconButton(KIcons.Chevron, tr("Occurrence suivante"), { findNext() }, tint = k.ink2, iconSize = 20.dp)
+                KIconButton(KIcons.Close, tr("Fermer la recherche"), { searching = false }, tint = k.ink2, iconSize = 20.dp)
             }
         }
         val h = rememberScrollState()
@@ -222,7 +224,7 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
                 // Sans retour à la ligne, le champ est dans un défilement horizontal (largeur non bornée).
                 modifier = (if (wrap) Modifier.fillMaxSize() else Modifier.widthIn(min = 360.dp).fillMaxSize())
                     .padding(top = 8.dp, bottom = 8.dp)
-                    .semantics { contentDescription = "Contenu de ${file.name}" },
+                    .semantics { contentDescription = tr("Contenu de %1\$s", file.name) },
             )
         }
         val tick = historyTick // relu ici pour que les boutons suivent l'historique
@@ -230,14 +232,14 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
             Modifier.fillMaxWidth().background(k.surface).navigationBarsPadding().height(56.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KIconButton(KIcons.Undo, "Annuler la modification", {
+            KIconButton(KIcons.Undo, tr("Annuler la modification"), {
                 undo.removeLastOrNull()?.let { prev -> redo.addLast(value); value = prev; historyTick++ }
             }, enabled = tick >= 0 && undo.isNotEmpty())
-            KIconButton(KIcons.Redo, "Rétablir", {
+            KIconButton(KIcons.Redo, tr("Rétablir"), {
                 redo.removeLastOrNull()?.let { next -> undo.addLast(value); value = next; historyTick++ }
             }, enabled = tick >= 0 && redo.isNotEmpty())
-            KIconButton(KIcons.Search, "Rechercher dans le texte", { searching = !searching }, tint = if (searching) k.accentInk else k.ink2)
-            KIconButton(KIcons.Wrap, if (wrap) "Ne plus revenir à la ligne" else "Revenir à la ligne", { wrap = !wrap }, tint = if (wrap) k.accentInk else k.ink2)
+            KIconButton(KIcons.Search, tr("Rechercher dans le texte"), { searching = !searching }, tint = if (searching) k.accentInk else k.ink2)
+            KIconButton(KIcons.Wrap, if (wrap) tr("Ne plus revenir à la ligne") else tr("Revenir à la ligne"), { wrap = !wrap }, tint = if (wrap) k.accentInk else k.ink2)
             Spacer(Modifier.weight(1f))
             Text("${doc.encodingLabel} · L$line, C$col", style = KType.meta.copy(fontFamily = KType.mono.fontFamily), color = k.ink3, modifier = Modifier.padding(end = 8.dp))
         }
@@ -248,15 +250,15 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
             onDismissRequest = { askSave = false },
             containerColor = k.surface,
             shape = RoundedCornerShape(24.dp),
-            title = { Text("Enregistrer les modifications ?", style = KType.title, color = k.ink) },
-            text = { Text("« ${file.name} » a été modifié.", style = KType.text, color = k.ink2) },
+            title = { Text(tr("Enregistrer les modifications ?"), style = KType.title, color = k.ink) },
+            text = { Text(tr("« %1\$s » a été modifié.", file.name), style = KType.text, color = k.ink2) },
             confirmButton = {
-                TextButton(onClick = { askSave = false; save(then = onBack) }) { Text("Enregistrer", style = KType.labelStrong, color = k.accentInk) }
+                TextButton(onClick = { askSave = false; save(then = onBack) }) { Text(tr("Enregistrer"), style = KType.labelStrong, color = k.accentInk) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { askSave = false; onBack() }) { Text("Ne pas enregistrer", style = KType.label, color = k.dangerInk) }
-                    TextButton(onClick = { askSave = false }) { Text("Annuler", style = KType.label, color = k.ink2) }
+                    TextButton(onClick = { askSave = false; onBack() }) { Text(tr("Ne pas enregistrer"), style = KType.label, color = k.dangerInk) }
+                    TextButton(onClick = { askSave = false }) { Text(tr("Annuler"), style = KType.label, color = k.ink2) }
                 }
             },
         )

@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.quickshare
 
+import be.elbejjati.filezz.app.util.tr
+
 import be.elbejjati.filezz.app.quickshare.proto.connections.OfflineWireFormatsProto.ConnectionResponseFrame
 import be.elbejjati.filezz.app.quickshare.proto.connections.OfflineWireFormatsProto.OfflineFrame
 import be.elbejjati.filezz.app.quickshare.proto.connections.OfflineWireFormatsProto.OsInfo
@@ -152,7 +154,7 @@ class QuickShareReceiver(
                     handle(frame)
                 }
             } catch (e: Exception) {
-                if (!finished && endReason == null) endReason = if (state == State.RECEIVING) "Envoi interrompu" else "Connexion interrompue"
+                if (!finished && endReason == null) endReason = if (state == State.RECEIVING) tr("Envoi interrompu") else tr("Connexion interrompue")
             } finally {
                 close()
             }
@@ -164,12 +166,12 @@ class QuickShareReceiver(
             sessions.remove(id)
             if (!finished) {
                 files.values.forEach { f -> runCatching { f.raf?.close() }; f.part.delete() }
-                listener.onEnded(id, sender, endReason ?: "Connexion fermée")
+                listener.onEnded(id, sender, endReason ?: tr("Connexion fermée"))
             }
         }
 
         fun cancelByUser() {
-            endReason = "Annulé"
+            endReason = tr("Annulé")
             runCatching {
                 send(QsProtocol.sharing(Protocol.V1Frame.newBuilder().setType(Protocol.V1Frame.FrameType.CANCEL)))
                 sendOffline(QsProtocol.disconnection())
@@ -194,15 +196,15 @@ class QuickShareReceiver(
                 sendRaw(Ukey2Message.newBuilder().setMessageType(Ukey2Message.Type.ALERT)
                     .setMessageData(Ukey2Alert.newBuilder().setType(type).build().toByteString()).build().toByteArray())
             }
-            endReason = "Échange de clés refusé"
-            throw IOException("UKEY2 : $type")
+            endReason = tr("Échange de clés refusé")
+            throw IOException(tr("UKEY2 : %1\$s", type))
         }
 
         private fun handle(raw: ByteArray) {
             when (state) {
                 State.INITIAL -> {
                     val f = OfflineFrame.parseFrom(raw)
-                    if (f.v1.type != V1Frame.FrameType.CONNECTION_REQUEST || !f.v1.connectionRequest.hasEndpointInfo()) throw IOException("Demande de connexion attendue")
+                    if (f.v1.type != V1Frame.FrameType.CONNECTION_REQUEST || !f.v1.connectionRequest.hasEndpointInfo()) throw IOException(tr("Demande de connexion attendue"))
                     val ep = QsProtocol.parseEndpointInfo(f.v1.connectionRequest.endpointInfo.toByteArray())
                     sender = ep.name
                     senderType = ep.deviceType
@@ -234,9 +236,9 @@ class QuickShareReceiver(
                 }
                 State.SENT_SERVER_INIT -> {
                     val m = Ukey2Message.parseFrom(raw)
-                    if (m.messageType != Ukey2Message.Type.CLIENT_FINISH) throw IOException("UKEY2 : fin attendue")
+                    if (m.messageType != Ukey2Message.Type.CLIENT_FINISH) throw IOException(tr("UKEY2 : fin attendue"))
                     // L'expéditeur s'était engagé sur ce message : SHA-512 du message entier.
-                    if (!MessageDigest.isEqual(QsCrypto.sha512(raw), commitment)) { endReason = "Échange de clés refusé"; throw IOException("UKEY2 : engagement non tenu") }
+                    if (!MessageDigest.isEqual(QsCrypto.sha512(raw), commitment)) { endReason = tr("Échange de clés refusé"); throw IOException(tr("UKEY2 : engagement non tenu")) }
                     val finish = Ukey2ClientFinished.parseFrom(m.messageData)
                     val peer = QsCrypto.decodePublicKey(GenericPublicKey.parseFrom(finish.publicKey))
                     val secret = QsCrypto.sharedSecret(keyPair!!, peer)
@@ -247,8 +249,8 @@ class QuickShareReceiver(
                 }
                 State.GOT_CLIENT_FINISH -> {
                     val f = OfflineFrame.parseFrom(raw)
-                    if (f.v1.type != V1Frame.FrameType.CONNECTION_RESPONSE) throw IOException("Réponse de connexion attendue")
-                    if (f.v1.connectionResponse.response == ConnectionResponseFrame.ResponseStatus.REJECT) { endReason = "Envoi annulé"; throw IOException("Refusé par l’expéditeur") }
+                    if (f.v1.type != V1Frame.FrameType.CONNECTION_RESPONSE) throw IOException(tr("Réponse de connexion attendue"))
+                    if (f.v1.connectionResponse.response == ConnectionResponseFrame.ResponseStatus.REJECT) { endReason = tr("Envoi annulé"); throw IOException(tr("Refusé par l’expéditeur")) }
                     sendRaw(
                         QsProtocol.offline(
                             V1Frame.newBuilder().setType(V1Frame.FrameType.CONNECTION_RESPONSE).setConnectionResponse(
@@ -280,7 +282,7 @@ class QuickShareReceiver(
             when (f.v1.type) {
                 V1Frame.FrameType.KEEP_ALIVE -> sendOffline(QsProtocol.keepAlive(ack = true))
                 V1Frame.FrameType.DISCONNECTION -> {
-                    if (state != State.DONE && endReason == null) endReason = if (state == State.RECEIVING) "Envoi interrompu par l’expéditeur" else "Envoi annulé"
+                    if (state != State.DONE && endReason == null) endReason = if (state == State.RECEIVING) tr("Envoi interrompu par l’expéditeur") else tr("Envoi annulé")
                     close()
                 }
                 V1Frame.FrameType.PAYLOAD_TRANSFER -> payload(f.v1.payloadTransfer)
@@ -294,9 +296,9 @@ class QuickShareReceiver(
             val c = t.payloadChunk
             when (h.type) {
                 PayloadTransferFrame.PayloadHeader.PayloadType.BYTES -> {
-                    if (h.totalSize > QsProtocol.MAX_FRAME) throw IOException("Message trop grand")
+                    if (h.totalSize > QsProtocol.MAX_FRAME) throw IOException(tr("Message trop grand"))
                     val buf = buffers.getOrPut(h.id) { java.io.ByteArrayOutputStream() }
-                    if (c.offset != buf.size().toLong()) throw IOException("Morceau inattendu")
+                    if (c.offset != buf.size().toLong()) throw IOException(tr("Morceau inattendu"))
                     if (c.hasBody()) buf.write(c.body.toByteArray())
                     if (c.flags and 1 == 1) {
                         buffers.remove(h.id)
@@ -312,7 +314,7 @@ class QuickShareReceiver(
         private fun sharingFrame(frame: Protocol.Frame) {
             val v1 = frame.v1
             if (v1.type == Protocol.V1Frame.FrameType.CANCEL) {
-                endReason = "Envoi annulé par l’expéditeur"
+                endReason = tr("Envoi annulé par l’expéditeur")
                 sendOffline(QsProtocol.disconnection())
                 close()
                 return
@@ -350,13 +352,13 @@ class QuickShareReceiver(
             val dir = destination().apply { mkdirs() }
             val metas = intro.fileMetadataList
             val texts = intro.textMetadataList
-            val name = sender ?: "Appareil"
+            val name = sender ?: tr("Appareil")
             state = State.WAITING_CONSENT
             when {
                 metas.isNotEmpty() -> {
                     val infos = metas.map { FileInfo(safeName(it.name), it.size, it.mimeType) }
                     totalBytes = infos.sumOf { it.size }
-                    if (totalBytes > dir.usableSpace) { refuse(Protocol.ConnectionResponseFrame.Status.NOT_ENOUGH_SPACE, "Pas assez de place"); return }
+                    if (totalBytes > dir.usableSpace) { refuse(Protocol.ConnectionResponseFrame.Status.NOT_ENOUGH_SPACE, tr("Pas assez de place")); return }
                     val reserved = HashSet<String>()
                     metas.forEachIndexed { i, m ->
                         val target = unique(dir, infos[i].name, reserved)
@@ -371,7 +373,7 @@ class QuickShareReceiver(
                     textIsUrl = t.type == Protocol.TextMetadata.Type.URL
                     ask(Request(id, name, senderType, emptyList(), t.textTitle, textIsUrl, pin) { ok -> answer(ok) })
                 }
-                else -> refuse(Protocol.ConnectionResponseFrame.Status.UNSUPPORTED_ATTACHMENT_TYPE, "Contenu non pris en charge (Wi-Fi, appli…)")
+                else -> refuse(Protocol.ConnectionResponseFrame.Status.UNSUPPORTED_ATTACHMENT_TYPE, tr("Contenu non pris en charge (Wi-Fi, appli…)"))
             }
         }
 
@@ -379,24 +381,24 @@ class QuickShareReceiver(
 
         private fun answer(ok: Boolean) {
             if (closed.get()) return
-            if (!ok) { refuse(Protocol.ConnectionResponseFrame.Status.REJECT, "Refusé"); return }
+            if (!ok) { refuse(Protocol.ConnectionResponseFrame.Status.REJECT, tr("Refusé")); return }
             try {
                 files.values.forEach { f -> f.raf = RandomAccessFile(f.part, "rw").apply { setLength(0) } }
                 state = State.RECEIVING
                 respond(Protocol.ConnectionResponseFrame.Status.ACCEPT)
             } catch (e: Exception) {
-                endReason = "Écriture impossible : ${e.message}"
+                endReason = tr("Écriture impossible : %1\$s", e.message)
                 close()
             }
         }
 
         private fun fileChunk(payloadId: Long, c: PayloadTransferFrame.PayloadChunk) {
-            if (state != State.RECEIVING) throw IOException("Fichier reçu sans accord")
-            val f = files[payloadId] ?: throw IOException("Fichier inconnu : $payloadId")
+            if (state != State.RECEIVING) throw IOException(tr("Fichier reçu sans accord"))
+            val f = files[payloadId] ?: throw IOException(tr("Fichier inconnu : %1\$s", payloadId))
             if (f.complete) return
-            if (c.offset != f.written) throw IOException("Morceau à la mauvaise place dans ${f.info.name}")
+            if (c.offset != f.written) throw IOException(tr("Morceau à la mauvaise place dans %1\$s", f.info.name))
             val body = if (c.hasBody()) c.body.toByteArray() else ByteArray(0)
-            if (f.written + body.size > f.info.size) throw IOException("${f.info.name} plus grand qu’annoncé")
+            if (f.written + body.size > f.info.size) throw IOException(tr("%1\$s plus grand qu’annoncé", f.info.name))
             if (body.isNotEmpty()) {
                 f.raf!!.write(body)
                 f.written += body.size
@@ -406,12 +408,12 @@ class QuickShareReceiver(
             if (c.flags and 1 == 1) {
                 f.raf?.close()
                 f.raf = null
-                if (!f.part.renameTo(f.target)) throw IOException("Enregistrement impossible : ${f.info.name}")
+                if (!f.part.renameTo(f.target)) throw IOException(tr("Enregistrement impossible : %1\$s", f.info.name))
                 f.complete = true
                 if (files.values.all { it.complete }) {
                     finished = true
                     state = State.DONE
-                    listener.onFinished(id, sender ?: "Appareil", files.values.map { it.target }, null, false)
+                    listener.onFinished(id, sender ?: tr("Appareil"), files.values.map { it.target }, null, false)
                     runCatching { sendOffline(QsProtocol.disconnection()) }
                     close()
                 }
@@ -419,16 +421,16 @@ class QuickShareReceiver(
         }
 
         private fun text(data: ByteArray) {
-            if (state != State.RECEIVING) throw IOException("Texte reçu sans accord")
+            if (state != State.RECEIVING) throw IOException(tr("Texte reçu sans accord"))
             val s = String(data, Charsets.UTF_8)
             finished = true
             state = State.DONE
             val dir = destination().apply { mkdirs() }
             val saved = if (textIsUrl) null else {
                 val stamp = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.FRANCE).format(Date())
-                unique(dir, "Texte reçu $stamp.txt", emptySet()).apply { writeText(s) }
+                unique(dir, tr("Texte reçu %1\$s.txt", stamp), emptySet()).apply { writeText(s) }
             }
-            listener.onFinished(id, sender ?: "Appareil", listOfNotNull(saved), s, textIsUrl)
+            listener.onFinished(id, sender ?: tr("Appareil"), listOfNotNull(saved), s, textIsUrl)
             runCatching { sendOffline(QsProtocol.disconnection()) }
             close()
         }

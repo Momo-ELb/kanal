@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.server
 
+import be.elbejjati.filezz.app.util.tr
+
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -54,7 +56,7 @@ class TransferService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        goForeground(buildNotification("Démarrage du serveur…"))
+        goForeground(buildNotification(tr("Démarrage du serveur…")))
         val state = ServerState.ui.value
         if (!state.running && !state.starting) startServers()
         return START_NOT_STICKY
@@ -70,18 +72,18 @@ class TransferService : Service() {
         scope.launch {
             val cfg = Prefs(this@TransferService).serverConfig()
             val errors = ArrayList<String>()
-            if (!File(cfg.root).isDirectory) errors += "Le dossier partagé n'existe plus : ${cfg.root}"
+            if (!File(cfg.root).isDirectory) errors += tr("Le dossier partagé n'existe plus : %1\$s", cfg.root)
             if (errors.isEmpty() && cfg.ftpEnabled) {
                 runCatching { FilezzFtp(cfg).also { it.start() } }
                     .onSuccess { ftp = it }
-                    .onFailure { Log.e(TAG, "Démarrage FTP impossible", it); errors += "FTP (port ${cfg.ftpPort}) : ${describe(it)}" }
+                    .onFailure { Log.e(TAG, "Démarrage FTP impossible", it); errors += tr("FTP (port %1\$s) : %2\$s", cfg.ftpPort, describe(it)) }
             }
             if (errors.isEmpty() || ftp != null) {
                 if (cfg.sftpEnabled) {
                     val key = File(filesDir, "sftp_host_key.pem").toPath()
                     runCatching { FilezzSftp(cfg, key).also { it.start() } }
                         .onSuccess { sftp = it }
-                        .onFailure { Log.e(TAG, "Démarrage SFTP impossible", it); errors += "SFTP (port ${cfg.sftpPort}) : ${describe(it)}" }
+                        .onFailure { Log.e(TAG, "Démarrage SFTP impossible", it); errors += tr("SFTP (port %1\$s) : %2\$s", cfg.sftpPort, describe(it)) }
                 }
             }
             if (errors.isEmpty() || ftp != null || sftp != null) {
@@ -95,14 +97,14 @@ class TransferService : Service() {
                         ).also { it.start() }
                     }
                         .onSuccess { http = it }
-                        .onFailure { Log.e(TAG, "Démarrage de la page web impossible", it); errors += "Page web (port ${cfg.httpPort}) : ${describe(it)}" }
+                        .onFailure { Log.e(TAG, "Démarrage de la page web impossible", it); errors += tr("Page web (port %1\$s) : %2\$s", cfg.httpPort, describe(it)) }
                 }
             }
             var quickShare = false
             if (cfg.quickShare && (errors.isEmpty() || ftp != null || sftp != null || http != null)) {
                 runCatching { be.elbejjati.filezz.app.quickshare.QuickShareHub.start(this@TransferService) }
                     .onSuccess { quickShare = true }
-                    .onFailure { Log.e(TAG, "Démarrage de Quick Share impossible", it); errors += "Quick Share : ${describe(it)}" }
+                    .onFailure { Log.e(TAG, "Démarrage de Quick Share impossible", it); errors += tr("Quick Share : %1\$s", describe(it)) }
             }
             val ok = ftp != null || sftp != null || http != null || quickShare
             ServerState.update {
@@ -140,7 +142,7 @@ class TransferService : Service() {
             val id = (if (filezz) "filezz-" else "web-") + address
             if (ServerState.ui.value.clients.any { it.id == id }) return
             ServerState.clientConnected(
-                Client(id, address, if (filezz) "Filezz" else "Web", if (filezz) userAgent!!.removePrefix("Filezz · ") else browser(userAgent), System.currentTimeMillis()),
+                Client(id, address, if (filezz) "Filezz" else tr("Web"), if (filezz) userAgent!!.removePrefix("Filezz · ") else browser(userAgent), System.currentTimeMillis()),
             )
         }
 
@@ -157,14 +159,14 @@ class TransferService : Service() {
             "Firefox/" in u -> "Firefox"
             "Chrome/" in u -> "Chrome"
             "Safari/" in u -> "Safari"
-            else -> "Navigateur"
+            else -> tr("Navigateur")
         }
         val os = when {
             "iPhone" in u -> "iPhone"
             "iPad" in u -> "iPad"
             "Android" in u -> "Android"
             "Windows" in u -> "Windows"
-            "Mac OS" in u -> "Mac"
+            tr("Mac OS") in u -> "Mac"
             "Linux" in u -> "Linux"
             else -> null
         }
@@ -185,7 +187,7 @@ class TransferService : Service() {
 
     private fun refreshNotification() {
         val s = ServerState.ui.value
-        val ip = s.ip ?: "pas de réseau local"
+        val ip = s.ip ?: tr("pas de réseau local")
         val parts = buildList {
             s.webUrl()?.let { add(it.removePrefix("http://")) }
             s.ftpPort?.let { add("ftp://$ip:$it") }
@@ -212,14 +214,14 @@ class TransferService : Service() {
         )
         return NotificationCompat.Builder(this, FilezzApp.CHANNEL_SERVER)
             .setSmallIcon(R.drawable.ic_stat_filezz)
-            .setContentTitle("Serveur Filezz actif")
+            .setContentTitle(tr("Serveur Filezz actif"))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setColor(ContextCompat.getColor(this, R.color.filezz_accent))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
-            .addAction(0, "Arrêter", stop)
+            .addAction(0, tr("Arrêter"), stop)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }

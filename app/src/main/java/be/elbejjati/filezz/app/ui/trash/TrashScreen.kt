@@ -1,5 +1,8 @@
 package be.elbejjati.filezz.app.ui.trash
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import android.app.Application
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -89,7 +92,7 @@ class TrashViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun run(block: (TrashStore) -> String) {
         viewModelScope.launch {
-            val msg = withContext(Dispatchers.IO) { runCatching { block(store) }.getOrElse { "Échec : ${it.message}" } }
+            val msg = withContext(Dispatchers.IO) { runCatching { block(store) }.getOrElse { tr("Échec : %1\$s", it.message) } }
             val list = withContext(Dispatchers.IO) { store.list() }
             _ui.update { it.copy(entries = list, message = msg) }
         }
@@ -99,18 +102,18 @@ class TrashViewModel(app: Application) : AndroidViewModel(app) {
         val back = s.restore(entries)
         MediaScan.scan(getApplication(), MediaScan.filesUnder(back))
         when {
-            back.isEmpty() -> "Impossible de restaurer"
-            back.size == 1 -> "« ${back[0].name} » restauré dans ${back[0].parentFile?.let { where(it.absolutePath) } ?: "son dossier"}"
-            else -> "${back.size} éléments restaurés"
+            back.isEmpty() -> tr("Impossible de restaurer")
+            back.size == 1 -> tr("« %1\$s » restauré dans %2\$s", back[0].name, back[0].parentFile?.let { where(it.absolutePath) } ?: tr("son dossier"))
+            else -> tr("%1\$s éléments restaurés", back.size)
         }
     }
 
     fun deleteForever(entries: List<TrashEntry>) = run { s ->
         val n = s.deleteForever(entries)
-        if (n > 1) "$n éléments supprimés définitivement" else "Supprimé définitivement"
+        trn(n, tr("Supprimé définitivement"), tr("%1\$s éléments supprimés définitivement", n))
     }
 
-    fun empty() = run { s -> val n = s.empty(); if (n > 0) "Corbeille vidée · ${if (n > 1) "$n éléments" else "1 élément"}" else "La corbeille était déjà vide" }
+    fun empty() = run { s -> val n = s.empty(); if (n > 0) tr("Corbeille vidée · %1\$s", trn(n, tr("1 élément"), tr("%1\$s éléments", n))) else tr("La corbeille était déjà vide") }
 
     fun consumeMessage() = _ui.update { it.copy(message = null) }
 
@@ -118,7 +121,7 @@ class TrashViewModel(app: Application) : AndroidViewModel(app) {
         /** Chemin lisible du dossier d'origine : « Documents/Devis », « Stockage interne ». */
         fun where(parent: String): String {
             val root = Storage.internalRoot.absolutePath
-            return if (parent.startsWith(root)) parent.removePrefix(root).trim('/').ifEmpty { "Stockage interne" } else parent
+            return if (parent.startsWith(root)) parent.removePrefix(root).trim('/').ifEmpty { tr("Stockage interne") } else parent
         }
     }
 }
@@ -140,11 +143,11 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = viewModel()) {
     Box(Modifier.fillMaxSize().background(k.surface)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             ToolHeader(
-                "Corbeille",
+                tr("Corbeille"),
                 when {
-                    ui.loading -> "Chargement…"
-                    ui.entries.isEmpty() -> "Vide"
-                    else -> "${if (ui.entries.size > 1) "${ui.entries.size} éléments" else "1 élément"} · ${Fmt.size(ui.totalSize)}"
+                    ui.loading -> tr("Chargement…")
+                    ui.entries.isEmpty() -> tr("Vide")
+                    else -> "${trn(ui.entries.size, tr("1 élément"), tr("%1\$s éléments", ui.entries.size))} · ${Fmt.size(ui.totalSize)}"
                 },
                 onBack,
             )
@@ -154,7 +157,7 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = viewModel()) {
             ) {
                 Icon(KIcons.Info, null, tint = k.ink2, modifier = Modifier.size(20.dp))
                 Text(
-                    "Ce que tu supprimes dans Filezz arrive ici. Chaque élément est effacé pour de bon 30 jours après, ou quand tu vides la corbeille.",
+                    tr("Ce que tu supprimes dans Filezz arrive ici. Chaque élément est effacé pour de bon 30 jours après, ou quand tu vides la corbeille."),
                     style = KType.small, color = k.ink2,
                 )
             }
@@ -167,7 +170,7 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = viewModel()) {
                         Icon(KIcons.Trash, null, tint = k.ink3, modifier = Modifier.size(30.dp))
                     }
                     Spacer(Modifier.height(16.dp))
-                    Text("La corbeille est vide", style = KType.bodyStrong, color = k.ink)
+                    Text(tr("La corbeille est vide"), style = KType.bodyStrong, color = k.ink)
                 }
                 else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 110.dp)) {
                     items(ui.entries, key = { it.id }) { e ->
@@ -176,7 +179,7 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = viewModel()) {
                         Box {
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 72.dp)
-                                    .combinedClickable(onClick = { menu = true }, onLongClick = { menu = true }, onClickLabel = "Options pour ${e.name}")
+                                    .combinedClickable(onClick = { menu = true }, onLongClick = { menu = true }, onClickLabel = tr("Options pour %1\$s", e.name))
                                     .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -186,15 +189,15 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = viewModel()) {
                                     Text(e.name, style = KType.body, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${TrashViewModel.where(e.originalParent)} · ${deletedAgo(e.deletedAt)}", style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        if (daysLeft <= 0) "Supprimé aujourd’hui" else "Supprimé dans $daysLeft jour${if (daysLeft > 1) "s" else ""}",
+                                        if (daysLeft <= 0) tr("Supprimé aujourd’hui") else tr("Supprimé dans %1\$s jour%2\$s", daysLeft, if (daysLeft > 1) "s" else ""),
                                         style = KType.meta, color = if (daysLeft <= 3) k.dangerInk else k.ink3,
                                     )
                                 }
-                                Pill(KIcons.Restore, "Restaurer", "Restaurer ${e.name}") { vm.restore(listOf(e)) }
+                                Pill(KIcons.Restore, tr("Restaurer"), tr("Restaurer %1\$s", e.name)) { vm.restore(listOf(e)) }
                             }
                             DropdownMenu(menu, { menu = false }, containerColor = k.surface) {
-                                DropdownMenuItem(text = { Text("Restaurer", style = KType.label) }, onClick = { menu = false; vm.restore(listOf(e)) })
-                                DropdownMenuItem(text = { Text("Supprimer définitivement", style = KType.label, color = k.dangerInk) }, onClick = { menu = false; confirmDelete = e })
+                                DropdownMenuItem(text = { Text(tr("Restaurer"), style = KType.label) }, onClick = { menu = false; vm.restore(listOf(e)) })
+                                DropdownMenuItem(text = { Text(tr("Supprimer définitivement"), style = KType.label, color = k.dangerInk) }, onClick = { menu = false; confirmDelete = e })
                             }
                         }
                     }
@@ -206,22 +209,22 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = viewModel()) {
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(k.surface).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                BarButton(KIcons.Restore, "Tout restaurer", k.surface, k.ink, border = true, Modifier.weight(1f)) { vm.restore(ui.entries) }
-                BarButton(KIcons.Trash, "Vider", k.dangerSoft, k.dangerInk, border = false, Modifier.weight(1f)) { confirmEmpty = true }
+                BarButton(KIcons.Restore, tr("Tout restaurer"), k.surface, k.ink, border = true, Modifier.weight(1f)) { vm.restore(ui.entries) }
+                BarButton(KIcons.Trash, tr("Vider"), k.dangerSoft, k.dangerInk, border = false, Modifier.weight(1f)) { confirmEmpty = true }
             }
         }
     }
 
     if (confirmEmpty) {
         Confirm(
-            "Vider la corbeille ?",
-            "${if (ui.entries.size > 1) "${ui.entries.size} éléments" else "1 élément"} (${Fmt.size(ui.totalSize)}) seront effacés pour de bon.",
-            "Vider", onDismiss = { confirmEmpty = false }, onConfirm = { confirmEmpty = false; vm.empty() },
+            tr("Vider la corbeille ?"),
+            tr("%1\$s (%2\$s) seront effacés pour de bon.", trn(ui.entries.size, tr("1 élément"), tr("%1\$s éléments", ui.entries.size)), Fmt.size(ui.totalSize)),
+            tr("Vider"), onDismiss = { confirmEmpty = false }, onConfirm = { confirmEmpty = false; vm.empty() },
         )
     }
     confirmDelete?.let { e ->
         Confirm(
-            "Supprimer « ${e.name} » ?", "Il sera effacé pour de bon, sans retour possible.", "Supprimer",
+            tr("Supprimer « %1\$s » ?", e.name), tr("Il sera effacé pour de bon, sans retour possible."), tr("Supprimer"),
             onDismiss = { confirmDelete = null }, onConfirm = { confirmDelete = null; vm.deleteForever(listOf(e)) },
         )
     }
@@ -230,9 +233,9 @@ fun TrashScreen(onBack: () -> Unit, vm: TrashViewModel = viewModel()) {
 private fun deletedAgo(ms: Long): String {
     val days = (System.currentTimeMillis() - ms) / (24L * 3600 * 1000)
     return when {
-        days < 1 -> "supprimé " + Fmt.ago(ms)
-        days == 1L -> "supprimé hier"
-        else -> "supprimé il y a $days jours"
+        days < 1 -> tr("supprimé ") + Fmt.ago(ms)
+        days == 1L -> tr("supprimé hier")
+        else -> tr("supprimé il y a %1\$s jours", days)
     }
 }
 
@@ -276,6 +279,6 @@ private fun Confirm(title: String, text: String, confirm: String, onDismiss: () 
         title = { Text(title, style = KType.title, color = k.ink) },
         text = { Text(text, style = KType.text, color = k.ink2) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm, style = KType.labelStrong, color = k.dangerInk) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuler"), style = KType.label, color = k.ink2) } },
     )
 }

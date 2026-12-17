@@ -1,5 +1,8 @@
 package be.elbejjati.filezz.app.ui.backup
 
+import be.elbejjati.filezz.app.util.tr
+import be.elbejjati.filezz.app.util.trn
+
 import android.app.Application
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -142,7 +145,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
     fun setEnabled(on: Boolean) {
         val cfg = prefs.backup
         if (on && !cfg.configured) {
-            _ui.update { it.copy(message = if (cfg.connId.isEmpty()) "Choisis d’abord une destination" else "Choisis au moins un dossier") }
+            _ui.update { it.copy(message = if (cfg.connId.isEmpty()) tr("Choisis d’abord une destination") else tr("Choisis au moins un dossier")) }
             return
         }
         save(cfg.copy(enabled = on))
@@ -161,7 +164,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         val cfg = prefs.backup
         if (path in cfg.sources) return
         save(cfg.copy(sources = cfg.sources + path))
-        _ui.update { it.copy(message = "« ${File(path).name} » ajouté à la sauvegarde") }
+        _ui.update { it.copy(message = tr("« %1\$s » ajouté à la sauvegarde", File(path).name)) }
     }
 
     fun setWifiOnly(on: Boolean) = save(prefs.backup.copy(wifiOnly = on))
@@ -200,8 +203,8 @@ fun BackupScreen(
     val cfg = ui.cfg
 
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding()) {
-        ToolHeader("Sauvegarde automatique", "Photos et dossiers vers un serveur", onBack) {
-            KSwitch(cfg.enabled, vm::setEnabled, modifier = Modifier.padding(end = 4.dp).semantics { contentDescription = "Sauvegarde automatique" })
+        ToolHeader(tr("Sauvegarde automatique"), tr("Photos et dossiers vers un serveur"), onBack) {
+            KSwitch(cfg.enabled, vm::setEnabled, modifier = Modifier.padding(end = 4.dp).semantics { contentDescription = tr("Sauvegarde automatique") })
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 640.dp)
@@ -209,27 +212,27 @@ fun BackupScreen(
         ) {
             StatusCard(cfg, ui.dest, state, onRunNow = vm::runNow)
 
-            SectionTitle("Destination", Modifier.padding(top = 24.dp, bottom = 12.dp))
+            SectionTitle(tr("Destination"), Modifier.padding(top = 24.dp, bottom = 12.dp))
             KCard(Modifier.fillMaxWidth(), padding = 14.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     IconTile(if (ui.dest != null) be.elbejjati.filezz.app.ui.network.connIcon(ui.dest!!.type, ui.dest!!.kind) else KIcons.Server)
                     Column(Modifier.weight(1f)) {
-                        Text(ui.dest?.let { "${it.label} · ${it.type.label}" } ?: "Pas encore choisie", style = KType.bodyStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(ui.dest?.let { "${it.label} · ${it.type.label}" } ?: tr("Pas encore choisie"), style = KType.bodyStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            if (ui.dest != null) cfg.remoteDir.ifEmpty { "Dossier de départ" } else "NAS, PC, WebDAV ou appareil Filezz enregistré",
+                            if (ui.dest != null) cfg.remoteDir.ifEmpty { tr("Dossier de départ") } else tr("NAS, PC, WebDAV ou appareil Filezz enregistré"),
                             style = if (ui.dest != null) KType.mono.copy(fontSize = KType.meta.fontSize) else KType.meta, color = k.ink3, maxLines = 2,
                         )
                     }
-                    SmallButton(if (ui.dest != null) "Changer" else "Choisir", onChooseFolder)
+                    SmallButton(if (ui.dest != null) tr("Changer") else tr("Choisir"), onChooseFolder)
                 }
             }
 
-            SectionTitle("Dossiers à sauvegarder", Modifier.padding(top = 24.dp, bottom = 12.dp)) {
-                Text("${ui.sources.count { it.on }} sur ${ui.sources.size}", style = KType.meta, color = k.ink3)
+            SectionTitle(tr("Dossiers à sauvegarder"), Modifier.padding(top = 24.dp, bottom = 12.dp)) {
+                Text(tr("%1\$s sur %2\$s", ui.sources.count { it.on }, ui.sources.size), style = KType.meta, color = k.ink3)
             }
             KCard(Modifier.fillMaxWidth()) {
                 if (ui.sources.isEmpty()) {
-                    Text("Aucun dossier photo trouvé.", style = KType.small, color = k.ink3, modifier = Modifier.padding(16.dp))
+                    Text(tr("Aucun dossier photo trouvé."), style = KType.small, color = k.ink3, modifier = Modifier.padding(16.dp))
                 }
                 ui.sources.forEachIndexed { i, s ->
                     if (i > 0) KDivider()
@@ -237,24 +240,24 @@ fun BackupScreen(
                 }
             }
             Text(
-                "Autre dossier : dans l’explorateur, menu du dossier › Sauvegarder automatiquement.",
+                tr("Autre dossier : dans l’explorateur, menu du dossier › Sauvegarder automatiquement."),
                 style = KType.meta, color = k.ink3, modifier = Modifier.padding(top = 8.dp),
             )
 
-            SectionTitle("Quand", Modifier.padding(top = 24.dp, bottom = 12.dp))
+            SectionTitle(tr("Quand"), Modifier.padding(top = 24.dp, bottom = 12.dp))
             KCard(Modifier.fillMaxWidth()) {
-                SettingRow("Seulement en Wi-Fi", "Jamais sur les données mobiles", cfg.wifiOnly, vm::setWifiOnly)
+                SettingRow(tr("Seulement en Wi-Fi"), tr("Jamais sur les données mobiles"), cfg.wifiOnly, vm::setWifiOnly)
                 KDivider()
-                SettingRow("Seulement en charge", "Attend que l’appareil soit branché", cfg.chargingOnly, vm::setCharging)
+                SettingRow(tr("Seulement en charge"), tr("Attend que l’appareil soit branché"), cfg.chargingOnly, vm::setCharging)
             }
             Spacer(Modifier.height(12.dp))
             Note(
-                "Toutes les 15 minutes, dès que la destination répond, les nouveaux fichiers partent. Rien n’est jamais supprimé, ni ici ni sur la destination.",
+                tr("Toutes les 15 minutes, dès que la destination répond, les nouveaux fichiers partent. Rien n’est jamais supprimé, ni ici ni sur la destination."),
                 KIcons.Info,
             )
 
             if (ui.history.isNotEmpty()) {
-                SectionTitle("Dernières sauvegardes", Modifier.padding(top = 24.dp, bottom = 12.dp))
+                SectionTitle(tr("Dernières sauvegardes"), Modifier.padding(top = 24.dp, bottom = 12.dp))
                 KCard(Modifier.fillMaxWidth()) {
                     ui.history.forEachIndexed { i, r ->
                         if (i > 0) KDivider()
@@ -286,19 +289,19 @@ private fun StatusCard(cfg: BackupConfig, dest: ConnRef?, state: Backups.State, 
             }
             Column(Modifier.weight(1f)) {
                 val (title, sub) = when {
-                    state.active && p != null -> "Envoi en cours" to "${p.name} · ${p.index} sur ${p.total}"
-                    state.active -> "Sauvegarde en cours" to "Recherche des nouveaux fichiers…"
-                    !cfg.configured -> "Pas encore prête" to "Choisis une destination et au moins un dossier."
-                    last == null -> "En attente" to "Première sauvegarde dès que ${dest?.label ?: "la destination"} répond."
+                    state.active && p != null -> tr("Envoi en cours") to tr("%1\$s · %2\$s sur %3\$s", p.name, p.index, p.total)
+                    state.active -> tr("Sauvegarde en cours") to tr("Recherche des nouveaux fichiers…")
+                    !cfg.configured -> tr("Pas encore prête") to tr("Choisis une destination et au moins un dossier.")
+                    last == null -> tr("En attente") to tr("Première sauvegarde dès que %1\$s répond.", dest?.label ?: tr("la destination"))
                     else -> when (last.outcome) {
-                        BackupOutcome.OK -> "À jour" to buildString {
-                            append("Dernière sauvegarde ${ago(last.at)}")
-                            append(if (last.sent > 0) " · ${files(last.sent)}, ${Fmt.size(last.bytes)}" else " · rien de nouveau")
+                        BackupOutcome.OK -> tr("À jour") to buildString {
+                            append(tr("Dernière sauvegarde %1\$s", ago(last.at)))
+                            append(if (last.sent > 0) " · ${files(last.sent)}, ${Fmt.size(last.bytes)}" else tr(" · rien de nouveau"))
                         }
-                        BackupOutcome.UNREACHABLE -> "En attente de la destination" to
-                            "${dest?.label ?: "La destination"} ne répond pas (${ago(last.at)}). Nouvel essai automatique."
-                        BackupOutcome.CANCELLED -> "Interrompue" to "Elle reprendra à la prochaine passe."
-                        BackupOutcome.ERROR -> "Erreur" to last.message.ifEmpty { "Sauvegarde impossible" }
+                        BackupOutcome.UNREACHABLE -> tr("En attente de la destination") to
+                            tr("%1\$s ne répond pas (%2\$s). Nouvel essai automatique.", dest?.label ?: tr("La destination"), ago(last.at))
+                        BackupOutcome.CANCELLED -> tr("Interrompue") to tr("Elle reprendra à la prochaine passe.")
+                        BackupOutcome.ERROR -> tr("Erreur") to last.message.ifEmpty { tr("Sauvegarde impossible") }
                     }
                 }
                 Text(title, style = KType.title, color = k.ink)
@@ -312,11 +315,11 @@ private fun StatusCard(cfg: BackupConfig, dest: ConnRef?, state: Backups.State, 
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
                 color = k.accent, trackColor = k.surface2, drawStopIndicator = {},
             )
-            Text("${Fmt.size(p.bytes)} sur ${Fmt.size(p.totalBytes)}", style = KType.meta, color = k.ink3, modifier = Modifier.padding(top = 6.dp))
+            Text(tr("%1\$s sur %2\$s", Fmt.size(p.bytes), Fmt.size(p.totalBytes)), style = KType.meta, color = k.ink3, modifier = Modifier.padding(top = 6.dp))
         }
         Spacer(Modifier.height(14.dp))
         PrimaryButton(
-            "Sauvegarder maintenant", onRunNow, icon = KIcons.Backup, enabled = cfg.configured && !state.active,
+            tr("Sauvegarder maintenant"), onRunNow, icon = KIcons.Backup, enabled = cfg.configured && !state.active,
             container = k.surface2, content = k.accentInk, height = 52.dp,
         )
     }
@@ -355,10 +358,10 @@ private fun SourceItem(s: SourceRow, onToggle: () -> Unit) {
 private fun HistoryRow(r: BackupRun) {
     val k = K.c
     val (text, color) = when (r.outcome) {
-        BackupOutcome.OK -> (if (r.sent > 0) "${files(r.sent)} envoyé${if (r.sent > 1) "s" else ""} · ${Fmt.size(r.bytes)}" else "Rien de nouveau") to k.ink2
-        BackupOutcome.UNREACHABLE -> "Destination injoignable" to k.ink3
-        BackupOutcome.CANCELLED -> "Interrompue après ${files(r.sent)}" to k.ink3
-        BackupOutcome.ERROR -> (r.message.ifEmpty { "Erreur" }) to k.dangerInk
+        BackupOutcome.OK -> (if (r.sent > 0) tr("%1\$s envoyé%2\$s · %3\$s", files(r.sent), if (r.sent > 1) "s" else "", Fmt.size(r.bytes)) else tr("Rien de nouveau")) to k.ink2
+        BackupOutcome.UNREACHABLE -> tr("Destination injoignable") to k.ink3
+        BackupOutcome.CANCELLED -> tr("Interrompue après %1\$s", files(r.sent)) to k.ink3
+        BackupOutcome.ERROR -> (r.message.ifEmpty { tr("Erreur") }) to k.dangerInk
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(Fmt.dateTime(r.at), style = KType.small, color = k.ink3, modifier = Modifier.widthIn(min = 120.dp).padding(end = 12.dp))
@@ -386,16 +389,16 @@ private fun SmallButton(text: String, onClick: () -> Unit) {
     }
 }
 
-private fun files(n: Int) = if (n > 1) "$n fichiers" else "$n fichier"
+private fun files(n: Int) = trn(n, tr("%1\$s fichier", n), tr("%1\$s fichiers", n))
 
 /** « à l'instant », « il y a 4 min », « il y a 2 h », sinon la date. */
 fun ago(ms: Long): String {
     val d = System.currentTimeMillis() - ms
     return when {
-        d < 60_000 -> "à l’instant"
-        d < 3_600_000 -> "il y a ${d / 60_000} min"
-        d < 86_400_000 -> "il y a ${d / 3_600_000} h"
-        else -> "le ${Fmt.date(ms)}"
+        d < 60_000 -> tr("à l’instant")
+        d < 3_600_000 -> tr("il y a %1\$s min", d / 60_000)
+        d < 86_400_000 -> tr("il y a %1\$s h", d / 3_600_000)
+        else -> tr("le %1\$s", Fmt.date(ms))
     }
 }
 
@@ -443,7 +446,7 @@ class BackupFolderViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
-                runCatching { (prefs.remoteFs(c.id) ?: error("Connexion introuvable")).list(path).filter { it.isDir }.sortedBy { it.name.lowercase() } }
+                runCatching { (prefs.remoteFs(c.id) ?: error(tr("Connexion introuvable"))).list(path).filter { it.isDir }.sortedBy { it.name.lowercase() } }
             }
             if (_ui.value.conn?.id != c.id || _ui.value.path != path) return@launch
             _ui.update { it.copy(loading = false, dirs = r.getOrDefault(emptyList()), error = r.exceptionOrNull()?.let { e -> Remotes.describe(e) }) }
@@ -481,16 +484,16 @@ fun BackupFolderScreen(
     val folderName = ui.path.substringAfterLast('/').ifEmpty { ui.conn?.label ?: "" }
 
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding()) {
-        ToolHeader("Où sauvegarder ?", "Choisis la connexion et le dossier", onBack)
+        ToolHeader(tr("Où sauvegarder ?"), tr("Choisis la connexion et le dossier"), onBack)
         if (ui.conns.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(top = 48.dp, start = 32.dp, end = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 IconTile(KIcons.Server)
                 Spacer(Modifier.height(16.dp))
-                Text("Aucune connexion enregistrée", style = KType.bodyStrong, color = k.ink)
+                Text(tr("Aucune connexion enregistrée"), style = KType.bodyStrong, color = k.ink)
                 Spacer(Modifier.height(6.dp))
-                Text("Ajoute ton NAS, ton PC (SFTP), un WebDAV ou appaire un appareil Filezz.", style = KType.small, color = k.ink3, textAlign = TextAlign.Center)
+                Text(tr("Ajoute ton NAS, ton PC (SFTP), un WebDAV ou appaire un appareil Filezz."), style = KType.small, color = k.ink3, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(20.dp))
-                PrimaryButton("Ajouter une connexion", onOpenNetwork, icon = KIcons.Plus)
+                PrimaryButton(tr("Ajouter une connexion"), onOpenNetwork, icon = KIcons.Plus)
             }
             return@Column
         }
@@ -520,14 +523,14 @@ fun BackupFolderScreen(
             when {
                 ui.loading -> CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(32.dp))
                 ui.error != null -> Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Connexion impossible : ${ui.error}", style = KType.text, color = k.ink2, textAlign = TextAlign.Center)
+                    Text(tr("Connexion impossible : %1\$s", ui.error), style = KType.text, color = k.ink2, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
-                    SmallButton("Réessayer", vm::load)
+                    SmallButton(tr("Réessayer"), vm::load)
                 }
                 else -> LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp)) {
                     item {
                         KCard(Modifier.fillMaxWidth()) {
-                            if (ui.dirs.isEmpty()) Text("Aucun sous-dossier", style = KType.small, color = k.ink3, modifier = Modifier.padding(16.dp))
+                            if (ui.dirs.isEmpty()) Text(tr("Aucun sous-dossier"), style = KType.small, color = k.ink3, modifier = Modifier.padding(16.dp))
                             ui.dirs.forEachIndexed { i, d ->
                                 if (i > 0) KDivider()
                                 Row(
@@ -548,14 +551,14 @@ fun BackupFolderScreen(
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(KIcons.FolderPlus, null, tint = k.accentInk, modifier = Modifier.size(20.dp))
-                            Text("Nouveau dossier", style = KType.labelStrong, color = k.accentInk)
+                            Text(tr("Nouveau dossier"), style = KType.labelStrong, color = k.accentInk)
                         }
                     }
                     item {
                         Box(Modifier.padding(top = 12.dp)) {
                             Note(
-                                if (vm.canChoose) "Filezz range tes fichiers dans « ${RemotePaths.join(ui.path, device).ifEmpty { device }}/DCIM/Camera »… : un sous-dossier pour cet appareil, puis le chemin de chaque dossier sauvegardé."
-                                else "Ouvre d’abord un partage du serveur.",
+                                if (vm.canChoose) tr("Filezz range tes fichiers dans « %1\$s/DCIM/Camera »… : un sous-dossier pour cet appareil, puis le chemin de chaque dossier sauvegardé.", RemotePaths.join(ui.path, device).ifEmpty { device })
+                                else tr("Ouvre d’abord un partage du serveur."),
                                 KIcons.Folder,
                             )
                         }
@@ -565,7 +568,7 @@ fun BackupFolderScreen(
         }
         Box(Modifier.fillMaxWidth().background(k.surface).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
             PrimaryButton(
-                "Sauvegarder dans « $folderName »",
+                tr("Sauvegarder dans « %1\$s »", folderName),
                 { ui.conn?.let { c -> onChosen(c.id, RemotePaths.join(ui.path, device)) } },
                 icon = KIcons.Check,
                 enabled = vm.canChoose && !ui.loading && ui.error == null,
@@ -573,6 +576,6 @@ fun BackupFolderScreen(
         }
     }
     if (newFolder) {
-        NameDialog("Nouveau dossier", "", "Créer", selectBaseName = false, onDismiss = { newFolder = false }, onConfirm = { vm.mkdir(it); newFolder = false })
+        NameDialog(tr("Nouveau dossier"), "", tr("Créer"), selectBaseName = false, onDismiss = { newFolder = false }, onConfirm = { vm.mkdir(it); newFolder = false })
     }
 }
