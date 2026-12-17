@@ -104,4 +104,4 @@ Reste à faire :
 3. Après l'import : déclarations des autorisations sensibles (accès à tous les fichiers, visibilité des apps,
    installation de paquets, service de premier plan `specialUse` + vidéo), acceptation des règles Android TV
    (Paramètres avancés › Facteurs de forme › Android TV), produits `tip_small` / `tip_medium` / `tip_large`
-   (il faut le profil marchand Google Payments), puis envoi pour examen depuis « Vue d'ensemble de la publication ».
+   (profil de paiement déjà lié au compte ; compte bancaire « en attente de validation » le 18 déc. 2026), puis envoi pour examen depuis « Vue d'ensemble de la publication ».
