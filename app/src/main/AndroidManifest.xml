@@ -66,6 +66,25 @@
             </intent-filter>
         </activity>
 
+        <!-- « Partager › Envoyer avec Kanal » : vers un appareil Kanal appairé (TV, téléphone) -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:label="@string/share_to_kanal"
+            android:theme="@style/Theme.Kanal"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".server.TransferService"
             android:exported="false"

@@ -18,6 +18,10 @@ import be.kanal.files.data.Storage
 import be.kanal.files.server.ServerState
 import be.kanal.files.server.TransferService
 import be.kanal.files.util.Device
+import be.kanal.files.data.KanalLinkFs
+import be.kanal.files.data.LinkApi
+import be.kanal.files.server.LinkHub
+import org.junit.Assert.assertEquals
 import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertNotNull
@@ -109,6 +113,31 @@ class TvE2ETest {
         // OK ouvre l'élément qui a le focus (le volet ou la barre réagit sans erreur).
         key(KeyEvent.KEYCODE_DPAD_CENTER)
         compose.waitForIdle()
+    }
+
+    @Test fun appairageSurTvPuisTelecommande() {
+        compose.onNode(hasText("Transfert") and hasClickAction()).performClick()
+        compose.onNode(hasText("Appairer un appareil") and hasClickAction()).performScrollTo().performClick()
+        runCatching { compose.waitUntil(120_000) { ServerState.ui.value.running && LinkHub.pairing.session.value != null } }
+        val session = LinkHub.pairing.session.value
+        assertNotNull("appairage ouvert (serveur : ${ServerState.ui.value})", session)
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasContentDescription("Code d’appairage ${session!!.code.toList().joinToString(" ")}")).fetchSemanticsNodes().isNotEmpty()
+        }
+        // Un téléphone (simulé) tape le code : la TV l'affiche comme appairé.
+        val peer = LinkApi.info("127.0.0.1", ServerState.ui.value.httpPort!!)
+        assertEquals("tv", peer.kind)
+        val conn = LinkApi.pair(peer, session!!.code, be.kanal.files.server.LinkIdentity("tel-e2e", "Téléphone de test", "phone"))
+        compose.waitForText("« Téléphone de test » est appairé", timeout = 10_000)
+        // Télécommande : « Fichiers » puis « Accueil » arrivent par le réseau et pilotent la TV.
+        val fs = KanalLinkFs(conn)
+        fs.key("files")
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("pane-1")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForText("Télécommande : Téléphone de test")
+        fs.key("down"); fs.key("down")
+        fs.key("home")
+        compose.waitForText("Catégories", timeout = 10_000)
+        LinkHub.registry.remove("tel-e2e")
     }
 
     @Test fun transfertSurTvAvecQrCode() {

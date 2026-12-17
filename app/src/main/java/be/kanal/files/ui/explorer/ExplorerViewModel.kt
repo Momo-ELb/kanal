@@ -591,6 +591,15 @@ class ExplorerViewModel(private val app: Application) {
         }
     }
 
+    /** Kanal Link : envoie des éléments du téléphone dans « Download/Kanal » d'un appareil appairé. */
+    fun sendTo(conn: be.kanal.files.data.RemoteConn, items: List<FileItem>) {
+        _ui.update { it.copy(selection = emptySet()) }
+        runOp("Envoi") { progress ->
+            val n = be.kanal.files.data.LinkSender.sendFiles(conn, items.map { it.file }) { p -> progress(p.done, p.total, p.name) }
+            "${plural(n)} envoyé${if (n > 1) "s" else ""} à « ${conn.label} »"
+        }
+    }
+
     /** Extrait une archive du téléphone dans un dossier du même nom, à côté d'elle. */
     fun extractHere(archive: File) = runOp("Extraction", archive) { progress ->
         val out = FileOps.uniqueTarget(archive.parentFile ?: Storage.internalRoot, ArchiveFormat.baseName(archive.name))

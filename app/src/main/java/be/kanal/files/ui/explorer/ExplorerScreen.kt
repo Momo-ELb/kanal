@@ -108,6 +108,8 @@ fun ExplorerScreen(
     var detailsFor by remember { mutableStateOf<FileItem?>(null) }
     var compressFor by remember { mutableStateOf<List<FileItem>?>(null) }
     var newFolder by remember { mutableStateOf(false) }
+    var sendFor by remember { mutableStateOf<List<FileItem>?>(null) }
+    val hasDevices = remember(ui.conns) { ui.conns.any { it.type == be.kanal.files.data.ConnType.KANAL } }
 
     // Relit le dossier à chaque arrivée sur l'onglet et à chaque retour dans l'app
     // (fichiers ajoutés entre-temps par une autre app, par le PC en FTP / SFTP, etc.).
@@ -286,6 +288,8 @@ fun ExplorerScreen(
                     })
                 }
                 if (onSendToOther != null) add(MenuAction(KIcons.Split, "Vers l’autre volet", true) { onSendToOther(ui.selectedItems) })
+                val local = ui.selectedItems.all { it.origin == Origin.LOCAL }
+                if (hasDevices && local) add(MenuAction(KIcons.Send, "Envoyer vers…", true) { sendFor = ui.selectedItems })
                 add(MenuAction(KIcons.Info, "Détails", single) { detailsFor = ui.selectedItems.firstOrNull() })
                 if (ui.source is Source.Folder) add(MenuAction(KIcons.Archive, "Compresser", true) { compressFor = ui.selectedItems })
             }
@@ -345,6 +349,13 @@ fun ExplorerScreen(
         )
     }
     detailsFor?.let { item -> DetailsDialog(item, onDismiss = { detailsFor = null }) }
+    sendFor?.let { list ->
+        be.kanal.files.ui.link.SendToDeviceSheet(
+            what = if (list.size == 1) "« ${list[0].name} »" else "${list.size} éléments",
+            onDismiss = { sendFor = null },
+            onPick = { conn -> sendFor = null; vm.sendTo(conn, list) },
+        )
+    }
     compressFor?.let { list ->
         CompressSheet(
             items = list,

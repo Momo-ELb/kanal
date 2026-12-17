@@ -110,4 +110,14 @@ object KIcons {
     val Key by lazy { stroke("key", 1.8f, "M14.5 9.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z", "M13.2 12.8L20 19.6", "M17 16.6l2-2", "M18.8 18.4l1.6-1.6") }
     val Split by lazy { stroke("split", 1.8f, "M4 5h16v14H4z", "M12 5v14") }
     val Usb by lazy { stroke("usb", 1.8f, "M12 3v13", "M9 6l3-3 3 3", "M8 11v2l4 3 4-3v-3", "M12 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z") }
+
+    // Lot 3 : Kanal Link
+    val Tv by lazy { stroke("tv", 1.8f, "M3 5h18v12H3z", "M8 21h8", "M12 17v4") }
+    val Send by lazy { stroke("send", 1.8f, "M4 12l16-8-6 16-2.5-6.5z", "M11.5 13.5L20 4") }
+    val Link by lazy { stroke("link", 1.8f, "M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1", "M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1") }
+    val Remote by lazy { stroke("remote", 1.8f, "M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M12 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M10 14h.01M14 14h.01M10 17h.01M14 17h.01") }
+    val ArrowUp by lazy { stroke("arrow-up", 2f, "M12 19V5", "M6 11l6-6 6 6") }
+    val ArrowDown by lazy { stroke("arrow-down", 2f, "M12 5v14", "M6 13l6 6 6-6") }
+    val ArrowLeft by lazy { stroke("arrow-left", 2f, "M19 12H5", "M11 6l-6 6 6 6") }
+    val ArrowRight by lazy { stroke("arrow-right", 2f, "M5 12h14", "M13 6l6 6-6 6") }
 }

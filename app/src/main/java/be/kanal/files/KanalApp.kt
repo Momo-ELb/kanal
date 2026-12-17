@@ -28,6 +28,7 @@ class KanalApp : Application(), SingletonImageLoader.Factory {
         configureSshd()
         installBouncyCastle()
         createChannels()
+        be.kanal.files.server.LinkHub.init(this)
         // Corbeille : efface ce qui y est depuis plus de 30 jours (si l'accès au stockage est déjà accordé).
         Thread {
             runCatching { if (be.kanal.files.util.Perms.hasAllFiles(this)) be.kanal.files.util.DeviceTrash.get(this).purgeExpired() }
@@ -68,6 +69,9 @@ class KanalApp : Application(), SingletonImageLoader.Factory {
         )
         channel.description = getString(R.string.channel_server_desc)
         nm.createNotificationChannel(channel)
+        val received = NotificationChannel(CHANNEL_RECEIVED, getString(R.string.channel_received), NotificationManager.IMPORTANCE_DEFAULT)
+        received.description = getString(R.string.channel_received_desc)
+        nm.createNotificationChannel(received)
     }
 
     // Miniatures : images et vidéos (première image) dans l'explorateur.
@@ -78,5 +82,6 @@ class KanalApp : Application(), SingletonImageLoader.Factory {
 
     companion object {
         const val CHANNEL_SERVER = "server"
+        const val CHANNEL_RECEIVED = "received"
     }
 }

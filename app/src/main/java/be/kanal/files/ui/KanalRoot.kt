@@ -58,6 +58,13 @@ import be.kanal.files.ui.explorer.ExplorerWorkspace
 import be.kanal.files.ui.explorer.Source
 import be.kanal.files.ui.explorer.WorkspaceViewModel
 import be.kanal.files.util.Device
+import be.kanal.files.server.LinkHub
+import be.kanal.files.ui.link.LinkDeviceScreen
+import be.kanal.files.ui.link.PairScreen
+import be.kanal.files.ui.link.RemoteScreen
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.foundation.layout.widthIn
+import kotlinx.coroutines.delay
 import be.kanal.files.ui.home.HomeScreen
 import be.kanal.files.ui.home.HomeViewModel
 import be.kanal.files.ui.home.Tool
@@ -79,7 +86,7 @@ import be.kanal.files.util.Perms
 enum class Tab(val label: String) { HOME("Accueil"), FILES("Fichiers"), TRANSFER("Transfert") }
 
 /** Écrans plein écran ouverts par-dessus les onglets. */
-enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK, TRASH, APPS, VIEWER, BULK_RENAME }
+enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK, TRASH, APPS, VIEWER, BULK_RENAME, PAIR, LINK_DEVICE, LINK_REMOTE }
 
 @Composable
 fun KanalRoot(requestedTab: MutableState<String?>) {
@@ -128,11 +135,19 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
     var viewPaths by rememberSaveable { mutableStateOf(listOf<String>()) }
     var viewIndex by rememberSaveable { mutableStateOf(0) }
     var renamePaths by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var linkConn by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(requestedTab.value) {
-        if (requestedTab.value == MainActivity.TAB_TRANSFER) {
-            tab = Tab.TRANSFER
-            overlay = Overlay.NONE
+        val r = requestedTab.value
+        when {
+            r == MainActivity.TAB_TRANSFER -> { tab = Tab.TRANSFER; overlay = Overlay.NONE }
+            r == MainActivity.TAB_HOME -> { tab = Tab.HOME; overlay = Overlay.NONE }
+            r == MainActivity.TAB_FILES -> { tab = Tab.FILES; overlay = Overlay.NONE }
+            r != null && r.startsWith(MainActivity.OPEN_PREFIX) -> {
+                explorer.openFromHome(java.io.File(r.removePrefix(MainActivity.OPEN_PREFIX)))
+                tab = Tab.FILES
+                overlay = Overlay.NONE
+            }
         }
         requestedTab.value = null
     }
@@ -151,9 +166,21 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
             NetworkScreen(
                 onBack = close,
                 onOpenServer = { c -> explorer.openRemote(c.id); overlay = Overlay.NONE; tab = Tab.FILES },
+                onOpenDevice = { id -> linkConn = id; overlay = Overlay.LINK_DEVICE },
             )
             return
         }
+        Overlay.PAIR -> { PairScreen(onBack = close); return }
+        Overlay.LINK_DEVICE -> {
+            LinkDeviceScreen(
+                linkConn,
+                onBack = { overlay = Overlay.NETWORK },
+                onBrowse = { id -> explorer.openRemote(id); overlay = Overlay.NONE; tab = Tab.FILES },
+                onRemote = { overlay = Overlay.LINK_REMOTE },
+            )
+            return
+        }
+        Overlay.LINK_REMOTE -> { RemoteScreen(linkConn, onBack = { overlay = Overlay.LINK_DEVICE }); return }
         Overlay.TRASH -> { TrashScreen(onBack = close); return }
         Overlay.APPS -> { AppsScreen(onBack = close); return }
         Overlay.VIEWER -> {
@@ -224,20 +251,81 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
                         overlay = Overlay.BULK_RENAME
                     },
                 )
-                Tab.TRANSFER -> TransferScreen(onOpenSettings = { overlay = Overlay.SERVER_SETTINGS })
+                Tab.TRANSFER -> TransferScreen(onOpenSettings = { overlay = Overlay.SERVER_SETTINGS }, onPair = { overlay = Overlay.PAIR })
             }
     }
 
+    // Kanal Link : fichiers reçus d'un appareil appairé, télécommande en cours.
+    val withBanners: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize()) {
+            content()
+            LinkBanners(onOpen = { dir -> explorer.openFromHome(dir); tab = Tab.FILES })
+        }
+    }
     if (rail) {
         Row(Modifier.fillMaxSize().background(K.c.bg)) {
             NavRail(tab) { tab = it }
-            Box(Modifier.weight(1f).fillMaxHeight()) { content() }
+            Box(Modifier.weight(1f).fillMaxHeight()) { withBanners() }
         }
     } else {
         Column(Modifier.fillMaxSize().background(K.c.bg)) {
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            Box(Modifier.weight(1f).fillMaxWidth()) { withBanners() }
             if (!(tab == Tab.FILES && explorerUi.selectionMode)) {
                 BottomNav(tab) { tab = it }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkBanners(onOpen: (java.io.File) -> Unit) {
+    val k = K.c
+    val received by LinkHub.received.collectAsStateWithLifecycle()
+    val remote by LinkHub.remote.collectAsStateWithLifecycle()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(received, remote) {
+        while (true) {
+            now = System.currentTimeMillis()
+            val r = received
+            if (r != null && now - r.at > 12_000) LinkHub.consumeReceived()
+            delay(1000)
+        }
+    }
+    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        val rem = remote
+        if (rem != null && now - rem.at < 8_000) {
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 12.dp).height(32.dp).clip(RoundedCornerShape(16.dp))
+                    .background(k.cats.getValue(be.kanal.files.data.Kind.AUDIO).first).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val fg = k.cats.getValue(be.kanal.files.data.Kind.AUDIO).second
+                Icon(KIcons.Remote, null, tint = fg, modifier = Modifier.size(16.dp))
+                Text("Télécommande : ${rem.from}", style = KType.smallStrong, color = fg)
+            }
+        }
+        val r = received
+        if (r != null) {
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(16.dp).widthIn(max = 420.dp).clip(RoundedCornerShape(20.dp))
+                    .background(k.ink).padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(KIcons.Download, null, tint = k.bg, modifier = Modifier.size(22.dp))
+                Column(Modifier.weight(1f, fill = false)) {
+                    Text(
+                        "${if (r.count > 1) "${r.count} fichiers reçus" else "1 fichier reçu"} de ${r.from}",
+                        style = KType.bodyStrong, color = k.bg,
+                    )
+                    Text(r.folder, style = KType.small, color = k.bg.copy(alpha = 0.75f))
+                }
+                Row(
+                    Modifier.height(40.dp).clip(RoundedCornerShape(12.dp)).background(k.accent)
+                        .clickable(role = Role.Button) { LinkHub.consumeReceived(); onOpen(LinkHub.receivedDir(r.folder)) }.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) { Text("Ouvrir", style = KType.labelStrong, color = k.onAccent) }
             }
         }
     }

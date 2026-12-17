@@ -19,7 +19,7 @@ data class ServerConfig(
 )
 
 /** Une connexion enregistrée, quel que soit le protocole (pour les listes et l'explorateur). */
-data class ConnRef(val id: String, val label: String, val type: ConnType, val subtitle: String)
+data class ConnRef(val id: String, val label: String, val type: ConnType, val subtitle: String, val kind: String = "")
 
 /** Double volet : automatique (écran large, TV), toujours, jamais. */
 enum class DualPaneMode(val label: String) { AUTO("Automatique"), ALWAYS("Toujours"), NEVER("Jamais") }
@@ -77,6 +77,13 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putInt("http_port", v).apply()
 
     // Affichage : double volet
+    /** Identifiant de cet appareil pour Kanal Link (créé une fois, gardé ensuite). */
+    val deviceId: String
+        get() = sp.getString("device_id", null) ?: java.util.UUID.randomUUID().toString().also { sp.edit().putString("device_id", it).apply() }
+
+    /** Appareils Kanal appairés (connexions de type KANAL). */
+    fun linkedDevices(): List<RemoteConn> = remotes.filter { it.type == ConnType.KANAL }
+
     var dualPane: DualPaneMode
         get() = runCatching { DualPaneMode.valueOf(sp.getString("dual_pane", DualPaneMode.AUTO.name)!!) }.getOrDefault(DualPaneMode.AUTO)
         set(v) = sp.edit().putString("dual_pane", v.name).apply()
@@ -100,7 +107,8 @@ class Prefs(context: Context) {
         smbServers.map { ConnRef(it.id, it.label, ConnType.SMB, it.host) } +
             remotes.map { c ->
                 val port = if (c.port != c.type.defaultPort) ":${c.port}" else ""
-                ConnRef(c.id, c.label, c.type, c.host + port + (c.path.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""))
+                val where = c.host + port + (c.path.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+                ConnRef(c.id, c.label, c.type, if (c.type == ConnType.KANAL) "${be.kanal.files.server.LinkIdentity.label(c.kind)} · $where" else where, c.kind)
             }
 
     /** Le système de fichiers distant d'une connexion enregistrée (SMB ou autre), ou null. */

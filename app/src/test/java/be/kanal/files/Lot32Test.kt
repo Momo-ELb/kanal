@@ -124,6 +124,38 @@ class RemoteFsTest {
         if (disk != null) assertFalse(File(disk, "Chantier été").exists())
     }
 
+    @Test fun `Kanal Link - parcours complet contre un autre Kanal appaire`() {
+        val reg = be.kanal.files.server.LinkRegistry(File(tmp.root, "clients.json"))
+        val pairing = be.kanal.files.server.LinkPairing(reg)
+        val host = be.kanal.files.server.LinkHost({ be.kanal.files.server.LinkIdentity("tv-1", "TV du salon", "tv") }, reg, pairing)
+        val http = KanalHttp(root, 0, key = "WEBKEY", link = host).also { it.start() }
+        try {
+            val code = pairing.start().code
+            val conn = be.kanal.files.data.LinkApi.pair(
+                be.kanal.files.data.LinkPeer("tv-1", "TV du salon", "tv", "127.0.0.1", http.localPort), code,
+                be.kanal.files.server.LinkIdentity("tel-1", "Pixel", "phone"),
+            )
+            assertEquals(ConnType.KANAL, conn.type)
+            assertEquals("tv-1", conn.user)
+            assertEquals("tv", conn.kind)
+            exercise(keep(Remotes.create(conn)), root)
+            // Dossier d'arrivée des envois créé au besoin.
+            val fs = Remotes.create(conn) as be.kanal.files.data.KanalLinkFs
+            assertEquals("Download/Kanal", fs.inbox())
+            assertTrue(File(root, "Download/Kanal").isDirectory)
+            val sentName = fs.send("Download/Kanal", "photo.jpg", 3, 0, "abc".byteInputStream()) {}
+            assertEquals("photo.jpg", sentName)
+            assertEquals("photo (2).jpg", fs.send("Download/Kanal", "photo.jpg", 3, 0, "xyz".byteInputStream()) {})
+            // Jeton retiré par la TV : refus explicite.
+            reg.remove("tel-1")
+            try { fs.list(""); fail("le jeton retiré doit être refusé") } catch (e: AuthRefusedException) {
+                assertTrue(e.message!!.contains("appaire"))
+            }
+        } finally {
+            http.stop()
+        }
+    }
+
     @Test fun `FTP - parcours complet contre le serveur Kanal`() {
         val cfg = config()
         ftp = KanalFtp(cfg).also { it.start() }

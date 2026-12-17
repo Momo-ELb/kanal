@@ -1,0 +1,214 @@
+package be.kanal.files.data
+
+import be.kanal.files.server.LinkIdentity
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okio.BufferedSink
+import org.json.JSONObject
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.TimeUnit
+
+/** Un autre appareil Kanal vu sur le Wi-Fi (ou ajouté par son adresse). */
+data class LinkPeer(val id: String, val name: String, val kind: String, val host: String, val port: Int, val pairing: Boolean = false)
+
+class PairRefusedException(message: String, val triesLeft: Int? = null) : IOException(message)
+
+/** Appels « sans jeton » vers un autre Kanal : présentation et appairage. */
+object LinkApi {
+    val http: OkHttpClient by lazy {
+        OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build()
+    }
+    private val JSON = "application/json; charset=utf-8".toMediaType()
+
+    fun base(host: String, port: Int): HttpUrl {
+        val h = host.trim().removePrefix("http://").substringBefore('/').let { if (it.contains(':') && !it.startsWith('[')) it.substringBefore(':') else it }
+        return HttpUrl.Builder().scheme("http").host(h).port(port).build()
+    }
+
+    /** « 192.168.1.50 » ou « 192.168.1.50:8080 » → hôte et port. */
+    fun parseAddress(text: String, defaultPort: Int = ConnType.KANAL.defaultPort): Pair<String, Int> {
+        val t = text.trim().removePrefix("http://").substringBefore('/')
+        val i = t.lastIndexOf(':')
+        return if (i > 0 && t.indexOf(':') == i) t.substring(0, i) to (t.substring(i + 1).toIntOrNull() ?: defaultPort) else t to defaultPort
+    }
+
+    fun info(host: String, port: Int): LinkPeer {
+        val url = base(host, port).newBuilder().addPathSegments("link/info").build()
+        http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+            if (r.code == 404) throw IOException("Ce n’est pas un appareil Kanal (ou sa version est trop ancienne)")
+            if (!r.isSuccessful) throw IOException("Réponse ${r.code}")
+            val o = JSONObject(r.body?.string() ?: "{}")
+            if (o.optString("app") != "kanal") throw IOException("Ce n’est pas un appareil Kanal")
+            return LinkPeer(o.optString("id"), o.optString("name"), o.optString("kind"), host, port, o.optBoolean("pairing"))
+        }
+    }
+
+    /** Envoie le code affiché sur l'autre appareil ; renvoie la connexion à enregistrer (avec son jeton). */
+    fun pair(peer: LinkPeer, code: String, me: LinkIdentity): RemoteConn {
+        val url = base(peer.host, peer.port).newBuilder().addPathSegments("link/pair").build()
+        val body = JSONObject().put("code", code).put("id", me.id).put("name", me.name).put("kind", me.kind).toString().toRequestBody(JSON)
+        http.newCall(Request.Builder().url(url).post(body).build()).execute().use { r ->
+            val o = runCatching { JSONObject(r.body?.string() ?: "{}") }.getOrDefault(JSONObject())
+            when (r.code) {
+                200 -> Unit
+                403 -> {
+                    val left = o.optInt("triesLeft", -1).takeIf { it >= 0 }
+                    throw PairRefusedException(if (left != null) "Code faux · encore $left essai${if (left > 1) "s" else ""}" else "Code faux", left)
+                }
+                429, 409 -> throw PairRefusedException(o.optString("error").ifEmpty { "Appairage refusé" })
+                else -> throw IOException(o.optString("error").ifEmpty { "Réponse ${r.code}" })
+            }
+            val token = o.optString("token").ifEmpty { throw IOException("Réponse incomplète") }
+            return RemoteConn(
+                type = ConnType.KANAL,
+                label = o.optString("name").ifEmpty { peer.name },
+                host = peer.host,
+                port = peer.port,
+                user = o.optString("id").ifEmpty { peer.id },
+                password = token,
+                kind = o.optString("kind").ifEmpty { peer.kind },
+                secure = false,
+            )
+        }
+    }
+}
+
+/**
+ * Un appareil Kanal appairé vu comme une connexion : sa page web (KanalHttp) avec le jeton d'appairage.
+ * Parcourir, envoyer, télécharger, renommer, copier, déplacer et supprimer se font côté appareil.
+ */
+class KanalLinkFs(val conn: RemoteConn, private val http: OkHttpClient = LinkApi.http) : StreamRemoteFs() {
+    override val id: String get() = conn.id
+    private val base = LinkApi.base(conn.host, conn.port)
+    private val start = conn.path.trim().trim('/')
+
+    private fun abs(rel: String) = RemotePaths.join(start, rel)
+
+    private fun url(path: String, vararg q: Pair<String, String>): HttpUrl {
+        val b = base.newBuilder().addPathSegments(path.trimStart('/'))
+        q.forEach { (k, v) -> b.addQueryParameter(k, v) }
+        return b.build()
+    }
+
+    private fun req(u: HttpUrl) = Request.Builder().url(u).header("Authorization", "Bearer ${conn.password}")
+
+    private fun <T> call(r: Request, block: (Response) -> T): T = http.newCall(r).execute().use { resp ->
+        if (resp.code == 403) {
+            val msg = runCatching { JSONObject(resp.peekBody(4096).string()).optString("error") }.getOrDefault("")
+            if (msg.startsWith("Appareil non appairé") || msg.startsWith("Clé d’accès")) {
+                throw AuthRefusedException("Cet appareil ne te reconnaît plus : appaire-le de nouveau")
+            }
+        }
+        block(resp)
+    }
+
+    private fun check(r: Response, what: String) {
+        if (r.isSuccessful) return
+        val msg = runCatching { JSONObject(r.body?.string() ?: "").optString("error") }.getOrNull()?.ifEmpty { null }
+        throw IOException("$what : ${msg ?: "erreur ${r.code}"}")
+    }
+
+    private val empty = ByteArray(0).toRequestBody(null)
+
+    private fun entry(rel: String, o: JSONObject) =
+        RemoteEntry(o.optString("name"), rel, o.optBoolean("dir"), o.optLong("size"), o.optLong("modified"))
+
+    override fun list(path: String): List<RemoteEntry> = call(req(url("api/list", "path" to abs(path), "hidden" to "1")).get().build()) { r ->
+        check(r, "Lecture du dossier")
+        val a = JSONObject(r.body?.string() ?: "{}").optJSONArray("items") ?: return@call emptyList()
+        (0 until a.length()).map { i -> a.getJSONObject(i).let { o -> entry(RemotePaths.join(path, o.optString("name")), o) } }
+    }
+
+    override fun stat(path: String): RemoteEntry? = call(req(url("api/stat", "path" to abs(path))).get().build()) { r ->
+        if (r.code == 404) return@call null
+        check(r, "Lecture")
+        entry(path.trim('/'), JSONObject(r.body?.string() ?: "{}"))
+    }
+
+    override fun mkdir(path: String) = call(
+        req(url("api/mkdir", "path" to abs(RemotePaths.parent(path)), "name" to RemotePaths.name(path))).post(empty).build(),
+    ) { r -> if (r.code != 409) check(r, "Création du dossier") }
+
+    /** Kanal supprime un dossier avec son contenu en une seule requête. */
+    override fun delete(path: String, isDir: Boolean) = call(req(url("api/delete", "path" to abs(path))).post(empty).build()) { check(it, "Suppression") }
+
+    override fun deleteFile(path: String) = delete(path, false)
+    override fun deleteEmptyDir(path: String) = delete(path, true)
+
+    override fun rename(path: String, newName: String, isDir: Boolean) =
+        call(req(url("api/rename", "path" to abs(path), "name" to newName)).post(empty).build()) { check(it, "Renommage") }
+
+    override fun renameTo(from: String, to: String) {
+        if (RemotePaths.parent(from) == RemotePaths.parent(to)) rename(from, RemotePaths.name(to), false)
+        else moveWithin(from, RemotePaths.parent(to), false)
+    }
+
+    override fun copyWithin(path: String, destDir: String, isDir: Boolean) =
+        call(req(url("api/copy", "path" to abs(path), "to" to abs(destDir))).post(empty).build()) { check(it, "Copie") }
+
+    override fun moveWithin(path: String, destDir: String, isDir: Boolean) =
+        call(req(url("api/move", "path" to abs(path), "to" to abs(destDir))).post(empty).build()) { check(it, "Déplacement") }
+
+    override fun retrieve(path: String, out: OutputStream, onChunk: (Long) -> Unit) = call(req(url("api/file", "path" to abs(path))).get().build()) { r ->
+        check(r, "Téléchargement")
+        r.body?.byteStream()?.use { copyStream(it, out, onChunk) }
+        Unit
+    }
+
+    override fun store(path: String, input: InputStream, length: Long, modified: Long, onChunk: (Long) -> Unit) {
+        val body = object : RequestBody() {
+            override fun contentType() = "application/octet-stream".toMediaType()
+            override fun contentLength() = length
+            override fun writeTo(sink: BufferedSink) {
+                val buf = ByteArray(128 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    sink.write(buf, 0, n)
+                    onChunk(n.toLong())
+                }
+            }
+        }
+        val q = mutableListOf("path" to abs(RemotePaths.parent(path)), "name" to RemotePaths.name(path))
+        if (modified > 0) q += "modified" to modified.toString()
+        call(req(url("api/upload", *q.toTypedArray())).put(body).build()) { check(it, "Envoi") }
+    }
+
+    /** Télécommande : une touche (« up », « ok », « back »…). */
+    fun key(k: String) = call(req(url("link/key", "k" to k)).post(empty).build()) { check(it, "Télécommande") }
+
+    /** Prévient l'appareil qu'un envoi est terminé (il affiche « 3 fichiers reçus »). */
+    fun received(count: Int, folder: String) =
+        call(req(url("link/received", "count" to count.toString(), "folder" to abs(folder))).post(empty).build()) { check(it, "Envoi") }
+
+    /** Envoie un flux (ex. une photo de la galerie) dans [dir] ; renvoie le nom retenu par l'appareil. */
+    fun send(dir: String, name: String, length: Long, modified: Long, input: InputStream, onChunk: (Long) -> Unit): String {
+        val target = unique(dir, name, false)
+        store(target, input, length, modified, onChunk)
+        return RemotePaths.name(target)
+    }
+
+    /** Dossier où arrivent les envois : « Download/Kanal » (créé au besoin). */
+    fun inbox(): String {
+        if (stat(INBOX_PARENT) == null) mkdir(INBOX_PARENT)
+        if (stat(INBOX) == null) mkdir(INBOX)
+        return INBOX
+    }
+
+    override fun test(): String {
+        val n = list("").size
+        return "$n élément${if (n > 1) "s" else ""}"
+    }
+
+    companion object {
+        const val INBOX_PARENT = "Download"
+        const val INBOX = "Download/Kanal"
+    }
+}

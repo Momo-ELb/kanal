@@ -85,6 +85,7 @@ class TransferService : Service() {
                             File(cfg.root), cfg.httpPort, Prefs.generateKey(),
                             deviceName = deviceName(),
                             listener = webListener,
+                            link = LinkHub.host(),
                         ).also { it.start() }
                     }
                         .onSuccess { http = it }
@@ -107,6 +108,8 @@ class TransferService : Service() {
                 )
             }
             if (ok) {
+                // Les autres Kanal du Wi-Fi voient cet appareil (appairage, envoi, télécommande).
+                http?.let { LinkHub.advertise(it.localPort) }
                 acquireLocks()
                 watchNetwork()
                 refreshNotification()
@@ -120,8 +123,12 @@ class TransferService : Service() {
     /** Visiteurs et fichiers de la page web, dans l'activité de l'écran Transfert. */
     private val webListener = object : KanalHttp.Listener {
         override fun onClient(address: String, userAgent: String?) {
-            if (ServerState.ui.value.clients.any { it.id == "web-$address" }) return
-            ServerState.clientConnected(Client("web-$address", address, "Web", browser(userAgent), System.currentTimeMillis()))
+            val kanal = userAgent?.startsWith("Kanal · ") == true
+            val id = (if (kanal) "kanal-" else "web-") + address
+            if (ServerState.ui.value.clients.any { it.id == id }) return
+            ServerState.clientConnected(
+                Client(id, address, if (kanal) "Kanal" else "Web", if (kanal) userAgent!!.removePrefix("Kanal · ") else browser(userAgent), System.currentTimeMillis()),
+            )
         }
 
         override fun onTransfer(name: String, incoming: Boolean, size: Long, address: String) {
@@ -237,6 +244,8 @@ class TransferService : Service() {
         ftp?.stop(); ftp = null
         sftp?.stop(); sftp = null
         http?.stop(); http = null
+        LinkHub.stopAdvertising()
+        LinkHub.pairing.stop()
         runCatching { wifiLock?.release() }; wifiLock = null
         runCatching { wakeLock?.release() }; wakeLock = null
         networkCallback?.let { cb ->

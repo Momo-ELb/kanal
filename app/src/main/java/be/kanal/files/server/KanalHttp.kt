@@ -30,7 +30,11 @@ import java.util.zip.ZipOutputStream
  * Page web d'envoi et de réception : un petit serveur HTTP/1.1 sans dépendance.
  * - `GET /` : la page (HTML + JS), `GET /api/list`, `GET /api/file` (avec Range pour les vidéos),
  *   `GET /api/zip` (dossier en ZIP), `PUT /api/upload` (corps brut, un fichier par requête), `POST /api/mkdir`.
- * - Accès protégé par une clé ([key]) donnée dans l'adresse (QR code), puis gardée dans un cookie.
+ * - Gestion à distance : `GET /api/stat`, `POST /api/delete`, `/api/rename`, `/api/copy`, `/api/move`.
+ * - Accès protégé par une clé ([key]) donnée dans l'adresse (QR code), puis gardée dans un cookie,
+ *   ou par le jeton d'un appareil Kanal appairé (`Authorization: Bearer …`, voir [LinkHost]).
+ * - Kanal Link ([link]) : `GET /link/info` et `POST /link/pair` sans clé ; `POST /link/key` (télécommande)
+ *   et `POST /link/received` (fin d'un envoi) réservés aux appareils appairés.
  * - Impossible de sortir de [root] (chemins canoniques vérifiés).
  */
 class KanalHttp(
@@ -40,6 +44,7 @@ class KanalHttp(
     private val deviceName: String = "Kanal",
     private val page: () -> ByteArray = { defaultPage() },
     private val listener: Listener = object : Listener {},
+    private val link: LinkHost? = null,
 ) {
     interface Listener {
         fun onClient(address: String, userAgent: String?) {}
@@ -109,7 +114,7 @@ class KanalHttp(
             try {
                 route(req, out)
             } catch (e: HttpError) {
-                runCatching { sendText(out, e.code, e.message ?: "", json = req.path.startsWith("/api/")) }
+                runCatching { sendText(out, e.code, e.message ?: "", json = req.path.startsWith("/api/") || req.path.startsWith("/link/")) }
             } catch (_: SocketException) {
                 // le navigateur a fermé la connexion (annulation d'un envoi, lecture vidéo interrompue)
             } catch (e: Exception) {
@@ -157,7 +162,79 @@ class KanalHttp(
         return MessageDigest.isEqual(given.toByteArray(), key.toByteArray())
     }
 
+    /** L'appareil appairé qui présente son jeton, ou null. */
+    private fun linked(r: Req): LinkClient? {
+        val h = link ?: return null
+        val auth = r.header("authorization") ?: return null
+        if (!auth.startsWith("Bearer ", ignoreCase = true)) return null
+        return h.registry.find(auth.substring(7).trim())
+    }
+
+    private fun readJson(r: Req): JSONObject {
+        val length = r.header("content-length")?.toIntOrNull() ?: throw HttpError(411, "Taille manquante")
+        if (length > 8192) throw HttpError(400, "Requête trop grande")
+        val buf = ByteArray(length)
+        var off = 0
+        while (off < length) {
+            val n = r.body.read(buf, off, length - off)
+            if (n < 0) break
+            off += n
+        }
+        return runCatching { JSONObject(String(buf, 0, off, Charsets.UTF_8)) }.getOrElse { throw HttpError(400, "JSON invalide") }
+    }
+
+    private fun sendJson(out: OutputStream, code: Int, o: JSONObject) =
+        sendBytes(out, code, "application/json; charset=utf-8", o.toString().toByteArray())
+
+    private fun linkRoute(r: Req, out: OutputStream, h: LinkHost): Boolean {
+        when {
+            r.method == "GET" && r.path == "/link/info" -> {
+                sendJson(out, 200, h.identity().toJson().put("pairing", h.pairing.current() != null).put("port", localPort))
+            }
+            r.method == "POST" && r.path == "/link/pair" -> {
+                val o = readJson(r)
+                when (val res = h.pairing.pair(o.optString("code"), o.optString("id"), o.optString("name"), o.optString("kind"))) {
+                    is LinkPairing.Result.Ok -> {
+                        h.events.onPaired(res.client)
+                        sendJson(out, 200, h.identity().toJson().put("token", res.token))
+                    }
+                    is LinkPairing.Result.WrongCode ->
+                        sendJson(out, 403, JSONObject().put("error", "Code faux").put("triesLeft", res.triesLeft))
+                    LinkPairing.Result.TooManyTries ->
+                        sendJson(out, 429, JSONObject().put("error", "Trop d’essais : un nouveau code s’affiche sur l’appareil"))
+                    LinkPairing.Result.NotPairing ->
+                        sendJson(out, 409, JSONObject().put("error", "L’appairage n’est pas ouvert sur l’appareil"))
+                }
+            }
+            else -> return false
+        }
+        return true
+    }
+
     private fun route(r: Req, out: OutputStream) {
+        link?.let { if (linkRoute(r, out, it)) return }
+        val peer = linked(r)
+        if (peer != null) {
+            listener.onClient(r.address, "Kanal · ${peer.name}")
+            when {
+                r.method == "POST" && r.path == "/link/key" -> {
+                    val key = r.query["k"] ?: throw HttpError(400, "Touche manquante")
+                    if (key !in LinkHost.KEYS) throw HttpError(400, "Touche inconnue")
+                    link!!.events.onKey(key, peer)
+                    sendJson(out, 200, JSONObject().put("ok", true))
+                    return
+                }
+                r.method == "POST" && r.path == "/link/received" -> {
+                    val n = r.query["count"]?.toIntOrNull() ?: 0
+                    link!!.events.onReceived(n, r.query["folder"] ?: "", peer)
+                    sendJson(out, 200, JSONObject().put("ok", true))
+                    return
+                }
+            }
+            apiRoute(r, out)
+            return
+        }
+        if (r.path.startsWith("/link/")) throw HttpError(403, "Appareil non appairé")
         if (!authorized(r)) {
             if (r.path == "/" || r.path == "/index.html") {
                 sendBytes(out, 403, "text/html; charset=utf-8", deniedPage().toByteArray())
@@ -174,15 +251,67 @@ class KanalHttp(
             )
             return
         }
+        apiRoute(r, out)
+    }
+
+    private fun apiRoute(r: Req, out: OutputStream) {
         when {
             r.method == "GET" && r.path == "/api/list" -> list(r, out)
+            r.method == "GET" && r.path == "/api/stat" -> stat(r, out)
             r.method == "GET" && r.path == "/api/file" -> file(r, out)
             r.method == "GET" && r.path == "/api/zip" -> zip(r, out)
             (r.method == "PUT" || r.method == "POST") && r.path == "/api/upload" -> upload(r, out)
             r.method == "POST" && r.path == "/api/mkdir" -> mkdir(r, out)
+            r.method == "POST" && r.path == "/api/delete" -> delete(r, out)
+            r.method == "POST" && r.path == "/api/rename" -> rename(r, out)
+            r.method == "POST" && (r.path == "/api/copy" || r.path == "/api/move") -> copyOrMove(r, out, move = r.path == "/api/move")
             r.path == "/favicon.ico" -> sendBytes(out, 204, "image/x-icon", ByteArray(0))
             else -> throw HttpError(404, "Introuvable")
         }
+    }
+
+    private fun itemJson(f: File): JSONObject =
+        JSONObject().put("name", f.name).put("dir", f.isDirectory).put("size", if (f.isDirectory) 0 else f.length())
+            .put("modified", f.lastModified()).put("count", if (f.isDirectory) (f.list()?.count { !it.startsWith(".") } ?: 0) else 0)
+
+    private fun stat(r: Req, out: OutputStream) {
+        val f = resolve(r.query["path"] ?: "")
+        if (!f.exists()) throw HttpError(404, "Introuvable")
+        sendJson(out, 200, itemJson(f).put("path", relOf(f)))
+    }
+
+    private fun existing(r: Req, param: String = "path"): File {
+        val f = resolve(r.query[param] ?: throw HttpError(400, "Chemin manquant"))
+        if (f == rootDir) throw HttpError(403, "Le dossier partagé lui-même ne se modifie pas")
+        if (!f.exists()) throw HttpError(404, "Introuvable")
+        return f
+    }
+
+    private fun delete(r: Req, out: OutputStream) {
+        val f = existing(r)
+        if (!f.deleteRecursively()) throw HttpError(500, "Suppression impossible")
+        sendJson(out, 200, JSONObject().put("ok", true))
+    }
+
+    private fun rename(r: Req, out: OutputStream) {
+        val f = existing(r)
+        val name = safeName(r.query["name"] ?: throw HttpError(400, "Nom manquant"))
+        val target = File(f.parentFile, name)
+        if (target.exists()) throw HttpError(409, "« $name » existe déjà")
+        if (!f.renameTo(target)) throw HttpError(500, "Renommage impossible")
+        sendJson(out, 200, itemJson(target).put("path", relOf(target)))
+    }
+
+    private fun copyOrMove(r: Req, out: OutputStream, move: Boolean) {
+        val f = existing(r)
+        val dest = resolve(r.query["to"] ?: "")
+        if (!dest.isDirectory) throw HttpError(404, "Dossier de destination introuvable")
+        if (f.isDirectory && (dest == f || dest.path.startsWith(f.path + "/"))) throw HttpError(400, "Impossible de mettre un dossier dans lui-même")
+        if (move && f.parentFile == dest) { sendJson(out, 200, itemJson(f).put("path", relOf(f))); return }
+        val target = unique(dest, f.name)
+        val ok = if (move) f.renameTo(target) || (f.copyRecursively(target) && f.deleteRecursively()) else f.copyRecursively(target)
+        if (!ok) throw HttpError(500, if (move) "Déplacement impossible" else "Copie impossible")
+        sendJson(out, 200, itemJson(target).put("path", relOf(target)))
     }
 
     /** Fichier ou dossier de [rel] dans le dossier partagé ; refuse tout ce qui en sort. */
@@ -220,10 +349,7 @@ class KanalHttp(
         val items = (dir.listFiles() ?: emptyArray())
             .filter { hidden || !it.name.startsWith(".") }
             .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))
-            .map { f ->
-                JSONObject().put("name", f.name).put("dir", f.isDirectory).put("size", if (f.isDirectory) 0 else f.length())
-                    .put("modified", f.lastModified()).put("count", if (f.isDirectory) (f.list()?.count { !it.startsWith(".") } ?: 0) else 0)
-            }
+            .map { f -> itemJson(f) }
         val body = JSONObject()
             .put("device", deviceName)
             .put("path", relOf(dir))
@@ -355,7 +481,8 @@ class KanalHttp(
 
     private fun reason(code: Int) = when (code) {
         200 -> "OK"; 204 -> "No Content"; 206 -> "Partial Content"; 400 -> "Bad Request"; 403 -> "Forbidden"; 404 -> "Not Found"
-        409 -> "Conflict"; 411 -> "Length Required"; 416 -> "Range Not Satisfiable"; 507 -> "Insufficient Storage"; else -> "Error"
+        409 -> "Conflict"; 411 -> "Length Required"; 416 -> "Range Not Satisfiable"; 429 -> "Too Many Requests"
+        507 -> "Insufficient Storage"; else -> "Error"
     }
 
     private fun writeHead(out: OutputStream, code: Int, type: String, length: Long?, extra: List<Pair<String, String>> = emptyList()) {

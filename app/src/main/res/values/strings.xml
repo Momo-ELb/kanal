@@ -3,4 +3,7 @@
     <string name="app_name">Kanal</string>
     <string name="channel_server">Serveur Wi-Fi</string>
     <string name="channel_server_desc">Indique que le serveur FTP / SFTP est en marche</string>
+    <string name="channel_received">Fichiers reçus</string>
+    <string name="channel_received_desc">Fichiers envoyés par un appareil Kanal appairé</string>
+    <string name="share_to_kanal">Envoyer avec Kanal</string>
 </resources>

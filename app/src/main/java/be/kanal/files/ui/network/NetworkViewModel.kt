@@ -7,12 +7,16 @@ import be.kanal.files.data.ConnRef
 import be.kanal.files.data.ConnType
 import be.kanal.files.data.HostKeyChangedException
 import be.kanal.files.data.LanScanner
+import be.kanal.files.data.LinkApi
+import be.kanal.files.data.LinkPeer
 import be.kanal.files.data.Prefs
 import be.kanal.files.data.RemoteConn
 import be.kanal.files.data.Remotes
 import be.kanal.files.data.SftpFs
 import be.kanal.files.data.SmbRepo
 import be.kanal.files.data.SmbServer
+import be.kanal.files.server.LinkDiscovery
+import be.kanal.files.server.LinkHub
 import be.kanal.files.server.Net
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -100,6 +104,17 @@ data class NetworkUi(
     val testing: Boolean = false,
     val test: TestResult? = null,
     val message: String? = null,
+    /** Autres Kanal vus sur le Wi-Fi (pas encore appairés). */
+    val nearby: List<LinkPeer> = emptyList(),
+    /** Appareil Kanal en cours d'appairage (écran du code). */
+    val pairWith: LinkPeer? = null,
+    val pairing: Boolean = false,
+    val pairError: String? = null,
+    /** « Ajouter un appareil Kanal par son adresse » : en cours de recherche / erreur. */
+    val lookingUp: Boolean = false,
+    val lookupError: String? = null,
+    /** Appareil à ouvrir après un appairage réussi (consommé par l'écran). */
+    val openDevice: String? = null,
 )
 
 class NetworkViewModel(app: Application) : AndroidViewModel(app) {
@@ -107,6 +122,66 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(NetworkUi())
     val ui: StateFlow<NetworkUi> = _ui.asStateFlow()
     private var scanJob: Job? = null
+    private val discovery = LinkDiscovery(app)
+
+    init {
+        viewModelScope.launch {
+            discovery.found.collect { found -> _ui.update { it.copy(nearby = found) } }
+        }
+    }
+
+    override fun onCleared() {
+        discovery.stop()
+    }
+
+    /** Appareils vus sur le Wi-Fi qui ne sont pas encore appairés. */
+    fun newPeers(ui: NetworkUi): List<LinkPeer> {
+        val paired = prefs.linkedDevices().map { it.user }.toSet()
+        return ui.nearby.filter { it.id !in paired }
+    }
+
+    fun lookup(address: String) {
+        val (host, port) = LinkApi.parseAddress(address)
+        if (host.isBlank()) return
+        _ui.update { it.copy(lookingUp = true, lookupError = null) }
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { LinkApi.info(host, port) } }
+            r.onSuccess { peer -> _ui.update { it.copy(lookingUp = false, pairWith = peer, pairError = null) } }
+                .onFailure { e -> _ui.update { it.copy(lookingUp = false, lookupError = Remotes.describe(e)) } }
+        }
+    }
+
+    fun clearLookup() = _ui.update { it.copy(lookupError = null, lookingUp = false) }
+
+    fun startPair(peer: LinkPeer) = _ui.update { it.copy(pairWith = peer, pairError = null, pairing = false) }
+
+    fun closePair() = _ui.update { it.copy(pairWith = null, pairError = null, pairing = false) }
+
+    fun pair(code: String) {
+        val peer = _ui.value.pairWith ?: return
+        _ui.update { it.copy(pairing = true, pairError = null) }
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val fresh = LinkApi.pair(peer, code.filter(Char::isDigit), LinkHub.identity())
+                    // Déjà appairé autrefois : on garde la même connexion (onglets, raccourcis) avec le nouveau jeton.
+                    val old = prefs.linkedDevices().firstOrNull { it.user == fresh.user }
+                    val conn = if (old != null) fresh.copy(id = old.id) else fresh
+                    prefs.saveRemote(conn)
+                    Remotes.forget(conn.id)
+                    conn
+                }
+            }
+            r.onSuccess { conn ->
+                _ui.update { it.copy(pairing = false, pairWith = null, message = "« ${conn.label} » appairé", openDevice = conn.id) }
+                refresh()
+            }.onFailure { e ->
+                _ui.update { it.copy(pairing = false, pairError = if (e is be.kanal.files.data.PairRefusedException) e.message else Remotes.describe(e)) }
+            }
+        }
+    }
+
+    fun consumeOpenDevice() = _ui.update { it.copy(openDevice = null) }
 
     fun refresh() {
         val conns = prefs.connections()
@@ -118,6 +193,7 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
         }
         conns.forEach { check(it.id) }
         scan()
+        discovery.start()
     }
 
     private fun check(id: String) {

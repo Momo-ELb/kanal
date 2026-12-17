@@ -70,7 +70,7 @@ import be.kanal.files.util.Intents
 import kotlinx.coroutines.delay
 
 @Composable
-fun TransferScreen(onOpenSettings: () -> Unit) {
+fun TransferScreen(onOpenSettings: () -> Unit, onPair: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
     val state by ServerState.ui.collectAsStateWithLifecycle()
@@ -137,6 +137,39 @@ fun TransferScreen(onOpenSettings: () -> Unit) {
                 onWeb = { webOn = it; prefs.httpEnabled = it },
                 onStart = ::start,
             )
+        }
+        LinkCard(onPair)
+    }
+}
+
+/** Kanal Link : appairer un autre Kanal (téléphone, tablette, TV) pour s'envoyer des fichiers et se piloter. */
+@Composable
+private fun LinkCard(onPair: () -> Unit) {
+    val k = K.c
+    val clients by be.kanal.files.server.LinkHub.registry.clients.collectAsStateWithLifecycle()
+    KCard(Modifier.padding(top = 20.dp).fillMaxWidth(), radius = 24.dp, padding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
+                Icon(KIcons.Link, null, tint = k.accent, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Appareils Kanal", style = KType.section, color = k.ink)
+                Text(
+                    if (clients.isEmpty()) "Relie un téléphone, une tablette ou une TV du même Wi-Fi"
+                    else "${clients.size} appairé${if (clients.size > 1) "s" else ""} : ${clients.joinToString { it.name }}",
+                    style = KType.small, color = k.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Row(
+            Modifier.padding(top = 12.dp).fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp))
+                .border(1.dp, k.border, RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onPair),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(KIcons.Link, null, tint = k.accentInk, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Appairer un appareil", style = KType.bodyStrong, color = k.accentInk)
         }
     }
 }

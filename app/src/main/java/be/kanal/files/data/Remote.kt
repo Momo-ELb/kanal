@@ -54,7 +54,14 @@ import javax.xml.parsers.DocumentBuilderFactory
 // =============================================================================================
 
 enum class ConnType(val label: String, val defaultPort: Int) {
-    SMB("SMB", 445), FTP("FTP", 21), SFTP("SFTP", 22), WEBDAV("WebDAV", 443);
+    SMB("SMB", 445), FTP("FTP", 21), SFTP("SFTP", 22), WEBDAV("WebDAV", 443),
+    /** Un autre appareil Kanal appairé (TV, téléphone) : sa page web avec un jeton, voir `KanalLinkFs`. */
+    KANAL("Kanal", 8080);
+
+    companion object {
+        /** Types proposés dans « Ajouter une connexion » (les appareils Kanal s'ajoutent par appairage). */
+        val manual: List<ConnType> get() = listOf(SMB, FTP, SFTP, WEBDAV)
+    }
 }
 
 /**
@@ -74,10 +81,12 @@ data class RemoteConn(
     val path: String = "",
     val secure: Boolean = type == ConnType.WEBDAV,
     val hostKey: String = "",
+    /** Appareil Kanal : son genre (« tv », « phone », « tablet ») ; [user] porte son identifiant, [password] le jeton. */
+    val kind: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("type", type.name).put("label", label).put("host", host).put("port", port)
-        .put("user", user).put("password", password).put("path", path).put("secure", secure).put("hostKey", hostKey)
+        .put("user", user).put("password", password).put("path", path).put("secure", secure).put("hostKey", hostKey).put("kind", kind)
 
     companion object {
         fun fromJson(o: JSONObject): RemoteConn? {
@@ -94,6 +103,7 @@ data class RemoteConn(
                 path = o.optString("path"),
                 secure = o.optBoolean("secure", type == ConnType.WEBDAV),
                 hostKey = o.optString("hostKey"),
+                kind = o.optString("kind"),
             )
         }
 
@@ -517,7 +527,7 @@ class SftpFs(val conn: RemoteConn) : StreamRemoteFs() {
     override fun close() = synchronized(lock) { closeQuietly() }
 }
 
-private fun copyStream(input: InputStream, out: OutputStream, onChunk: (Long) -> Unit) {
+internal fun copyStream(input: InputStream, out: OutputStream, onChunk: (Long) -> Unit) {
     val buf = ByteArray(128 * 1024)
     while (true) {
         val n = input.read(buf)
@@ -707,6 +717,7 @@ object Remotes {
         ConnType.FTP -> FtpFs(c)
         ConnType.SFTP -> SftpFs(c)
         ConnType.WEBDAV -> WebDavFs(c)
+        ConnType.KANAL -> KanalLinkFs(c)
         ConnType.SMB -> error("SMB : utiliser SmbServer")
     }
 

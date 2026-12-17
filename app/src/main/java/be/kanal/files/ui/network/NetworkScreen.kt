@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,6 +51,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,13 +71,32 @@ import be.kanal.files.ui.tools.ToolHeader
 
 /** Connexions : partages SMB, serveurs FTP / SFTP et WebDAV enregistrés, appareils trouvés sur le Wi-Fi, ajout. */
 @Composable
-fun NetworkScreen(onBack: () -> Unit, onOpenServer: (ConnRef) -> Unit, vm: NetworkViewModel = viewModel()) {
+fun NetworkScreen(
+    onBack: () -> Unit,
+    onOpenServer: (ConnRef) -> Unit,
+    onOpenDevice: (String) -> Unit = {},
+    vm: NetworkViewModel = viewModel(),
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val k = K.c
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
     LaunchedEffect(ui.message) {
         ui.message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show(); vm.consumeMessage() }
+    }
+
+    LaunchedEffect(ui.openDevice) {
+        ui.openDevice?.let { vm.consumeOpenDevice(); onOpenDevice(it) }
+    }
+    val pairWith = ui.pairWith
+    if (pairWith != null) {
+        PairCodeForm(pairWith, ui.pairing, ui.pairError, onBack = vm::closePair, onPair = vm::pair)
+        return
+    }
+    var addressDialog by remember { mutableStateOf(false) }
+    if (addressDialog) {
+        AddressDialog(ui.lookingUp, ui.lookupError, onDismiss = { addressDialog = false; vm.clearLookup() }, onLookup = vm::lookup)
+        LaunchedEffect(ui.pairWith) { if (ui.pairWith != null) addressDialog = false }
     }
 
     val editing = ui.editing
@@ -112,12 +134,43 @@ fun NetworkScreen(onBack: () -> Unit, onOpenServer: (ConnRef) -> Unit, vm: Netwo
                 }
             }
 
+            // Kanal Link : les autres Kanal du Wi-Fi (TV, téléphone, tablette).
+            Row(Modifier.padding(top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Appareils Kanal à proximité", style = KType.section, color = k.ink, modifier = Modifier.weight(1f))
+                Text("même Wi-Fi", style = KType.small, color = k.ink3)
+            }
+            val peers = vm.newPeers(ui)
+            if (peers.isEmpty()) {
+                Text(
+                    "Démarre le serveur dans Kanal sur l’autre appareil (onglet Transfert) : il apparaît ici.",
+                    style = KType.small, color = k.ink3,
+                )
+            } else {
+                KCard(Modifier.fillMaxWidth()) {
+                    peers.forEachIndexed { i, p ->
+                        if (i > 0) KDivider(Modifier.padding(horizontal = 16.dp))
+                        PeerRow(p) { vm.startPair(p) }
+                    }
+                }
+            }
+            Text(
+                "Ajouter un appareil Kanal par son adresse",
+                style = KType.labelStrong, color = k.accentInk,
+                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { addressDialog = true }
+                    .padding(vertical = 10.dp, horizontal = 2.dp),
+            )
+
             if (ui.conns.isNotEmpty()) {
-                Text("Mes connexions", style = KType.section, color = k.ink, modifier = Modifier.padding(top = 20.dp, bottom = 12.dp))
+                Text("Mes connexions", style = KType.section, color = k.ink, modifier = Modifier.padding(top = 16.dp, bottom = 12.dp))
                 KCard(Modifier.fillMaxWidth()) {
                     ui.conns.forEachIndexed { i, c ->
                         if (i > 0) KDivider(Modifier.padding(horizontal = 16.dp))
-                        ConnRow(c, ui.status[c.id], onOpen = { onOpenServer(c) }, onEdit = { vm.startEdit(c) })
+                        val isDevice = c.type == ConnType.KANAL
+                        ConnRow(
+                            c, ui.status[c.id],
+                            onOpen = { if (isDevice) onOpenDevice(c.id) else onOpenServer(c) },
+                            onEdit = { if (isDevice) onOpenDevice(c.id) else vm.startEdit(c) },
+                        )
                     }
                 }
             }
@@ -168,11 +221,12 @@ fun NetworkScreen(onBack: () -> Unit, onOpenServer: (ConnRef) -> Unit, vm: Netwo
     }
 }
 
-internal fun connIcon(type: ConnType): ImageVector = when (type) {
+internal fun connIcon(type: ConnType, kind: String = ""): ImageVector = when (type) {
     ConnType.SMB -> KIcons.Network
     ConnType.FTP -> KIcons.Server
     ConnType.SFTP -> KIcons.Shield
     ConnType.WEBDAV -> KIcons.Cloud
+    ConnType.KANAL -> if (kind == be.kanal.files.server.LinkIdentity.TV) KIcons.Tv else KIcons.Phone
 }
 
 @Composable
@@ -185,13 +239,13 @@ private fun ConnRow(c: ConnRef, status: ServerStatus?, onOpen: () -> Unit, onEdi
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
-            Icon(connIcon(c.type), null, tint = k.accentInk, modifier = Modifier.size(20.dp))
+            Icon(connIcon(c.type, c.kind), null, tint = k.accentInk, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(c.label, style = KType.labelStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(
-                    c.type.label, style = KType.meta, color = k.ink2,
+                    if (c.type == ConnType.KANAL) be.kanal.files.server.LinkIdentity.label(c.kind) else c.type.label, style = KType.meta, color = k.ink2,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(k.surface2).padding(horizontal = 6.dp, vertical = 1.dp),
                 )
             }
@@ -206,6 +260,109 @@ private fun ConnRow(c: ConnRef, status: ServerStatus?, onOpen: () -> Unit, onEdi
         }
         KIconButton(KIcons.Edit, "Modifier ${c.label}", onEdit, tint = k.ink3, iconSize = 20.dp)
     }
+}
+
+@Composable
+private fun PeerRow(p: be.kanal.files.data.LinkPeer, onPair: () -> Unit) {
+    val k = K.c
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(start = 16.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
+            Icon(connIcon(ConnType.KANAL, p.kind), null, tint = k.accent, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(p.name, style = KType.labelStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${be.kanal.files.server.LinkIdentity.label(p.kind)} · ${p.host}", style = KType.meta, color = k.ink3)
+        }
+        Row(
+            Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(k.accentSoft)
+                .clickable(role = Role.Button, onClickLabel = "Appairer ${p.name}", onClick = onPair).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(KIcons.Link, null, tint = k.accentInk, modifier = Modifier.size(16.dp))
+            Text("Appairer", style = KType.smallStrong, color = k.accentInk)
+        }
+    }
+}
+
+/** Saisie du code à 6 chiffres affiché par l'autre appareil. */
+@Composable
+private fun PairCodeForm(peer: be.kanal.files.data.LinkPeer, pairing: Boolean, error: String?, onBack: () -> Unit, onPair: (String) -> Unit) {
+    val k = K.c
+    BackHandler(onBack = onBack)
+    var code by remember(peer.id) { mutableStateOf("") }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding().imePadding()) {
+        ToolHeader("Appairer « ${peer.name} »", "${be.kanal.files.server.LinkIdentity.label(peer.kind)} · ${peer.host}", onBack)
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(Modifier.size(88.dp).clip(RoundedCornerShape(28.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
+                Icon(connIcon(ConnType.KANAL, peer.kind), null, tint = k.accent, modifier = Modifier.size(44.dp))
+            }
+            Text("Tape le code affiché sur ${if (peer.kind == be.kanal.files.server.LinkIdentity.TV) "la TV" else "l’appareil"}", style = KType.title, color = k.ink)
+            Text(
+                "Sur ${peer.name} : Transfert › Appairer un appareil. Le code change toutes les 5 minutes.",
+                style = KType.text, color = k.ink2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            OutlinedTextField(
+                value = code,
+                onValueChange = { v -> code = v.filter(Char::isDigit).take(6); if (code.length == 6 && !pairing) onPair(code) },
+                label = { Text("Code à 6 chiffres", style = KType.small) },
+                singleLine = true,
+                textStyle = KType.mono.copy(color = k.ink, fontSize = 28.sp, letterSpacing = 8.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (code.length == 6) onPair(code) }),
+                isError = error != null,
+                supportingText = if (error != null) ({ Text(error, style = KType.meta) }) else null,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent, focusedLabelColor = k.accentInk),
+                modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().focusRequester(focus),
+            )
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(k.surface2).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(KIcons.Lock, null, tint = k.ink2, modifier = Modifier.size(18.dp))
+                Text("Une seule fois : ensuite, les deux appareils se reconnaissent tout seuls.", style = KType.small, color = k.ink2)
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(k.surface).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            PrimaryButton(if (pairing) "Appairage…" else "Appairer", { onPair(code) }, modifier = Modifier.fillMaxWidth(), enabled = code.length == 6 && !pairing)
+        }
+    }
+}
+
+@Composable
+private fun AddressDialog(lookingUp: Boolean, error: String?, onDismiss: () -> Unit, onLookup: (String) -> Unit) {
+    val k = K.c
+    var address by remember { mutableStateOf("") }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = k.surface,
+        title = { Text("Appareil Kanal par son adresse", style = KType.title, color = k.ink) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("L’adresse est affichée sur l’autre appareil, onglet Transfert (ligne WEB).", style = KType.small, color = k.ink2)
+                FormField("Adresse de l’appareil", address, { address = it.trim() }, hint = "Ex. 192.168.1.50 ou 192.168.1.50:8080", keyboard = KeyboardType.Uri)
+                if (error != null) Text(error, style = KType.small, color = k.dangerInk)
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onLookup(address) }, enabled = address.isNotBlank() && !lookingUp) {
+                Text(if (lookingUp) "Recherche…" else "Continuer", style = KType.labelStrong, color = k.accentInk)
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+    )
 }
 
 @Composable
@@ -262,6 +419,7 @@ private fun ConnForm(
             ConnType.FTP -> " · NAS, hébergeur, autre téléphone"
             ConnType.SFTP -> " · via SSH, chiffré"
             ConnType.WEBDAV -> " · Nextcloud, ownCloud, Synology"
+            ConnType.KANAL -> " · appareil Kanal"
         }, onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -270,7 +428,7 @@ private fun ConnForm(
             Spacer(Modifier.height(4.dp))
             if (isNew) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(k.surface2).padding(4.dp)) {
-                    ConnType.entries.forEach { type ->
+                    ConnType.manual.forEach { type ->
                         val on = type == t
                         Box(
                             Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp))
