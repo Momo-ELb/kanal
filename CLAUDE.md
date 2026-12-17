@@ -1,7 +1,7 @@
 # Filezz — explorateur de fichiers et transfert Wi-Fi
 
 App Android de Mohamed (dépôt GitHub `Momo-ELb/kanal`), écrite en Kotlin + Jetpack Compose.
-Package `be.elbejjati.filezz.app`, minSdk 26, targetSdk 35. Les écrans de référence sont sur le canvas Claude Design
+Package `be.elbejjati.filezz.app`, minSdk 26, targetSdk 36 (exigé par Google Play ; AGP 8.13, Kotlin 2.2, Gradle 8.14). Les écrans de référence sont sur le canvas Claude Design
 « Filezz — explorateur de fichiers et transfert Wi-Fi » : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 
 ## Règles du projet
