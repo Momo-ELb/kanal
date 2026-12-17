@@ -2,6 +2,9 @@ name: Captures Google Play (9 langues)
 
 on:
   workflow_dispatch:
+  # Pousser sur cette branche lance les captures (une nouvelle workflow ne se lance à la main qu'une fois sur main).
+  push:
+    branches: [store-shots]
 
 permissions:
   contents: write
