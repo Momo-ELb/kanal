@@ -23,6 +23,37 @@ data class ServerConfig(
 /** Une connexion enregistrée, quel que soit le protocole (pour les listes et l'explorateur). */
 data class ConnRef(val id: String, val label: String, val type: ConnType, val subtitle: String, val kind: String = "")
 
+/**
+ * Sauvegarde automatique : [connId] (connexion enregistrée, SMB ou autre), [remoteDir] (dossier choisi + nom de l'appareil),
+ * [sources] (chemins absolus des dossiers sauvegardés).
+ */
+data class BackupConfig(
+    val enabled: Boolean = false,
+    val connId: String = "",
+    val remoteDir: String = "",
+    val sources: List<String> = emptyList(),
+    val wifiOnly: Boolean = true,
+    val chargingOnly: Boolean = false,
+) {
+    val configured: Boolean get() = connId.isNotEmpty() && sources.isNotEmpty()
+
+    fun toJson(): org.json.JSONObject = org.json.JSONObject()
+        .put("enabled", enabled).put("conn", connId).put("dir", remoteDir)
+        .put("sources", org.json.JSONArray(sources)).put("wifiOnly", wifiOnly).put("chargingOnly", chargingOnly)
+
+    companion object {
+        fun fromJson(json: String?): BackupConfig = runCatching {
+            val o = org.json.JSONObject(json ?: "{}")
+            val a = o.optJSONArray("sources") ?: org.json.JSONArray()
+            BackupConfig(
+                enabled = o.optBoolean("enabled"), connId = o.optString("conn"), remoteDir = o.optString("dir"),
+                sources = (0 until a.length()).map { a.getString(it) },
+                wifiOnly = o.optBoolean("wifiOnly", true), chargingOnly = o.optBoolean("chargingOnly", false),
+            )
+        }.getOrDefault(BackupConfig())
+    }
+}
+
 /** Double volet : automatique (écran large, TV), toujours, jamais. */
 enum class DualPaneMode(val label: String) { AUTO("Automatique"), ALWAYS("Toujours"), NEVER("Jamais") }
 
@@ -139,6 +170,11 @@ class Prefs(context: Context) {
     fun isFavorite(path: String) = path in favorites
     fun addFavorite(path: String) { if (path !in favorites) favorites = favorites + path }
     fun removeFavorite(path: String) { favorites = favorites - path }
+
+    // Sauvegarde automatique (JSON)
+    var backup: BackupConfig
+        get() = BackupConfig.fromJson(sp.getString("backup", null))
+        set(v) = sp.edit().putString("backup", v.toJson().toString()).apply()
 
     fun saveSmbServer(s: SmbServer) {
         smbServers = smbServers.filterNot { it.id == s.id } + s

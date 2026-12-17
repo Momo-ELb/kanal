@@ -48,6 +48,8 @@ data class KColors(
     val logoFront: Color,
     val isDark: Boolean,
     val cats: Map<Kind, Pair<Color, Color>>,
+    /** Tuile « Sauvegarde » (bleu ciel). */
+    val sky: Pair<Color, Color>,
 )
 
 private fun c(hex: Long) = Color(hex or 0xFF000000)
@@ -71,6 +73,7 @@ val LightK = KColors(
         Kind.OTHER to (c(0xECEEF2) to c(0x3A4150)),
         Kind.DIR to (c(0xE7EDFF) to c(0x2B59FF)),
     ),
+    sky = c(0xE0F2FB) to c(0x0B6E99),
 )
 
 val DarkK = KColors(
@@ -92,6 +95,7 @@ val DarkK = KColors(
         Kind.OTHER to (c(0x232731) to c(0xB3BAC7)),
         Kind.DIR to (c(0x1E2547) to c(0x7C95FF)),
     ),
+    sky = c(0x0F2C3A) to c(0x5CC3EE),
 )
 
 val LocalK = staticCompositionLocalOf { LightK }

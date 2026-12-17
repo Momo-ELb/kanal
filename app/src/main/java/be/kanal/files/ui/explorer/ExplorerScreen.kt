@@ -97,6 +97,10 @@ fun ExplorerScreen(
     onNewTab: (() -> Unit)? = null,
     /** Double volet : copier ou déplacer la sélection vers le dossier de l'autre volet. */
     onSendToOther: ((List<FileItem>) -> Unit)? = null,
+    /** « Mettre au coffre » : fichiers et dossiers du téléphone, chiffrés puis supprimés d'ici. */
+    onVault: ((List<File>) -> Unit)? = null,
+    /** « Sauvegarder automatiquement » sur un dossier du téléphone. */
+    onBackupDir: ((File) -> Unit)? = null,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val k = K.c
@@ -109,6 +113,7 @@ fun ExplorerScreen(
     var compressFor by remember { mutableStateOf<List<FileItem>?>(null) }
     var newFolder by remember { mutableStateOf(false) }
     var sendFor by remember { mutableStateOf<List<FileItem>?>(null) }
+    var vaultFor by remember { mutableStateOf<List<FileItem>?>(null) }
     val hasDevices = remember(ui.conns) { ui.conns.any { it.type == be.kanal.files.data.ConnType.KANAL } }
 
     // Relit le dossier à chaque arrivée sur l'onglet et à chaque retour dans l'app
@@ -290,6 +295,7 @@ fun ExplorerScreen(
                 if (onSendToOther != null) add(MenuAction(KIcons.Split, "Vers l’autre volet", true) { onSendToOther(ui.selectedItems) })
                 val local = ui.selectedItems.all { it.origin == Origin.LOCAL }
                 if (hasDevices && local) add(MenuAction(KIcons.Send, "Envoyer vers…", true) { sendFor = ui.selectedItems })
+                if (onVault != null && local && ui.source !is Source.Archive) add(MenuAction(KIcons.Lock, "Mettre au coffre", true) { vaultFor = ui.selectedItems })
                 add(MenuAction(KIcons.Info, "Détails", single) { detailsFor = ui.selectedItems.firstOrNull() })
                 if (ui.source is Source.Folder) add(MenuAction(KIcons.Archive, "Compresser", true) { compressFor = ui.selectedItems })
             }
@@ -317,6 +323,8 @@ fun ExplorerScreen(
             onCompress = if (local && ui.source is Source.Folder) ({ compressFor = listOf(item) }) else null,
             onPin = if (local && item.isDir) ({ vm.toggleFavorite(item) }) else null,
             pinned = item.path in ui.favorites,
+            onVault = if (local && onVault != null) ({ vaultFor = listOf(item) }) else null,
+            onBackup = if (local && item.isDir && onBackupDir != null) ({ onBackupDir(item.file) }) else null,
         )
     }
     renameFor?.let { item ->
@@ -354,6 +362,17 @@ fun ExplorerScreen(
             what = if (list.size == 1) "« ${list[0].name} »" else "${list.size} éléments",
             onDismiss = { sendFor = null },
             onPick = { conn -> sendFor = null; vm.sendTo(conn, list) },
+        )
+    }
+    vaultFor?.let { list ->
+        VaultMoveDialog(
+            list,
+            onDismiss = { vaultFor = null },
+            onConfirm = {
+                vaultFor = null
+                vm.clearSelection()
+                onVault?.invoke(list.map { it.file })
+            },
         )
     }
     compressFor?.let { list ->

@@ -81,6 +81,8 @@ fun FileActionsSheet(
     onCompress: (() -> Unit)?,
     onPin: (() -> Unit)? = null,
     pinned: Boolean = false,
+    onVault: (() -> Unit)? = null,
+    onBackup: (() -> Unit)? = null,
 ) {
     val k = K.c
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -119,6 +121,8 @@ fun FileActionsSheet(
             }
             Spacer(Modifier.height(8.dp))
             if (onPin != null) SheetRow(KIcons.Pin, if (pinned) "Retirer des favoris" else "Épingler sur l’accueil", k.ink) { act(onPin) }
+            if (onBackup != null) SheetRow(KIcons.Backup, "Sauvegarder automatiquement", k.ink) { act(onBackup) }
+            if (onVault != null) SheetRow(KIcons.Lock, "Mettre au coffre", k.ink) { act(onVault) }
             if (onExtractHere != null) SheetRow(KIcons.Extract, "Extraire ici", k.ink) { act(onExtractHere) }
             if (onOpenFolder != null) SheetRow(KIcons.Folder, "Ouvrir le dossier", k.ink) { act(onOpenFolder) }
             if (onRename != null) SheetRow(KIcons.Edit, "Renommer", k.ink) { act(onRename) }
@@ -439,6 +443,34 @@ fun PasswordDialog(archiveName: String, wrong: Boolean, onDismiss: () -> Unit, o
                 Text("Déverrouiller", style = KType.labelStrong, color = if (value.isNotEmpty()) k.accentInk else k.ink3)
             }
         },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
+    )
+}
+
+/** « Mettre au coffre » : les éléments sont chiffrés dans le coffre, puis supprimés d'ici (sans corbeille). */
+@Composable
+fun VaultMoveDialog(items: List<FileItem>, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val k = K.c
+    val what = if (items.size == 1) "« ${items[0].name} »" else "${items.size} éléments"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = k.surface,
+        shape = RoundedCornerShape(24.dp),
+        icon = {
+            val (bg, fg) = k.cats.getValue(be.kanal.files.data.Kind.ARCHIVE)
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(bg), contentAlignment = Alignment.Center) {
+                Icon(KIcons.Lock, null, tint = fg, modifier = Modifier.size(24.dp))
+            }
+        },
+        title = { Text("Mettre $what au coffre ?", style = KType.title, color = k.ink) },
+        text = {
+            Text(
+                if (items.size == 1) "Il est chiffré dans le coffre, puis supprimé d’ici. Il ne passe pas par la corbeille."
+                else "Ils sont chiffrés dans le coffre, puis supprimés d’ici. Ils ne passent pas par la corbeille.",
+                style = KType.text, color = k.ink2,
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Mettre au coffre", style = KType.labelStrong, color = k.accentInk) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler", style = KType.label, color = k.ink2) } },
     )
 }

@@ -3,4 +3,6 @@
     <external-path name="external" path="." />
     <!-- Cartes SD et clés USB (/storage/XXXX-XXXX) -->
     <root-path name="root" path="." />
+    <!-- Copies déchiffrées du coffre (« Ouvrir avec », « Partager »), effacées quand il se verrouille -->
+    <cache-path name="vault" path="vault-open/" />
 </paths>

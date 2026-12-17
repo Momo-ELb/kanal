@@ -13,8 +13,8 @@ android {
         applicationId = "be.kanal.files"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.6.1"
+        versionCode = 8
+        versionName = "0.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -146,6 +146,10 @@ dependencies {
     implementation(libs.zxing.core)
     // Lot 4 : réception Quick Share (protocole Nearby Share, fichiers .proto dans src/main/proto)
     implementation(libs.protobuf.javalite)
+    // Coffre (empreinte) et sauvegarde automatique (tâches planifiées)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment.ktx)
+    implementation(libs.androidx.work.runtime.ktx)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

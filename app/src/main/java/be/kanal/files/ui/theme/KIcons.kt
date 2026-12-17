@@ -70,6 +70,15 @@ object KIcons {
     val Phone by lazy { stroke("phone", 1.8f, "M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M11 18h2") }
     val Sd by lazy { stroke("sd", 1.8f, "M8 3h8l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a3 3 0 0 1 3-3z", "M9 7v3M12 7v3M15 7v3") }
     val Laptop by lazy { stroke("laptop", 1.8f, "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z", "M8 21h8M12 17v4") }
+    val Unlock by lazy { stroke("unlock", 1.8f, "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z", "M8 11V8a4 4 0 0 1 7.5-2") }
+    val Fingerprint by lazy {
+        stroke(
+            "fingerprint", 1.8f,
+            "M7 20c1-2 1.5-4.5 1.5-8a3.5 3.5 0 0 1 7 0c0 2-.2 4-.7 6", "M4.5 16c.6-1.5 1-3 1-4a6.5 6.5 0 0 1 13 0c0 1-.1 2-.3 3",
+            "M12 12c0 4-.8 7-2 9", "M3 9a9.5 9.5 0 0 1 18 0",
+        )
+    }
+    val Backup by lazy { stroke("backup", 1.8f, "M4 12a8 8 0 1 0 2.4-5.7", "M4 4v4h4", "M12 16V9", "M9 12l3-3 3 3") }
     val Lock by lazy { stroke("lock", 1.8f, "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z", "M8 11V8a4 4 0 0 1 8 0v3") }
     val Eye by lazy { stroke("eye", 1.8f, "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z") }
     val EyeOff by lazy { stroke("eyeOff", 1.8f, "M3 3l18 18", "M10.6 6.1A9.7 9.7 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.6M6.6 6.6C3.7 8.4 2 12 2 12s3.5 6 10 6a9.6 9.6 0 0 0 5.4-1.6", "M9.9 9.9a3 3 0 0 0 4.2 4.2") }

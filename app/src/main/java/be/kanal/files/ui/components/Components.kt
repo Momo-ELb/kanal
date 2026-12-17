@@ -191,12 +191,13 @@ fun KCard(
 }
 
 @Composable
-fun KSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
+fun KSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
     val k = K.c
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,
+        modifier = modifier,
         colors = SwitchDefaults.colors(
             checkedThumbColor = k.onAccent,
             checkedTrackColor = k.accent,

@@ -29,6 +29,9 @@ class KanalApp : Application(), SingletonImageLoader.Factory {
         installBouncyCastle()
         createChannels()
         be.kanal.files.server.LinkHub.init(this)
+        // Copies déchiffrées du coffre laissées par un arrêt brutal : effacées au démarrage.
+        runCatching { be.kanal.files.data.VaultSession.openCache(this).deleteRecursively() }
+        be.kanal.files.backup.Backups.init(this)
         // Corbeille : efface ce qui y est depuis plus de 30 jours (si l'accès au stockage est déjà accordé).
         Thread {
             runCatching { if (be.kanal.files.util.Perms.hasAllFiles(this)) be.kanal.files.util.DeviceTrash.get(this).purgeExpired() }

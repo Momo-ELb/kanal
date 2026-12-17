@@ -236,6 +236,8 @@ fun ExplorerWorkspace(
     onOpenNetwork: () -> Unit,
     onView: (files: List<File>, index: Int) -> Unit,
     onBulkRename: (List<File>) -> Unit,
+    onVault: ((List<File>) -> Unit)? = null,
+    onBackupDir: ((File) -> Unit)? = null,
 ) {
     val k = K.c
     val wui by ws.ui.collectAsStateWithLifecycle()
@@ -276,6 +278,8 @@ fun ExplorerWorkspace(
                                         onOpenNetwork = onOpenNetwork,
                                         onView = onView,
                                         onBulkRename = onBulkRename,
+                                        onVault = onVault,
+                                        onBackupDir = onBackupDir,
                                         active = focused,
                                         topInset = false,
                                         onNewTab = { ws.newTab(pane) },

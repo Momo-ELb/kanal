@@ -4,10 +4,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import androidx.fragment.app.FragmentActivity
+import android.view.WindowManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -16,7 +17,8 @@ import be.kanal.files.ui.KanalRoot
 import be.kanal.files.ui.theme.KanalTheme
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+/** [FragmentActivity] : nécessaire à la demande d'empreinte (BiometricPrompt) du coffre. */
+class MainActivity : FragmentActivity() {
 
     /** Onglet ou dossier demandé (notification, télécommande), consommé par l'interface. */
     val requestedTab = mutableStateOf<String?>(null)
@@ -30,12 +32,30 @@ class MainActivity : ComponentActivity() {
                 KanalRoot(requestedTab)
             }
         }
+        // Coffre ouvert : pas de capture d'écran, et l'aperçu des apps récentes reste masqué.
+        lifecycleScope.launch {
+            be.kanal.files.data.VaultSession.store.collect { open ->
+                if (open != null) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
         // Télécommande depuis un appareil appairé : seulement quand Kanal est à l'écran.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 LinkHub.keys.collect { remoteKey(it) }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        be.kanal.files.data.VaultSession.onForeground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Le coffre se referme une minute après que Kanal passe en arrière-plan (pas lors d'une rotation).
+        if (!isChangingConfigurations) be.kanal.files.data.VaultSession.onBackground(this)
     }
 
     override fun onNewIntent(intent: Intent) {

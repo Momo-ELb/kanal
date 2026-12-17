@@ -89,7 +89,8 @@ import java.io.File
 
 /** Outils de l'accueil (écrans plein écran ouverts par KanalRoot). */
 enum class Tool(val label: String) {
-    ANALYSIS("Analyse"), DUPLICATES("Doublons"), CLEANER("Nettoyage"), NETWORK("Connexions"), TRASH("Corbeille"), APPS("Apps")
+    ANALYSIS("Analyse"), DUPLICATES("Doublons"), CLEANER("Nettoyage"), NETWORK("Connexions"), TRASH("Corbeille"), APPS("Apps"),
+    VAULT("Coffre"), BACKUP("Sauvegarde")
 }
 
 /** Dossier épinglé sur l'accueil. */
@@ -101,6 +102,8 @@ data class HomeUi(
     val trashCount: Int? = null,
     val trashSize: Long = 0,
     val userApps: Int? = null,
+    val vault: String? = null,
+    val backup: String? = null,
     val volumes: List<Volume> = emptyList(),
     val stats: Map<Category, CategoryStat> = emptyMap(),
 )
@@ -112,7 +115,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
 
     fun refresh() {
-        _ui.update { it.copy(smbServers = prefs.connections().size) }
+        _ui.update { it.copy(smbServers = prefs.connections().size, backup = be.kanal.files.backup.Backups.summary(getApplication())) }
         viewModelScope.launch {
             val favs = withContext(Dispatchers.IO) {
                 prefs.favorites.map { File(it) }.filter { it.isDirectory }.map { Favorite(it, it.list()?.count { n -> !n.startsWith(".") } ?: 0) }
@@ -122,6 +125,15 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(volumes = v) }
             val trash = withContext(Dispatchers.IO) { runCatching { DeviceTrash.get(getApplication()).list() }.getOrDefault(emptyList()) }
             _ui.update { it.copy(trashCount = trash.size, trashSize = trash.sumOf { e -> e.size }) }
+            val vault = withContext(Dispatchers.IO) {
+                val open = be.kanal.files.data.VaultSession.store.value
+                when {
+                    open != null -> open.entries().size.let { n -> "Ouvert · ${if (n > 1) "$n fichiers" else "$n fichier"}" }
+                    be.kanal.files.data.VaultSession.exists() -> "Verrouillé"
+                    else -> "Protège tes papiers"
+                }
+            }
+            _ui.update { it.copy(vault = vault) }
             val apps = withContext(Dispatchers.IO) {
                 runCatching {
                     @Suppress("DEPRECATION")
@@ -256,6 +268,8 @@ fun HomeScreen(
                     ui.trashCount?.let { n -> if (n == 0) "Vide" else "${if (n > 1) "$n éléments" else "1 élément"} · ${Fmt.size(ui.trashSize)}" } ?: "30 jours pour restaurer",
                 ),
                 Triple(Tool.APPS, KIcons.Apps, ui.userApps?.let { "$it apps installées" } ?: "Extraire, partager"),
+                Triple(Tool.VAULT, KIcons.Lock, ui.vault ?: "Fichiers chiffrés"),
+                Triple(Tool.BACKUP, KIcons.Backup, ui.backup ?: "Photos vers ton NAS ou PC"),
             )
             tiles.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -267,6 +281,8 @@ fun HomeScreen(
                             Tool.NETWORK -> k.cats.getValue(Kind.AUDIO)
                             Tool.TRASH -> k.dangerSoft to k.dangerInk
                             Tool.APPS -> k.cats.getValue(Kind.APK)
+                            Tool.VAULT -> k.cats.getValue(Kind.ARCHIVE)
+                            Tool.BACKUP -> k.sky
                         }
                         ToolTile(icon, tool.label, sub, tint, Modifier.weight(1f)) { onTool(tool) }
                     }

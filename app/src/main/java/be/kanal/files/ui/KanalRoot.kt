@@ -86,7 +86,7 @@ import be.kanal.files.util.Perms
 enum class Tab(val label: String) { HOME("Accueil"), FILES("Fichiers"), TRANSFER("Transfert") }
 
 /** Écrans plein écran ouverts par-dessus les onglets. */
-enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK, TRASH, APPS, VIEWER, BULK_RENAME, PAIR, LINK_DEVICE, LINK_REMOTE }
+enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK, TRASH, APPS, VIEWER, BULK_RENAME, PAIR, LINK_DEVICE, LINK_REMOTE, VAULT, BACKUP, BACKUP_FOLDER }
 
 @Composable
 fun KanalRoot(requestedTab: MutableState<String?>) {
@@ -139,6 +139,15 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
     var viewIndex by rememberSaveable { mutableStateOf(0) }
     var renamePaths by rememberSaveable { mutableStateOf(listOf<String>()) }
     var linkConn by rememberSaveable { mutableStateOf("") }
+    // Coffre : éléments choisis dans l'explorateur ; visionneuse ouverte depuis le coffre (Retour y ramène).
+    var vaultPending by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var viewBack by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    var backupAdd by rememberSaveable { mutableStateOf<String?>(null) }
+    val vaultStore by be.kanal.files.data.VaultSession.store.collectAsStateWithLifecycle()
+    // Coffre refermé pendant qu'une de ses copies est affichée : on revient à l'écran du coffre.
+    LaunchedEffect(vaultStore) {
+        if (vaultStore == null && overlay == Overlay.VIEWER && viewBack == Overlay.VAULT) overlay = Overlay.VAULT
+    }
 
     LaunchedEffect(requestedTab.value) {
         val r = requestedTab.value
@@ -189,9 +198,41 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
         Overlay.VIEWER -> {
             if (viewPaths.isEmpty()) SideEffect { overlay = Overlay.NONE }
             else {
-                ViewerScreen(viewPaths.map { java.io.File(it) }, viewIndex, onBack = close)
+                ViewerScreen(viewPaths.map { java.io.File(it) }, viewIndex, onBack = { overlay = viewBack; viewBack = Overlay.NONE })
                 return
             }
+        }
+        Overlay.VAULT -> {
+            be.kanal.files.ui.vault.VaultScreen(
+                pending = vaultPending,
+                onPendingTaken = { vaultPending = emptyList() },
+                onBack = close,
+                onView = { f ->
+                    viewPaths = listOf(f.absolutePath)
+                    viewIndex = 0
+                    viewBack = Overlay.VAULT
+                    overlay = Overlay.VIEWER
+                },
+            )
+            return
+        }
+        Overlay.BACKUP -> {
+            be.kanal.files.ui.backup.BackupScreen(
+                addPath = backupAdd,
+                onPathTaken = { backupAdd = null },
+                onBack = close,
+                onChooseFolder = { overlay = Overlay.BACKUP_FOLDER },
+            )
+            return
+        }
+        Overlay.BACKUP_FOLDER -> {
+            val backupVm: be.kanal.files.ui.backup.BackupViewModel = viewModel()
+            be.kanal.files.ui.backup.BackupFolderScreen(
+                onBack = { overlay = Overlay.BACKUP },
+                onChosen = { id, dir -> backupVm.setDestination(id, dir); overlay = Overlay.BACKUP },
+                onOpenNetwork = { overlay = Overlay.NETWORK },
+            )
+            return
         }
         Overlay.BULK_RENAME -> {
             if (renamePaths.isEmpty()) SideEffect { overlay = Overlay.NONE }
@@ -233,6 +274,8 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
                             Tool.NETWORK -> Overlay.NETWORK
                             Tool.TRASH -> Overlay.TRASH
                             Tool.APPS -> Overlay.APPS
+                            Tool.VAULT -> Overlay.VAULT
+                            Tool.BACKUP -> Overlay.BACKUP
                         }
                     },
                 )
@@ -252,6 +295,15 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
                     onBulkRename = { files ->
                         renamePaths = files.map { it.absolutePath }
                         overlay = Overlay.BULK_RENAME
+                    },
+                    onVault = { files ->
+                        val vaultDir = be.kanal.files.data.VaultSession.dir.absolutePath
+                        vaultPending = files.map { it.absolutePath }.filterNot { it == vaultDir || it.startsWith("$vaultDir/") }
+                        overlay = Overlay.VAULT
+                    },
+                    onBackupDir = { dir ->
+                        backupAdd = dir.absolutePath
+                        overlay = Overlay.BACKUP
                     },
                 )
                 Tab.TRANSFER -> TransferScreen(onOpenSettings = { overlay = Overlay.SERVER_SETTINGS }, onPair = { overlay = Overlay.PAIR })
