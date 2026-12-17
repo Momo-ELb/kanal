@@ -12,7 +12,8 @@ enum class Kind { DIR, IMAGE, VIDEO, AUDIO, DOC, APK, ARCHIVE, OTHER }
 enum class SortBy(val label: String) { NAME("Nom"), DATE("Date"), SIZE("Taille"), TYPE("Type") }
 
 /** D'où vient un élément : stockage du téléphone, intérieur d'une archive, ou partage SMB. */
-enum class Origin { LOCAL, ARCHIVE, SMB }
+/** D'où vient un élément : le téléphone, l'intérieur d'une archive, ou une connexion (SMB, FTP, SFTP, WebDAV). */
+enum class Origin { LOCAL, ARCHIVE, REMOTE }
 
 data class FileItem(
     val file: File,

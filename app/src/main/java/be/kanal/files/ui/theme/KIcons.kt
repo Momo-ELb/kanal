@@ -103,4 +103,11 @@ object KIcons {
     val Apps by lazy { stroke("apps", 1.8f, "M5 4h5v5H5zM14 4h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z") }
     val Uninstall by lazy { stroke("uninstall", 1.8f, "M4 7h16", "M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12", "M10 11l4 4M14 11l-4 4") }
     val Speed by lazy { stroke("speed", 1.8f, "M12 20a8 8 0 1 1 8-8", "M12 12l4-3") }
+
+    // Lot 2
+    val Globe by lazy { stroke("globe", 1.8f, "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M3 12h18", "M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z") }
+    val Cloud by lazy { stroke("cloud", 1.8f, "M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z") }
+    val Key by lazy { stroke("key", 1.8f, "M14.5 9.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z", "M13.2 12.8L20 19.6", "M17 16.6l2-2", "M18.8 18.4l1.6-1.6") }
+    val Split by lazy { stroke("split", 1.8f, "M4 5h16v14H4z", "M12 5v14") }
+    val Usb by lazy { stroke("usb", 1.8f, "M12 3v13", "M9 6l3-3 3 3", "M8 11v2l4 3 4-3v-3", "M12 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z") }
 }

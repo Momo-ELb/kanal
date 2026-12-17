@@ -68,6 +68,8 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
     var sftp by remember { mutableStateOf(prefs.sftpEnabled) }
     var ftpPort by remember { mutableStateOf(prefs.ftpPort.toString()) }
     var sftpPort by remember { mutableStateOf(prefs.sftpPort.toString()) }
+    var web by remember { mutableStateOf(prefs.httpEnabled) }
+    var webPort by remember { mutableStateOf(prefs.httpPort.toString()) }
     var user by remember { mutableStateOf(prefs.user) }
     var password by remember { mutableStateOf(prefs.password) }
     var showPassword by remember { mutableStateOf(false) }
@@ -75,20 +77,23 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
     var root by remember { mutableStateOf(prefs.rootPath) }
     val volumes = remember { Storage.volumes(context) }
 
-    fun portError(v: String, other: String): String? {
+    fun portError(v: String, vararg others: String): String? {
         val p = v.toIntOrNull() ?: return "Nombre entre 1024 et 65535"
         if (p !in 1024..65535) return "Entre 1024 et 65535"
-        if (v == other) return "Déjà utilisé"
+        if (others.any { it == v }) return "Déjà utilisé"
         if (p in 50000..50040) return "Réservé au mode passif FTP"
         return null
     }
-    val ftpErr = portError(ftpPort, sftpPort)
-    val sftpErr = portError(sftpPort, ftpPort)
+    val ftpErr = portError(ftpPort, sftpPort, webPort)
+    val sftpErr = portError(sftpPort, ftpPort, webPort)
+    val webErr = portError(webPort, ftpPort, sftpPort)
 
     // Sauvegarde au fil de l'eau (valeurs valides uniquement).
-    LaunchedEffect(ftpPort, sftpPort, user, password, anonymous, root, ftp, sftp) {
+    LaunchedEffect(ftpPort, sftpPort, webPort, user, password, anonymous, root, ftp, sftp, web) {
         prefs.ftpEnabled = ftp
         prefs.sftpEnabled = sftp
+        prefs.httpEnabled = web
+        if (webErr == null) prefs.httpPort = webPort.toInt()
         if (ftpErr == null) prefs.ftpPort = ftpPort.toInt()
         if (sftpErr == null) prefs.sftpPort = sftpPort.toInt()
         if (user.isNotBlank()) prefs.user = user.trim()
@@ -127,12 +132,15 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
                 SettingRow("FTP", "Rapide, compatible partout, non chiffré", ftp, { ftp = it })
                 KDivider(Modifier.padding(horizontal = 16.dp))
                 SettingRow("SFTP", "Chiffré via SSH, recommandé", sftp, { sftp = it })
+                KDivider(Modifier.padding(horizontal = 16.dp))
+                SettingRow("Page web", "Envoyer et recevoir depuis un navigateur, protégée par une clé", web, { web = it })
             }
             KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), padding = 16.dp) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Field("Port FTP", ftpPort, { ftpPort = it.filter(Char::isDigit).take(5) }, ftpErr, number = true, modifier = Modifier.weight(1f))
                     Field("Port SFTP", sftpPort, { sftpPort = it.filter(Char::isDigit).take(5) }, sftpErr, number = true, modifier = Modifier.weight(1f))
                 }
+                Field("Port de la page web", webPort, { webPort = it.filter(Char::isDigit).take(5) }, webErr, number = true, modifier = Modifier.padding(top = 12.dp))
             }
 
             GroupLabel("Accès")

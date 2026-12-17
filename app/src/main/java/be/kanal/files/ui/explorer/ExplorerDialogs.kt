@@ -291,7 +291,7 @@ fun DetailsDialog(item: FileItem, onDismiss: () -> Unit) {
                 Detail("Emplacement", when (item.origin) {
                     be.kanal.files.data.Origin.LOCAL -> item.file.parent ?: "/"
                     be.kanal.files.data.Origin.ARCHIVE -> "Dans l’archive : /" + item.ref.substringBeforeLast('/', "")
-                    be.kanal.files.data.Origin.SMB -> "Sur le serveur : /" + item.ref.substringBeforeLast('/', "")
+                    be.kanal.files.data.Origin.REMOTE -> "Sur le serveur : /" + item.ref.substringBeforeLast('/', "")
                 })
                 if (!item.isDir) Detail("Type MIME", Kinds.mime(item.file))
             }

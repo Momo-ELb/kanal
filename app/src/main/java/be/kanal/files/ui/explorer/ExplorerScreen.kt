@@ -8,6 +8,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +91,12 @@ fun ExplorerScreen(
     onOpenNetwork: () -> Unit,
     onView: (files: List<File>, index: Int) -> Unit = { _, _ -> },
     onBulkRename: (List<File>) -> Unit = {},
+    /** Volet qui a la main : lui seul répond au bouton Retour. */
+    active: Boolean = true,
+    topInset: Boolean = true,
+    onNewTab: (() -> Unit)? = null,
+    /** Double volet : copier ou déplacer la sélection vers le dossier de l'autre volet. */
+    onSendToOther: ((List<FileItem>) -> Unit)? = null,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val k = K.c
@@ -122,12 +132,12 @@ fun ExplorerScreen(
         }
     }
 
-    BackHandler(enabled = true) {
+    BackHandler(enabled = active) {
         if (!vm.back()) onExit(ui.source)
     }
 
     Box(Modifier.fillMaxSize().background(k.surface)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().then(if (topInset) Modifier.statusBarsPadding() else Modifier)) {
             when {
                 ui.selectionMode -> SelectionHeader(ui, onClose = vm::clearSelection, onSelectAll = vm::selectAll)
                 ui.searching -> SearchHeader(ui.query, ui.title, vm::setQuery, vm::closeSearch)
@@ -140,6 +150,7 @@ fun ExplorerScreen(
                     onToggleHidden = { vm.setShowHidden(!ui.showHidden) },
                     onToggleFoldersFirst = { vm.setFoldersFirst(!ui.foldersFirst) },
                     onRefresh = { vm.load() },
+                    onNewTab = onNewTab,
                 )
             }
             if (ui.crumbs.isNotEmpty() && !ui.searching) {
@@ -159,13 +170,13 @@ fun ExplorerScreen(
                         CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
                     }
                     error != null -> EmptyState(
-                        if (ui.isSmb) "Connexion impossible : $error" else error,
+                        if (ui.isRemote) "Connexion impossible : $error" else error,
                         actionLabel = "Réessayer", onAction = { vm.load() },
                     )
                     ui.shown.isEmpty() -> EmptyState(
                         if (ui.searching && ui.query.isNotBlank()) "Aucun résultat pour « ${ui.query} »"
                         else if (ui.searching) "Tape un nom de fichier"
-                        else if (ui.isSmb && (ui.source as Source.Smb).path.isEmpty()) "Aucun partage visible sur ce serveur"
+                        else if (ui.isShareList) "Aucun partage visible sur ce serveur"
                         else "Ce dossier est vide"
                     )
                     ui.grid -> LazyVerticalGrid(
@@ -182,6 +193,7 @@ fun ExplorerScreen(
                                 selectionMode = ui.selectionMode,
                                 onClick = { vm.open(item) },
                                 onLongClick = { vm.toggleSelect(item) },
+                                drag = Modifier.dragSource(vm, item),
                             )
                         }
                     }
@@ -199,6 +211,7 @@ fun ExplorerScreen(
                                 onClick = { vm.open(item) },
                                 onLongClick = { vm.toggleSelect(item) },
                                 onMore = { sheetFor = item },
+                                drag = Modifier.dragSource(vm, item),
                             )
                         }
                     }
@@ -249,7 +262,7 @@ fun ExplorerScreen(
                 is Source.Archive -> listOf(
                     BarItem(KIcons.Extract, "Extraire") { vm.putInClip(ui.selectedItems, move = false) },
                 )
-                is Source.Smb -> listOf(
+                is Source.Remote -> listOf(
                     BarItem(KIcons.Copy, "Copier") { vm.putInClip(ui.selectedItems, move = false) },
                     BarItem(KIcons.Cut, "Déplacer") { vm.putInClip(ui.selectedItems, move = true) },
                     BarItem(KIcons.Trash, "Supprimer", danger = true) { deleteFor = ui.selectedItems },
@@ -263,7 +276,7 @@ fun ExplorerScreen(
             }
             val more = buildList {
                 if (ui.source !is Source.Archive) {
-                    val bulk = !single && ui.source !is Source.Smb
+                    val bulk = !single && ui.source !is Source.Remote
                     add(MenuAction(KIcons.Edit, if (bulk) "Renommer en masse" else "Renommer", single || bulk) {
                         if (single) renameFor = ui.selectedItems.firstOrNull()
                         else {
@@ -272,6 +285,7 @@ fun ExplorerScreen(
                         }
                     })
                 }
+                if (onSendToOther != null) add(MenuAction(KIcons.Split, "Vers l’autre volet", true) { onSendToOther(ui.selectedItems) })
                 add(MenuAction(KIcons.Info, "Détails", single) { detailsFor = ui.selectedItems.firstOrNull() })
                 if (ui.source is Source.Folder) add(MenuAction(KIcons.Archive, "Compresser", true) { compressFor = ui.selectedItems })
             }
@@ -324,8 +338,8 @@ fun ExplorerScreen(
     deleteFor?.let { list ->
         DeleteDialog(
             list,
-            remote = ui.isSmb,
-            canTrash = !ui.isSmb && list.all { it.origin == Origin.LOCAL },
+            remote = ui.isRemote,
+            canTrash = !ui.isRemote && list.all { it.origin == Origin.LOCAL },
             onDismiss = { deleteFor = null },
             onConfirm = { permanent -> vm.delete(list, permanent); deleteFor = null },
         )
@@ -357,6 +371,7 @@ private fun MainHeader(
     onToggleHidden: () -> Unit,
     onToggleFoldersFirst: () -> Unit,
     onRefresh: () -> Unit,
+    onNewTab: (() -> Unit)? = null,
 ) {
     val k = K.c
     var menu by remember { mutableStateOf(false) }
@@ -371,7 +386,7 @@ private fun MainHeader(
             val count = if (ui.loading && ui.items.isEmpty()) "Chargement…" else Fmt.count(ui.items.size)
             val sub = when (val src = ui.source) {
                 is Source.Archive -> "Archive ${be.kanal.files.data.ArchiveFormat.of(src.file.name)?.label ?: ""} · $count"
-                is Source.Smb -> if (src.path.isEmpty()) "smb://${ui.server?.host ?: ""}" else count
+                is Source.Remote -> if (src.path.isEmpty()) ui.conn?.let { "${it.type.label} · ${it.subtitle}" } ?: count else count
                 else -> count
             }
             Text(sub, style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -397,6 +412,13 @@ private fun MainHeader(
                     leadingIcon = { Icon(KIcons.Folder, null, modifier = Modifier.size(20.dp)) },
                     onClick = { menu = false; onToggleFoldersFirst() },
                 )
+                if (onNewTab != null) {
+                    DropdownMenuItem(
+                        text = { Text("Nouvel onglet", style = KType.label) },
+                        leadingIcon = { Icon(KIcons.Plus, null, modifier = Modifier.size(20.dp)) },
+                        onClick = { menu = false; onNewTab() },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Actualiser", style = KType.label) },
                     leadingIcon = { Icon(KIcons.Refresh, null, modifier = Modifier.size(20.dp)) },
@@ -605,6 +627,7 @@ private fun FileRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onMore: () -> Unit,
+    drag: Modifier = Modifier,
 ) {
     val k = K.c
     Row(
@@ -615,6 +638,7 @@ private fun FileRow(
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) k.accentSoft else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .then(drag)
             .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -629,6 +653,31 @@ private fun FileRow(
     }
 }
 
+/**
+ * Double volet : appui long puis glisser vers l'autre volet. Placé après `combinedClickable` pour voir
+ * les mouvements avant lui (l'appui long sélectionne aussi l'élément, ce qui est voulu).
+ */
+@Composable
+private fun Modifier.dragSource(vm: ExplorerViewModel, item: FileItem): Modifier {
+    val dd = LocalDragDrop.current ?: return this
+    val pane = LocalPane.current
+    val origin = remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    return this
+        .onGloballyPositioned { origin.value = it.positionInRoot() }
+        .pointerInput(item.path, pane) {
+            detectDragGesturesAfterLongPress(
+                onDragStart = { at ->
+                    val s = vm.ui.value
+                    val sel = s.selection + item.path
+                    dd.start(s.shown.filter { it.path in sel }, pane, s.source, s.title, origin.value + at)
+                },
+                onDrag = { change, amount -> change.consume(); dd.move(amount) },
+                onDragEnd = { dd.end() },
+                onDragCancel = { dd.cancel() },
+            )
+        }
+}
+
 private fun meta(item: FileItem, showParent: Boolean): String {
     val first = if (item.isDir) Fmt.count(item.childCount) else Fmt.size(item.size)
     val parts = mutableListOf(first, Fmt.date(item.modified))
@@ -637,13 +686,14 @@ private fun meta(item: FileItem, showParent: Boolean): String {
 }
 
 @Composable
-private fun GridTile(item: FileItem, selected: Boolean, selectionMode: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun GridTile(item: FileItem, selected: Boolean, selectionMode: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, drag: Modifier = Modifier) {
     val k = K.c
     Column(
         Modifier
             .clip(RoundedCornerShape(18.dp))
             .background(if (selected) k.accentSoft else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .then(drag)
             .padding(6.dp),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {

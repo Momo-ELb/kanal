@@ -166,7 +166,11 @@ fun KanalTheme(content: @Composable () -> Unit) {
         headlineSmall = base.headlineSmall.copy(fontFamily = KFonts.Grotesk, fontWeight = FontWeight.SemiBold),
     )
     CompositionLocalProvider(LocalK provides k) {
-        MaterialTheme(colorScheme = scheme, typography = typo, content = content)
+        MaterialTheme(colorScheme = scheme, typography = typo) {
+            // Ondulation + anneau d'accent au focus (TV, clavier) pour tous les éléments cliquables.
+            val ring = androidx.compose.runtime.remember(k.accent) { be.kanal.files.ui.components.FocusRingIndication(k.accent) }
+            CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides ring, content = content)
+        }
     }
 }
 

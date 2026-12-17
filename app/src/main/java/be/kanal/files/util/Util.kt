@@ -133,12 +133,27 @@ object Intents {
         }
     }
 
+    fun shareText(context: Context, text: String) {
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        runCatching { context.startActivity(Intent.createChooser(intent, "Partager").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { toast(context, "Partage impossible") }
+    }
+
     /** Toast affiché sur le fil principal, d'où qu'on l'appelle (coroutines, threads d'E/S). */
     fun toast(context: Context, text: String, long: Boolean = false) {
         val app = context.applicationContext
         val show = { Toast.makeText(app, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show() }
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) show()
         else android.os.Handler(android.os.Looper.getMainLooper()).post(show)
+    }
+}
+
+/** Type d'appareil : TV (D-pad, pas d'écran tactile). */
+object Device {
+    fun isTv(context: Context): Boolean {
+        val ui = context.getSystemService(android.app.UiModeManager::class.java)
+        return ui?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
 }
 
@@ -151,19 +166,27 @@ object Perms {
                 PackageManager.PERMISSION_GRANTED
         }
 
-    /** Android 11+ : ouvre l'écran « Accès à tous les fichiers » pour Kanal. */
-    fun openAllFilesSettings(activity: Activity) {
+    /**
+     * Android 11+ : ouvre l'écran « Accès à tous les fichiers » pour Kanal.
+     * Renvoie false si aucun écran ne l'accorde (cas de nombreuses TV Android : il faut passer par adb).
+     */
+    fun openAllFilesSettings(activity: Activity): Boolean {
         val pkg = Uri.parse("package:${activity.packageName}")
-        try {
-            activity.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg))
-        } catch (_: Exception) {
-            try {
-                activity.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-            } catch (_: Exception) {
-                activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
-            }
+        val pm = activity.packageManager
+        val candidates = listOf(
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg),
+            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+        )
+        for (i in candidates) {
+            if (i.resolveActivity(pm) == null) continue
+            if (runCatching { activity.startActivity(i) }.isSuccess) return true
         }
+        runCatching { activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)) }
+        return false
     }
+
+    /** Commande à taper depuis un PC quand la TV n'a pas d'écran pour l'accès à tous les fichiers. */
+    fun adbGrantCommand(context: Context) = "adb shell appops set ${context.packageName} MANAGE_EXTERNAL_STORAGE allow"
 
     val legacyStoragePermissions = arrayOf(
         Manifest.permission.READ_EXTERNAL_STORAGE,

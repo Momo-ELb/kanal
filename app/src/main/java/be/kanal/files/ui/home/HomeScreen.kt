@@ -87,7 +87,7 @@ import java.io.File
 
 /** Outils de l'accueil (écrans plein écran ouverts par KanalRoot). */
 enum class Tool(val label: String) {
-    ANALYSIS("Analyse"), DUPLICATES("Doublons"), CLEANER("Nettoyage"), NETWORK("Réseau"), TRASH("Corbeille"), APPS("Apps")
+    ANALYSIS("Analyse"), DUPLICATES("Doublons"), CLEANER("Nettoyage"), NETWORK("Connexions"), TRASH("Corbeille"), APPS("Apps")
 }
 
 /** Dossier épinglé sur l'accueil. */
@@ -110,7 +110,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
 
     fun refresh() {
-        _ui.update { it.copy(smbServers = prefs.smbServers.size) }
+        _ui.update { it.copy(smbServers = prefs.connections().size) }
         viewModelScope.launch {
             val favs = withContext(Dispatchers.IO) {
                 prefs.favorites.map { File(it) }.filter { it.isDirectory }.map { Favorite(it, it.list()?.count { n -> !n.startsWith(".") } ?: 0) }
@@ -148,6 +148,8 @@ fun HomeScreen(
     foldersFirst: Boolean,
     onShowHidden: (Boolean) -> Unit,
     onFoldersFirst: (Boolean) -> Unit,
+    dualPane: be.kanal.files.data.DualPaneMode = be.kanal.files.data.DualPaneMode.AUTO,
+    onDualPane: (be.kanal.files.data.DualPaneMode) -> Unit = {},
     onOpenDir: (File) -> Unit,
     onOpenCategory: (Category) -> Unit,
     onSearch: () -> Unit,
@@ -242,7 +244,7 @@ fun HomeScreen(
                 Triple(Tool.CLEANER, KIcons.Sparkle, junk?.let { if (it > 0) "${Fmt.size(it)} à libérer" else "Tout est propre" } ?: "Fichiers inutiles"),
                 Triple(
                     Tool.NETWORK, KIcons.Network,
-                    if (ui.smbServers > 0) "${ui.smbServers} serveur${if (ui.smbServers > 1) "s" else ""} SMB" else "Partages SMB",
+                    if (ui.smbServers > 0) "${ui.smbServers} serveur${if (ui.smbServers > 1) "s" else ""}" else "SMB, FTP, SFTP, WebDAV",
                 ),
                 Triple(
                     Tool.TRASH, KIcons.Trash,
@@ -300,6 +302,27 @@ fun HomeScreen(
                 Text("Réglages", style = KType.title, color = k.ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 SettingRow("Fichiers cachés", "Afficher les fichiers et dossiers qui commencent par un point", showHidden, onShowHidden)
                 SettingRow("Dossiers en premier", "Les dossiers restent en tête de liste, quel que soit le tri", foldersFirst, onFoldersFirst)
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                    Text("Double volet", style = KType.bodyStrong, color = k.ink)
+                    Text("Deux dossiers côte à côte, glisser-déposer de l’un à l’autre", style = KType.small, color = k.ink3)
+                    Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(k.surface2).padding(4.dp)) {
+                        be.kanal.files.data.DualPaneMode.entries.forEach { m ->
+                            val on = m == dualPane
+                            Box(
+                                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp))
+                                    .background(if (on) k.surface else k.surface2)
+                                    .clickable(role = Role.RadioButton, onClickLabel = "Double volet : ${m.label}") { onDualPane(m) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(m.label, style = if (on) KType.labelStrong else KType.label, color = if (on) k.ink else k.ink2)
+                            }
+                        }
+                    }
+                    Text(
+                        "Automatique : sur tablette, en paysage et sur TV.",
+                        style = KType.meta, color = k.ink3, modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
                 KDivider(Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                 Column(Modifier.padding(horizontal = 20.dp)) {
                     Text("Kanal ${BuildConfig.VERSION_NAME}", style = KType.bodyStrong, color = k.ink)

@@ -40,7 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -50,9 +52,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import be.kanal.files.MainActivity
 import be.kanal.files.ui.components.KanalGlyph
 import be.kanal.files.ui.components.PrimaryButton
-import be.kanal.files.ui.explorer.ExplorerScreen
-import be.kanal.files.ui.explorer.ExplorerViewModel
+import be.kanal.files.data.DualPaneMode
+import be.kanal.files.data.Prefs
+import be.kanal.files.ui.explorer.ExplorerWorkspace
 import be.kanal.files.ui.explorer.Source
+import be.kanal.files.ui.explorer.WorkspaceViewModel
+import be.kanal.files.util.Device
 import be.kanal.files.ui.home.HomeScreen
 import be.kanal.files.ui.home.HomeViewModel
 import be.kanal.files.ui.home.Tool
@@ -87,15 +92,34 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
         hasAccess = Perms.hasAllFiles(context)
     }
 
+    var noSettingsScreen by rememberSaveable { mutableStateOf(false) }
     if (!hasAccess) {
-        PermissionScreen(onGrant = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Perms.openAllFilesSettings(activity)
-            else legacyLauncher.launch(Perms.legacyStoragePermissions)
-        })
+        PermissionScreen(
+            adbCommand = if (noSettingsScreen) Perms.adbGrantCommand(context) else null,
+            onGrant = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) noSettingsScreen = !Perms.openAllFilesSettings(activity)
+                else legacyLauncher.launch(Perms.legacyStoragePermissions)
+            },
+        )
         return
     }
 
-    val explorer: ExplorerViewModel = viewModel()
+    val prefs = remember { Prefs(context) }
+    val tv = remember { Device.isTv(context) }
+    val config = LocalConfiguration.current
+    var dualMode by remember { mutableStateOf(prefs.dualPane) }
+    val dual = when (dualMode) {
+        DualPaneMode.ALWAYS -> true
+        DualPaneMode.NEVER -> false
+        DualPaneMode.AUTO -> tv || config.screenWidthDp >= 720
+    }
+    // TV et grands écrans : barre de navigation à gauche plutôt qu'en bas.
+    val rail = tv || config.screenWidthDp >= 840
+
+    val ws: WorkspaceViewModel = viewModel()
+    LaunchedEffect(dual) { if (dual) ws.ensureSecondPane() else ws.singlePane() }
+    val wsUi by ws.ui.collectAsStateWithLifecycle()
+    val explorer = ws.tab(wsUi.activeTab)
     val home: HomeViewModel = viewModel()
     val explorerUi by explorer.ui.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
@@ -126,7 +150,7 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
         Overlay.NETWORK -> {
             NetworkScreen(
                 onBack = close,
-                onOpenServer = { s -> explorer.openSmb(s.id); overlay = Overlay.NONE; tab = Tab.FILES },
+                onOpenServer = { c -> explorer.openRemote(c.id); overlay = Overlay.NONE; tab = Tab.FILES },
             )
             return
         }
@@ -154,8 +178,7 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
 
     BackHandler(enabled = tab == Tab.TRANSFER) { tab = Tab.HOME }
 
-    Column(Modifier.fillMaxSize().background(K.c.bg)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+    val content: @Composable () -> Unit = {
             when (tab) {
                 Tab.HOME -> HomeScreen(
                     vm = home,
@@ -163,6 +186,8 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
                     foldersFirst = explorerUi.foldersFirst,
                     onShowHidden = explorer::setShowHidden,
                     onFoldersFirst = explorer::setFoldersFirst,
+                    dualPane = dualMode,
+                    onDualPane = { prefs.dualPane = it; dualMode = it },
                     onOpenDir = { explorer.openFromHome(it); tab = Tab.FILES },
                     onOpenCategory = { explorer.openCategory(it); tab = Tab.FILES },
                     onSearch = {
@@ -181,10 +206,11 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
                         }
                     },
                 )
-                Tab.FILES -> ExplorerScreen(
-                    explorer,
+                Tab.FILES -> ExplorerWorkspace(
+                    ws,
+                    dual = dual,
                     onExit = { src ->
-                        if (src is Source.Smb) overlay = Overlay.NETWORK
+                        if (src is Source.Remote) overlay = Overlay.NETWORK
                         else tab = Tab.HOME
                     },
                     onOpenNetwork = { overlay = Overlay.NETWORK },
@@ -200,10 +226,59 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
                 )
                 Tab.TRANSFER -> TransferScreen(onOpenSettings = { overlay = Overlay.SERVER_SETTINGS })
             }
+    }
+
+    if (rail) {
+        Row(Modifier.fillMaxSize().background(K.c.bg)) {
+            NavRail(tab) { tab = it }
+            Box(Modifier.weight(1f).fillMaxHeight()) { content() }
         }
-        if (!(tab == Tab.FILES && explorerUi.selectionMode)) {
-            BottomNav(tab) { tab = it }
+    } else {
+        Column(Modifier.fillMaxSize().background(K.c.bg)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            if (!(tab == Tab.FILES && explorerUi.selectionMode)) {
+                BottomNav(tab) { tab = it }
+            }
         }
+    }
+}
+
+private fun tabIcon(t: Tab) = when (t) {
+    Tab.HOME -> KIcons.Home
+    Tab.FILES -> KIcons.Folder
+    Tab.TRANSFER -> KIcons.Wifi
+}
+
+/** Navigation à gauche (TV, tablette en paysage) : icônes et libellés, gros éléments faciles à viser au D-pad. */
+@Composable
+private fun NavRail(current: Tab, onSelect: (Tab) -> Unit) {
+    val k = K.c
+    Row(Modifier.fillMaxHeight()) {
+        Column(
+            Modifier.fillMaxHeight().width(96.dp).background(k.surface).statusBarsPadding().navigationBarsPadding().padding(vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            KanalGlyph(40.dp, ring = k.surface)
+            Spacer(Modifier.height(16.dp))
+            Tab.entries.forEach { t ->
+                val on = t == current
+                Column(
+                    Modifier
+                        .width(80.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (on) k.accentSoft else k.surface)
+                        .clickable(role = Role.Tab, onClickLabel = t.label) { onSelect(t) }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(tabIcon(t), t.label, tint = if (on) k.accentInk else k.ink2, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(t.label, style = if (on) KType.tab.copy(fontWeight = KType.labelStrong.fontWeight) else KType.tab, color = if (on) k.ink else k.ink2)
+                }
+            }
+        }
+        Box(Modifier.fillMaxHeight().width(1.dp).background(k.border))
     }
 }
 
@@ -218,11 +293,7 @@ private fun BottomNav(current: Tab, onSelect: (Tab) -> Unit) {
         ) {
             Tab.entries.forEach { t ->
                 val on = t == current
-                val icon = when (t) {
-                    Tab.HOME -> KIcons.Home
-                    Tab.FILES -> KIcons.Folder
-                    Tab.TRANSFER -> KIcons.Wifi
-                }
+                val icon = tabIcon(t)
                 Column(
                     Modifier
                         .width(96.dp)
@@ -246,7 +317,7 @@ private fun BottomNav(current: Tab, onSelect: (Tab) -> Unit) {
 }
 
 @Composable
-private fun PermissionScreen(onGrant: () -> Unit) {
+private fun PermissionScreen(adbCommand: String?, onGrant: () -> Unit) {
     val k = K.c
     Column(
         Modifier.fillMaxSize().background(k.surface).statusBarsPadding().navigationBarsPadding().padding(24.dp),
@@ -289,6 +360,20 @@ private fun PermissionScreen(onGrant: () -> Unit) {
                         Text(line, style = KType.label, color = k.ink)
                     }
                 }
+            }
+        }
+        if (adbCommand != null) {
+            // Beaucoup de TV Android n'ont pas l'écran « Accès à tous les fichiers ».
+            Column(
+                Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(k.accentSoft).padding(16.dp),
+            ) {
+                Text("Cet appareil n’a pas l’écran d’autorisation", style = KType.labelStrong, color = k.accentInk)
+                Text(
+                    "Depuis un PC sur le même réseau, active le débogage ADB de l’appareil puis tape :",
+                    style = KType.small, color = k.accentInk, modifier = Modifier.padding(top = 4.dp),
+                )
+                Text(adbCommand, style = KType.mono, color = k.ink, modifier = Modifier.padding(top = 8.dp))
+                Text("Reviens ensuite dans Kanal.", style = KType.small, color = k.accentInk, modifier = Modifier.padding(top = 8.dp))
             }
         }
         PrimaryButton("Autoriser l’accès", onGrant, modifier = Modifier.padding(top = 16.dp))

@@ -27,12 +27,18 @@ data class TransferEvent(
     val address: String,
 )
 
+/** Adresse de la page web, ex. « http://192.168.1.23:8080/?k=7Q4M2X ». */
+fun ServerUi.webUrl(): String? = if (ip != null && httpPort != null && httpKey != null) "http://$ip:$httpPort/?k=$httpKey" else null
+
 data class ServerUi(
     val running: Boolean = false,
     val starting: Boolean = false,
     val ip: String? = null,
     val ftpPort: Int? = null,
     val sftpPort: Int? = null,
+    /** Page web : port et clé d'accès (dans l'adresse et le QR code). */
+    val httpPort: Int? = null,
+    val httpKey: String? = null,
     val startedAt: Long = 0L,
     val error: String? = null,
     val clients: List<Client> = emptyList(),

@@ -59,6 +59,8 @@ import be.kanal.files.ui.components.KDivider
 import be.kanal.files.ui.components.KIconButton
 import be.kanal.files.ui.components.KSwitch
 import be.kanal.files.ui.components.PrimaryButton
+import be.kanal.files.ui.components.QrCode
+import be.kanal.files.server.webUrl
 import be.kanal.files.ui.theme.K
 import be.kanal.files.ui.theme.KIcons
 import be.kanal.files.ui.theme.KType
@@ -77,7 +79,9 @@ fun TransferScreen(onOpenSettings: () -> Unit) {
     var onWifi by remember { mutableStateOf(Net.onWifi(context)) }
     var ftpOn by remember { mutableStateOf(prefs.ftpEnabled) }
     var sftpOn by remember { mutableStateOf(prefs.sftpEnabled) }
+    var webOn by remember { mutableStateOf(prefs.httpEnabled) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        webOn = prefs.httpEnabled
         ip = Net.localIp()
         onWifi = Net.onWifi(context)
         ftpOn = prefs.ftpEnabled
@@ -122,8 +126,11 @@ fun TransferScreen(onOpenSettings: () -> Unit) {
                 sftpOn = sftpOn,
                 ftpPort = prefs.ftpPort,
                 sftpPort = prefs.sftpPort,
+                webOn = webOn,
+                webPort = prefs.httpPort,
                 onFtp = { ftpOn = it; prefs.ftpEnabled = it },
                 onSftp = { sftpOn = it; prefs.sftpEnabled = it },
+                onWeb = { webOn = it; prefs.httpEnabled = it },
                 onStart = ::start,
             )
         }
@@ -140,10 +147,14 @@ private fun Stopped(
     sftpOn: Boolean,
     ftpPort: Int,
     sftpPort: Int,
+    webOn: Boolean,
+    webPort: Int,
     onFtp: (Boolean) -> Unit,
     onSftp: (Boolean) -> Unit,
+    onWeb: (Boolean) -> Unit,
     onStart: () -> Unit,
 ) {
+    val any = ftpOn || sftpOn || webOn
     val k = K.c
     KCard(Modifier.padding(top = 16.dp).fillMaxWidth(), padding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -174,7 +185,7 @@ private fun Stopped(
     Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(112.dp).clip(CircleShape).background(k.surface).border(1.dp, k.border, CircleShape)
-                .clickable(enabled = !starting && (ftpOn || sftpOn), role = Role.Button, onClickLabel = "Démarrer le serveur", onClick = onStart),
+                .clickable(enabled = !starting && any, role = Role.Button, onClickLabel = "Démarrer le serveur", onClick = onStart),
             contentAlignment = Alignment.Center,
         ) {
             if (starting) CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.size(40.dp))
@@ -185,7 +196,7 @@ private fun Stopped(
             style = KType.title, color = k.ink, modifier = Modifier.padding(top = 20.dp),
         )
         Text(
-            "Démarre le serveur pour ouvrir ton téléphone depuis FileZilla, WinSCP ou l’explorateur de ton PC.",
+            "Démarre le serveur pour ouvrir ton téléphone depuis FileZilla, WinSCP, l’explorateur de ton PC ou un simple navigateur.",
             style = KType.text, color = k.ink2, textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp).widthIn(max = 300.dp),
         )
@@ -201,14 +212,15 @@ private fun Stopped(
         ProtocolCard(KIcons.Server, "FTP", "Port $ftpPort", ftpOn, onFtp, Modifier.weight(1f))
         ProtocolCard(KIcons.Shield, "SFTP", "Port $sftpPort · chiffré", sftpOn, onSftp, Modifier.weight(1f))
     }
+    ProtocolCard(KIcons.Globe, "Page web", "Port $webPort · depuis un navigateur, avec QR code", webOn, onWeb, Modifier.padding(top = 10.dp).fillMaxWidth())
     PrimaryButton(
         text = if (starting) "Démarrage…" else "Démarrer le serveur",
         onClick = onStart,
         icon = KIcons.Power,
-        enabled = !starting && (ftpOn || sftpOn),
+        enabled = !starting && any,
         modifier = Modifier.padding(top = 20.dp),
     )
-    if (!ftpOn && !sftpOn) {
+    if (!any) {
         Text(
             "Active au moins un protocole.", style = KType.small, color = k.ink3,
             modifier = Modifier.padding(top = 8.dp).fillMaxWidth(), textAlign = TextAlign.Center,
@@ -272,7 +284,30 @@ private fun Running(state: be.kanal.files.server.ServerUi, prefs: Prefs, onStop:
         }
     }
 
-    KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp, padding = 20.dp) {
+    val web = state.webUrl()
+    if (web != null) {
+        KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp, padding = 20.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(112.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, k.border, RoundedCornerShape(12.dp)).padding(2.dp)) {
+                    QrCode(web, Modifier.fillMaxSize(), description = "QR code de la page web")
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Page web", style = KType.section, color = k.ink)
+                    Text(
+                        "Scanne le QR code ou ouvre l’adresse dans un navigateur du même Wi-Fi pour envoyer et recevoir des fichiers.",
+                        style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            AddressRow("WEB", web.removePrefix("http://")) { copy(web, "Adresse de la page web") }
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallAction("Partager le lien", KIcons.Share) { Intents.shareText(context, web) }
+            }
+        }
+    }
+
+    if (state.ftpPort != null || state.sftpPort != null) KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp, padding = 20.dp) {
         Text("Connecte-toi depuis ton PC", style = KType.section, color = k.ink)
         Text("Avec FileZilla, WinSCP ou ton explorateur", style = KType.small, color = k.ink3)
         Spacer(Modifier.height(16.dp))
@@ -286,7 +321,7 @@ private fun Running(state: be.kanal.files.server.ServerUi, prefs: Prefs, onStop:
         }
     }
 
-    KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp) {
+    if (state.ftpPort != null || state.sftpPort != null) KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp) {
         CredentialRow("Utilisateur", prefs.user, onCopy = { copy(prefs.user, "Utilisateur") })
         KDivider(Modifier.padding(start = 20.dp, end = 20.dp))
         CredentialRow(
@@ -357,12 +392,26 @@ private fun Running(state: be.kanal.files.server.ServerUi, prefs: Prefs, onStop:
                 Column(Modifier.weight(1f)) {
                     Text(e.name, style = KType.labelStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${if (e.incoming) "Reçu du PC" else "Envoyé au PC"} · ${Fmt.size(e.size)} · ${Fmt.ago(e.at, now)}",
+                        "${if (e.incoming) "Reçu" else "Envoyé"} · ${e.address} · ${Fmt.size(e.size)} · ${Fmt.ago(e.at, now)}",
                         style = KType.meta, color = k.ink3, maxLines = 1,
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SmallAction(label: String, icon: ImageVector, onClick: () -> Unit) {
+    val k = K.c
+    Row(
+        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(k.accentSoft)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, null, tint = k.accentInk, modifier = Modifier.size(16.dp))
+        Text(label, style = KType.labelStrong, color = k.accentInk)
     }
 }
 

@@ -1,8 +1,6 @@
 package be.kanal.files.ui.explorer
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import be.kanal.files.data.ArchiveFormat
 import be.kanal.files.data.Archives
 import be.kanal.files.data.ArchiveEntry
@@ -19,14 +17,20 @@ import be.kanal.files.data.Kinds
 import be.kanal.files.data.Origin
 import be.kanal.files.data.PasswordNeededException
 import be.kanal.files.data.Prefs
-import be.kanal.files.data.SmbRepo
-import be.kanal.files.data.SmbServer
+import be.kanal.files.data.ConnRef
+import be.kanal.files.data.ConnType
+import be.kanal.files.data.RemoteFs
+import be.kanal.files.data.Remotes
 import be.kanal.files.data.SortBy
 import be.kanal.files.data.Storage
 import be.kanal.files.data.Volume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,12 +40,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Ce que l'explorateur affiche : un dossier du téléphone, une catégorie, l'intérieur d'une archive ou un partage SMB. */
+/**
+ * Ce que l'explorateur affiche : un dossier du téléphone, une catégorie, l'intérieur d'une archive
+ * ou un dossier d'une connexion (partage SMB, serveur FTP / SFTP, WebDAV).
+ */
 sealed interface Source {
     data class Folder(val dir: File) : Source
     data class Cat(val category: Category) : Source
     data class Archive(val file: File, val inner: String = "") : Source
-    data class Smb(val serverId: String, val path: String = "") : Source
+    /** [path] est relatif au dossier de départ de la connexion ("" : départ ; pour SMB, la liste des partages). */
+    data class Remote(val connId: String, val path: String = "") : Source
+}
+
+/** Presse-papiers commun à tous les onglets et aux deux volets. */
+object KClipboard {
+    val clip = MutableStateFlow<Clip?>(null)
+}
+
+/** Prévient les autres onglets qu'un dossier a changé (copie, déplacement, suppression…). */
+object FilesBus {
+    val changed = MutableSharedFlow<Int>(extraBufferCapacity = 16)
 }
 
 /** Presse-papiers : éléments copiés (ou à déplacer) et leur provenance. [extractAll] : « Extraire vers… » d'une archive entière. */
@@ -72,7 +90,8 @@ data class ExplorerUi(
     val showHidden: Boolean = false,
     val foldersFirst: Boolean = true,
     val volumes: List<Volume> = emptyList(),
-    val servers: List<SmbServer> = emptyList(),
+    /** Connexions enregistrées (SMB, FTP, SFTP, WebDAV). */
+    val conns: List<ConnRef> = emptyList(),
     val clip: Clip? = null,
     val op: OpProgress? = null,
     val searching: Boolean = false,
@@ -94,14 +113,17 @@ data class ExplorerUi(
     val currentDir: File? get() = (source as? Source.Folder)?.dir
     val selectedItems: List<FileItem> get() = shown.filter { it.path in selection }
     val isArchive: Boolean get() = source is Source.Archive
-    val isSmb: Boolean get() = source is Source.Smb
-    val server: SmbServer? get() = (source as? Source.Smb)?.let { s -> servers.firstOrNull { it.id == s.serverId } }
+    val isRemote: Boolean get() = source is Source.Remote
+    val conn: ConnRef? get() = (source as? Source.Remote)?.let { s -> conns.firstOrNull { it.id == s.connId } }
 
-    /** On peut coller ici : un dossier du téléphone, ou un dossier à l'intérieur d'un partage SMB. */
+    /** Racine d'un serveur SMB : la liste des partages (on ne peut rien y créer). */
+    val isShareList: Boolean get() = (source as? Source.Remote)?.let { it.path.isEmpty() && conn?.type == ConnType.SMB } == true
+
+    /** On peut coller ici : un dossier du téléphone, ou un dossier d'une connexion (pas la liste des partages SMB). */
     val canPasteHere: Boolean
-        get() = when (val s = source) {
+        get() = when (source) {
             is Source.Folder -> true
-            is Source.Smb -> s.path.isNotEmpty()
+            is Source.Remote -> !isShareList
             else -> false
         }
 
@@ -112,7 +134,7 @@ data class ExplorerUi(
             is Source.Cat -> s.category.label
             is Source.Folder -> volumes.firstOrNull { it.root == s.dir }?.label ?: s.dir.name.ifEmpty { "/" }
             is Source.Archive -> if (s.inner.isEmpty()) s.file.name else s.inner.substringAfterLast('/')
-            is Source.Smb -> if (s.path.isEmpty()) server?.label ?: "Serveur" else s.path.substringAfterLast('/')
+            is Source.Remote -> if (s.path.isEmpty()) conn?.label ?: "Serveur" else s.path.substringAfterLast('/')
         }
 
     val crumbs: List<Crumb>
@@ -131,15 +153,15 @@ data class ExplorerUi(
                 }
                 out
             }
-            is Source.Smb -> {
+            is Source.Remote -> {
                 val out = arrayListOf(
-                    Crumb("Réseau", null, CrumbKind.NETWORK),
-                    Crumb(server?.label ?: "Serveur", Source.Smb(s.serverId, ""), CrumbKind.SERVER),
+                    Crumb("Connexions", null, CrumbKind.NETWORK),
+                    Crumb(conn?.label ?: "Serveur", Source.Remote(s.connId, ""), CrumbKind.SERVER),
                 )
                 var acc = ""
                 s.path.split('/').filter { it.isNotEmpty() }.forEach { part ->
                     acc = if (acc.isEmpty()) part else "$acc/$part"
-                    out += Crumb(part, Source.Smb(s.serverId, acc), CrumbKind.FOLDER)
+                    out += Crumb(part, Source.Remote(s.connId, acc), CrumbKind.FOLDER)
                 }
                 out
             }
@@ -164,7 +186,13 @@ data class ExplorerUi(
     }
 }
 
-class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
+/**
+ * État d'un onglet de l'explorateur. Ce n'est pas un ViewModel Android : chaque onglet (et chaque volet)
+ * a le sien, créé et libéré par [WorkspaceViewModel] ; [dispose] arrête ses tâches.
+ */
+class ExplorerViewModel(private val app: Application) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val instance = nextInstance++
     private val prefs = Prefs(app)
     private val history = ArrayDeque<Source>()
     private var loadJob: Job? = null
@@ -182,8 +210,9 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             grid = prefs.grid,
             showHidden = prefs.showHidden,
             foldersFirst = prefs.foldersFirst,
-            servers = prefs.smbServers,
+            conns = prefs.connections(),
             favorites = prefs.favorites.toSet(),
+            clip = KClipboard.clip.value,
         )
     )
     val ui: StateFlow<ExplorerUi> = _ui.asStateFlow()
@@ -191,31 +220,41 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
     init {
         refreshVolumes()
         load()
-    }
-
-    fun refreshVolumes() {
-        viewModelScope.launch {
-            val v = withContext(Dispatchers.IO) { Storage.volumes(getApplication()) }
-            _ui.update { it.copy(volumes = v, servers = prefs.smbServers) }
+        scope.launch { KClipboard.clip.collect { c -> _ui.update { it.copy(clip = c) } } }
+        scope.launch {
+            FilesBus.changed.collect { from ->
+                if (from != instance && _ui.value.op == null && _ui.value.source !is Source.Cat) load(showSpinner = false)
+            }
         }
     }
 
-    private fun server(id: String): SmbServer? = prefs.smbServers.firstOrNull { it.id == id }
+    fun dispose() = scope.cancel()
+
+    private fun changed() { FilesBus.changed.tryEmit(instance) }
+
+    fun refreshVolumes() {
+        scope.launch {
+            val v = withContext(Dispatchers.IO) { Storage.volumes(app) }
+            _ui.update { it.copy(volumes = v, conns = prefs.connections()) }
+        }
+    }
+
+    private fun fs(id: String): RemoteFs = prefs.remoteFs(id) ?: error("Connexion introuvable")
 
     // --- Chargement -------------------------------------------------------------------------------
 
     fun load(showSpinner: Boolean = true) {
         loadJob?.cancel()
         val s = _ui.value
-        _ui.update { it.copy(loading = showSpinner || it.items.isEmpty(), error = null, servers = prefs.smbServers, favorites = prefs.favorites.toSet()) }
-        loadJob = viewModelScope.launch {
+        _ui.update { it.copy(loading = showSpinner || it.items.isEmpty(), error = null, conns = prefs.connections(), favorites = prefs.favorites.toSet()) }
+        loadJob = scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     when (val src = s.source) {
                         is Source.Folder -> FileOps.list(src.dir, s.showHidden)
-                        is Source.Cat -> Categories.list(getApplication(), src.category)
+                        is Source.Cat -> Categories.list(app, src.category)
                         is Source.Archive -> archiveItems(src, s.showHidden)
-                        is Source.Smb -> smbItems(src, s.showHidden)
+                        is Source.Remote -> remoteItems(src, s.showHidden)
                     }
                 }
             }
@@ -226,7 +265,8 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
                     _ui.update { it.copy(loading = false) }
                     return@launch
                 }
-                _ui.update { cur -> if (cur.source != s.source) cur else cur.copy(items = emptyList(), loading = false, error = e.message ?: e.javaClass.simpleName) }
+                val msg = if (s.source is Source.Remote) Remotes.describe(e) else e.message ?: e.javaClass.simpleName
+                _ui.update { cur -> if (cur.source != s.source) cur else cur.copy(items = emptyList(), loading = false, error = msg) }
                 return@launch
             }
             val items = result.getOrThrow()
@@ -258,19 +298,17 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
 
-    private fun smbItems(src: Source.Smb, showHidden: Boolean): List<FileItem> {
-        val s = server(src.serverId) ?: throw IllegalStateException("Serveur introuvable")
-        return SmbRepo.list(s, src.path)
+    private fun remoteItems(src: Source.Remote, showHidden: Boolean): List<FileItem> =
+        fs(src.connId).list(src.path)
             .filter { showHidden || !it.name.startsWith(".") }
             .map { e ->
                 FileItem(
-                    file = File("/smb/${s.id}/${e.path}"),
+                    file = File("/remote/${src.connId}/${e.path}"),
                     name = e.name, isDir = e.isDir, size = e.size, modified = e.modified,
                     kind = Kinds.of(e.name, e.isDir), childCount = 0, hidden = e.name.startsWith("."),
-                    origin = Origin.SMB, ref = e.path,
+                    origin = Origin.REMOTE, ref = e.path,
                 )
             }
-    }
 
     // --- Navigation -------------------------------------------------------------------------------
 
@@ -298,10 +336,16 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openArchive(file: File) = go(Source.Archive(file, ""))
 
-    fun openSmb(serverId: String) {
+    fun openRemote(connId: String) {
         history.clear()
-        _ui.update { it.copy(servers = prefs.smbServers) }
-        go(Source.Smb(serverId, ""), push = false)
+        _ui.update { it.copy(conns = prefs.connections()) }
+        go(Source.Remote(connId, ""), push = false)
+    }
+
+    /** Ouvre directement [source] (onglet dupliqué, autre volet…). */
+    fun openSource(source: Source) {
+        history.clear()
+        go(source, push = false)
     }
 
     fun openCrumb(crumb: Crumb) {
@@ -326,9 +370,9 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
                 val src = s.source as? Source.Archive ?: return
                 if (item.isDir) go(Source.Archive(src.file, item.ref)) else openFromArchive(src.file, item)
             }
-            Origin.SMB -> {
-                val src = s.source as? Source.Smb ?: return
-                if (item.isDir) go(Source.Smb(src.serverId, item.ref)) else openFromSmb(src.serverId, item)
+            Origin.REMOTE -> {
+                val src = s.source as? Source.Remote ?: return
+                if (item.isDir) go(Source.Remote(src.connId, item.ref)) else openFromRemote(src.connId, item)
             }
         }
     }
@@ -349,7 +393,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(favorites = prefs.favorites.toSet()) }
     }
 
-    private fun cacheDir(name: String): File = File(getApplication<Application>().cacheDir, name).apply { mkdirs() }
+    private fun cacheDir(name: String): File = File(app.cacheDir, name).apply { mkdirs() }
 
     private fun openFromArchive(archive: File, item: FileItem) = runOp("Ouverture", archive) { progress ->
         val dest = cacheDir("archive-open/${archive.name.hashCode()}")
@@ -358,12 +402,11 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
         null
     }
 
-    private fun openFromSmb(serverId: String, item: FileItem) = runOp("Téléchargement") { progress ->
-        val s = server(serverId) ?: error("Serveur introuvable")
-        val dest = cacheDir("smb-open/${s.id}")
+    private fun openFromRemote(connId: String, item: FileItem) = runOp("Téléchargement") { progress ->
+        val dest = cacheDir("remote-open/$connId")
         File(dest, item.name).delete()
         var done = 0L
-        val f = SmbRepo.download(s, item.ref, false, dest) { n, name -> done += n; progress(done, item.size.coerceAtLeast(1), name) }
+        val f = fs(connId).download(item.ref, false, dest) { n, name -> done += n; progress(done, item.size.coerceAtLeast(1), name) }
         _ui.update { it.copy(openFile = f) }
         null
     }
@@ -387,8 +430,8 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
                 else go(Source.Folder(src.file.parentFile ?: Storage.internalRoot), push = false)
                 return true
             }
-            is Source.Smb -> if (src.path.isNotEmpty()) {
-                go(Source.Smb(src.serverId, src.path.substringBeforeLast('/', "")), push = false)
+            is Source.Remote -> if (src.path.isNotEmpty()) {
+                go(Source.Remote(src.connId, src.path.substringBeforeLast('/', "")), push = false)
                 return true
             }
             is Source.Cat -> Unit
@@ -403,7 +446,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             return when (val src = s.source) {
                 is Source.Folder -> Storage.volumeOf(s.volumes, src.dir)?.let { src.dir != it.root } ?: false
                 is Source.Archive -> true
-                is Source.Smb -> true
+                is Source.Remote -> true
                 is Source.Cat -> false
             }
         }
@@ -427,37 +470,48 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
     fun putInClip(items: List<FileItem>, move: Boolean) {
         val s = _ui.value
         val canMove = s.source !is Source.Archive
-        _ui.update { it.copy(clip = Clip(items, s.source, move && canMove, s.title, items.sumOf { i -> i.size }), selection = emptySet()) }
+        KClipboard.clip.value = Clip(items, s.source, move && canMove, s.title, items.sumOf { i -> i.size })
+        _ui.update { it.copy(selection = emptySet()) }
         if (s.source is Source.Folder || s.source is Source.Cat) {
-            viewModelScope.launch {
+            scope.launch {
                 val total = withContext(Dispatchers.IO) { FileOps.totalSize(items.map { it.file }) }
-                _ui.update { cur -> cur.clip?.let { c -> if (c.items == items) cur.copy(clip = c.copy(totalSize = total)) else cur } ?: cur }
+                KClipboard.clip.update { c -> if (c != null && c.items == items) c.copy(totalSize = total) else c }
             }
         }
     }
 
     /** « Extraire vers… » : l'archive entière part dans le presse-papiers, on choisit ensuite le dossier. */
     fun extractTo(archive: File) {
-        _ui.update {
-            it.copy(clip = Clip(emptyList(), Source.Archive(archive), move = false, fromName = archive.name, totalSize = archive.length(), extractAll = archive))
-        }
+        KClipboard.clip.value = Clip(emptyList(), Source.Archive(archive), move = false, fromName = archive.name, totalSize = archive.length(), extractAll = archive)
     }
 
-    fun cancelClip() = _ui.update { it.copy(clip = null) }
+    fun cancelClip() { KClipboard.clip.value = null }
 
+    /** Colle le presse-papiers ici. */
     fun paste() {
+        val clip = KClipboard.clip.value ?: return
+        if (!_ui.value.canPasteHere) { toast("Ouvre un dossier pour y coller"); return }
+        KClipboard.clip.value = null
+        receive(clip)
+    }
+
+    /**
+     * Reçoit des éléments dans le dossier affiché : collage, glisser-déposer depuis l'autre volet ou « Vers l'autre volet ».
+     * Toutes les combinaisons : téléphone ↔ connexion, archive → téléphone, connexion ↔ même connexion,
+     * connexion → autre connexion (en passant par un dossier temporaire du téléphone).
+     */
+    fun receive(clip: Clip) {
         val s = _ui.value
-        val clip = s.clip ?: return
-        if (!s.canPasteHere) { toast("Ouvre un dossier pour y coller"); return }
+        if (!s.canPasteHere) { toast("Ouvre un dossier pour y déposer des éléments"); return }
         val dest = s.source
+        if (dest == clip.source && clip.move) { toast("Les éléments sont déjà dans ce dossier"); return }
         val verb = when {
             clip.extractAll != null || clip.source is Source.Archive -> "Extraction"
-            clip.source is Source.Smb && dest is Source.Folder -> "Téléchargement"
-            dest is Source.Smb && clip.source !is Source.Smb -> "Envoi"
+            clip.source is Source.Remote && dest is Source.Folder -> "Téléchargement"
+            dest is Source.Remote && clip.source !is Source.Remote -> "Envoi"
             clip.move -> "Déplacement"
             else -> "Copie"
         }
-        _ui.update { it.copy(clip = null) }
         runOp(verb, (clip.source as? Source.Archive)?.file) { progress ->
             val n = when (val from = clip.source) {
                 is Source.Archive -> {
@@ -470,24 +524,40 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
                         Archives.extract(from.file, target, pw, only = clip.items.map { it.ref }.toSet(), stripPrefix = from.inner, onProgress = progress)
                     }
                 }
-                is Source.Smb -> {
-                    val srv = server(from.serverId) ?: error("Serveur introuvable")
+                is Source.Remote -> {
+                    val src = fs(from.connId)
                     when (dest) {
                         is Source.Folder -> {
-                            val total = clip.items.sumOf { if (it.isDir) SmbRepo.size(srv, it.ref) else it.size }.coerceAtLeast(1)
+                            val total = clip.items.sumOf { if (it.isDir) src.size(it.ref) else it.size }.coerceAtLeast(1)
                             var done = 0L
                             clip.items.forEach { item ->
-                                SmbRepo.download(srv, item.ref, item.isDir, dest.dir) { b, name -> done += b; progress(done, total, name) }
-                                if (clip.move) SmbRepo.delete(srv, item.ref, item.isDir)
+                                src.download(item.ref, item.isDir, dest.dir) { b, name -> done += b; progress(done, total, name) }
+                                if (clip.move) src.delete(item.ref, item.isDir)
                             }
                             clip.items.size
                         }
-                        is Source.Smb -> {
-                            if (dest.serverId != from.serverId) error("Copie entre deux serveurs : passe par le téléphone")
+                        is Source.Remote -> if (dest.connId == from.connId) {
                             clip.items.forEachIndexed { i, item ->
-                                if (clip.move) SmbRepo.moveWithin(srv, item.ref, dest.path, item.isDir)
-                                else SmbRepo.copyWithin(srv, item.ref, dest.path, item.isDir)
+                                if (clip.move) src.moveWithin(item.ref, dest.path, item.isDir)
+                                else src.copyWithin(item.ref, dest.path, item.isDir)
                                 progress((i + 1).toLong(), clip.items.size.toLong(), item.name)
+                            }
+                            clip.items.size
+                        } else {
+                            // D'un serveur à un autre : téléchargement dans un dossier temporaire, puis envoi.
+                            val target = fs(dest.connId)
+                            val total = 2 * clip.items.sumOf { if (it.isDir) src.size(it.ref) else it.size }.coerceAtLeast(1)
+                            var done = 0L
+                            val tmp = cacheDir("relay/${System.nanoTime()}")
+                            try {
+                                clip.items.forEach { item ->
+                                    val local = src.download(item.ref, item.isDir, tmp) { b, name -> done += b; progress(done, total, name) }
+                                    target.upload(local, dest.path) { b, name -> done += b; progress(done, total, name) }
+                                    local.deleteRecursively()
+                                    if (clip.move) src.delete(item.ref, item.isDir)
+                                }
+                            } finally {
+                                tmp.deleteRecursively()
                             }
                             clip.items.size
                         }
@@ -497,12 +567,12 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
                 else -> { // éléments du téléphone (dossier ou catégorie)
                     when (dest) {
                         is Source.Folder -> FileOps.copyOrMove(clip.items.map { it.file }, dest.dir, clip.move, progress)
-                        is Source.Smb -> {
-                            val srv = server(dest.serverId) ?: error("Serveur introuvable")
+                        is Source.Remote -> {
+                            val target = fs(dest.connId)
                             val total = FileOps.totalSize(clip.items.map { it.file }).coerceAtLeast(1)
                             var done = 0L
                             clip.items.forEach { item ->
-                                SmbRepo.upload(srv, item.file, dest.path) { b, name -> done += b; progress(done, total, name) }
+                                target.upload(item.file, dest.path) { b, name -> done += b; progress(done, total, name) }
                                 if (clip.move) item.file.deleteRecursively()
                             }
                             clip.items.size
@@ -514,7 +584,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             when (verb) {
                 "Extraction" -> "${plural(n, "fichier")} extrait${if (n > 1) "s" else ""}"
                 "Téléchargement" -> "${plural(n)} téléchargé${if (n > 1) "s" else ""}"
-                "Envoi" -> "${plural(n)} envoyé${if (n > 1) "s" else ""} sur le serveur"
+                "Envoi" -> "${plural(n)} envoyé${if (n > 1) "s" else ""} sur « ${s.title} »"
                 "Déplacement" -> "${plural(n)} déplacé${if (n > 1) "s" else ""}"
                 else -> "${plural(n)} copié${if (n > 1) "s" else ""}"
             }
@@ -545,7 +615,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
     private fun runOp(label: String, archive: File? = null, block: suspend (progress: (Long, Long, String) -> Unit) -> String?) {
         if (opJob?.isActive == true) { toast("Une opération est déjà en cours"); return }
         _ui.update { it.copy(op = OpProgress(label, 0f, "")) }
-        opJob = viewModelScope.launch {
+        opJob = scope.launch {
             var last = 0L
             val progress: (Long, Long, String) -> Unit = { done, total, name ->
                 val now = System.currentTimeMillis()
@@ -556,6 +626,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             }
             val result = withContext(Dispatchers.IO) { runCatching { block(progress) } }
             _ui.update { it.copy(op = null) }
+            changed()
             result.onSuccess { msg -> msg?.let { toast(it) } }
                 .onFailure { e ->
                     when (e) {
@@ -591,7 +662,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Demande un mot de passe pour extraire une archive vue depuis un dossier (feuille d'actions). */
     fun extractHereWithPasswordCheck(archive: File) {
-        viewModelScope.launch {
+        scope.launch {
             val encrypted = withContext(Dispatchers.IO) { Archives.isEncrypted(archive) }
             if (encrypted && passwords[archive.absolutePath] == null) {
                 passwordTarget = archive
@@ -623,19 +694,18 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Supprime [items]. Les fichiers du téléphone vont à la corbeille Kanal (30 jours), sauf si [permanent].
-     * Les éléments d'un partage SMB sont toujours supprimés pour de bon.
+     * Les éléments d'une connexion (SMB, FTP, SFTP, WebDAV) sont toujours supprimés pour de bon.
      */
     fun delete(items: List<FileItem>, permanent: Boolean = false) {
         val src = _ui.value.source
-        val app = getApplication<Application>()
-        viewModelScope.launch {
-            val toTrash = !permanent && src !is Source.Smb && items.all { it.origin == Origin.LOCAL }
+        scope.launch {
+            val toTrash = !permanent && src !is Source.Remote && items.all { it.origin == Origin.LOCAL }
             val n = withContext(Dispatchers.IO) {
                 runCatching {
                     when {
-                        src is Source.Smb -> {
-                            val srv = server(src.serverId) ?: error("Serveur introuvable")
-                            items.count { runCatching { SmbRepo.delete(srv, it.ref, it.isDir) }.isSuccess }
+                        src is Source.Remote -> {
+                            val remote = fs(src.connId)
+                            items.count { runCatching { remote.delete(it.ref, it.isDir) }.isSuccess }
                         }
                         else -> {
                             val files = items.map { it.file }
@@ -659,18 +729,19 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
                 }
             )
             refreshAfterChange()
+            changed()
         }
     }
 
     fun rename(item: FileItem, newName: String) {
         val src = _ui.value.source
-        viewModelScope.launch {
+        scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    if (src is Source.Smb) {
+                    if (src is Source.Remote) {
                         val clean = newName.trim()
                         if (clean.isEmpty() || clean.contains('/')) return@runCatching false
-                        SmbRepo.rename(server(src.serverId) ?: error("Serveur introuvable"), item.ref, clean, item.isDir)
+                        fs(src.connId).rename(item.ref, clean, item.isDir)
                         true
                     } else FileOps.rename(item.file, newName) != null
                 }.getOrDefault(false)
@@ -678,27 +749,28 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             if (!ok) toast("Impossible de renommer : ce nom existe déjà ou n'est pas valide")
             _ui.update { it.copy(selection = emptySet()) }
             refreshAfterChange()
+            changed()
         }
     }
 
     fun mkdir(name: String) {
         val src = _ui.value.source
-        viewModelScope.launch {
+        scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
                     when (src) {
                         is Source.Folder -> FileOps.mkdir(src.dir, name) != null
-                        is Source.Smb -> {
+                        is Source.Remote -> {
                             val clean = name.trim()
-                            if (clean.isEmpty() || clean.contains('/') || src.path.isEmpty()) return@runCatching false
-                            SmbRepo.mkdir(server(src.serverId) ?: error("Serveur introuvable"), "${src.path}/$clean")
+                            if (clean.isEmpty() || clean.contains('/') || _ui.value.isShareList) return@runCatching false
+                            fs(src.connId).mkdir(be.kanal.files.data.RemotePaths.join(src.path, clean))
                             true
                         }
                         else -> false
                     }
                 }.getOrDefault(false)
             }
-            if (!ok) toast("Impossible de créer ce dossier") else load(showSpinner = false)
+            if (!ok) toast("Impossible de créer ce dossier") else { load(showSpinner = false); changed() }
         }
     }
 
@@ -756,7 +828,7 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(results = null) }
             return
         }
-        searchJob = viewModelScope.launch {
+        searchJob = scope.launch {
             delay(250)
             val s = _ui.value
             _ui.update { it.copy(loading = true) }
@@ -777,4 +849,8 @@ class ExplorerViewModel(app: Application) : AndroidViewModel(app) {
     fun consumeMessage() = _ui.update { it.copy(message = null) }
 
     private fun plural(n: Int, word: String = "élément") = if (n > 1) "$n ${word}s" else "$n $word"
+
+    private companion object {
+        var nextInstance = 1
+    }
 }

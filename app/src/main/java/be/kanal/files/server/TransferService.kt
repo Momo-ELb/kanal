@@ -35,6 +35,7 @@ class TransferService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var ftp: KanalFtp? = null
     private var sftp: KanalSftp? = null
+    private var http: KanalHttp? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -77,7 +78,20 @@ class TransferService : Service() {
                         .onFailure { Log.e(TAG, "Démarrage SFTP impossible", it); errors += "SFTP (port ${cfg.sftpPort}) : ${describe(it)}" }
                 }
             }
-            val ok = ftp != null || sftp != null
+            if (errors.isEmpty() || ftp != null || sftp != null) {
+                if (cfg.httpEnabled) {
+                    runCatching {
+                        KanalHttp(
+                            File(cfg.root), cfg.httpPort, Prefs.generateKey(),
+                            deviceName = deviceName(),
+                            listener = webListener,
+                        ).also { it.start() }
+                    }
+                        .onSuccess { http = it }
+                        .onFailure { Log.e(TAG, "Démarrage de la page web impossible", it); errors += "Page web (port ${cfg.httpPort}) : ${describe(it)}" }
+                }
+            }
+            val ok = ftp != null || sftp != null || http != null
             ServerState.update {
                 it.copy(
                     running = ok,
@@ -85,6 +99,8 @@ class TransferService : Service() {
                     ip = Net.localIp(),
                     ftpPort = if (ftp != null) cfg.ftpPort else null,
                     sftpPort = if (sftp != null) cfg.sftpPort else null,
+                    httpPort = http?.localPort,
+                    httpKey = http?.key,
                     startedAt = System.currentTimeMillis(),
                     error = errors.joinToString("\n").ifEmpty { null },
                     clients = emptyList(),
@@ -101,6 +117,44 @@ class TransferService : Service() {
         }
     }
 
+    /** Visiteurs et fichiers de la page web, dans l'activité de l'écran Transfert. */
+    private val webListener = object : KanalHttp.Listener {
+        override fun onClient(address: String, userAgent: String?) {
+            if (ServerState.ui.value.clients.any { it.id == "web-$address" }) return
+            ServerState.clientConnected(Client("web-$address", address, "Web", browser(userAgent), System.currentTimeMillis()))
+        }
+
+        override fun onTransfer(name: String, incoming: Boolean, size: Long, address: String) {
+            ServerState.event(TransferEvent(name, incoming, size, System.currentTimeMillis(), address))
+        }
+    }
+
+    private fun browser(ua: String?): String? {
+        val u = ua ?: return null
+        val name = when {
+            "Edg/" in u -> "Edge"
+            "OPR/" in u -> "Opera"
+            "Firefox/" in u -> "Firefox"
+            "Chrome/" in u -> "Chrome"
+            "Safari/" in u -> "Safari"
+            else -> "Navigateur"
+        }
+        val os = when {
+            "iPhone" in u -> "iPhone"
+            "iPad" in u -> "iPad"
+            "Android" in u -> "Android"
+            "Windows" in u -> "Windows"
+            "Mac OS" in u -> "Mac"
+            "Linux" in u -> "Linux"
+            else -> null
+        }
+        return listOfNotNull(name, os).joinToString(" · ")
+    }
+
+    private fun deviceName(): String =
+        runCatching { android.provider.Settings.Global.getString(contentResolver, "device_name") }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
+
     /** Cause première lisible, ex. « BindException : Address already in use ». */
     private fun describe(t: Throwable): String {
         var root = t
@@ -113,6 +167,7 @@ class TransferService : Service() {
         val s = ServerState.ui.value
         val ip = s.ip ?: "pas de réseau local"
         val parts = buildList {
+            s.webUrl()?.let { add(it.removePrefix("http://")) }
             s.ftpPort?.let { add("ftp://$ip:$it") }
             s.sftpPort?.let { add("sftp://$ip:$it") }
         }
@@ -181,6 +236,7 @@ class TransferService : Service() {
     private fun stopEverything() {
         ftp?.stop(); ftp = null
         sftp?.stop(); sftp = null
+        http?.stop(); http = null
         runCatching { wifiLock?.release() }; wifiLock = null
         runCatching { wakeLock?.release() }; wakeLock = null
         networkCallback?.let { cb ->

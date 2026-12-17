@@ -3,8 +3,14 @@ package be.kanal.files.ui.network
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import be.kanal.files.data.ConnRef
+import be.kanal.files.data.ConnType
+import be.kanal.files.data.HostKeyChangedException
 import be.kanal.files.data.LanScanner
 import be.kanal.files.data.Prefs
+import be.kanal.files.data.RemoteConn
+import be.kanal.files.data.Remotes
+import be.kanal.files.data.SftpFs
 import be.kanal.files.data.SmbRepo
 import be.kanal.files.data.SmbServer
 import be.kanal.files.server.Net
@@ -16,26 +22,80 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
-/** État d'un serveur enregistré : en cours de test, joignable (nombre de partages) ou en erreur. */
+/** État d'une connexion enregistrée : en cours de test, joignable (résumé : « 3 partages », « 12 éléments ») ou en erreur. */
 sealed interface ServerStatus {
     data object Checking : ServerStatus
-    data class Online(val shares: Int) : ServerStatus
+    data class Online(val summary: String) : ServerStatus
     data class Offline(val reason: String) : ServerStatus
 }
 
-/** Résultat du bouton « Tester » du formulaire. */
-data class TestResult(val ok: Boolean, val text: String)
+/** Résultat du bouton « Tester » du formulaire. [hostKey] : empreinte SFTP vue ; [keyChanged] : différente de celle enregistrée. */
+data class TestResult(val ok: Boolean, val text: String, val hostKey: String? = null, val keyChanged: Boolean = false)
+
+/** Formulaire d'une connexion, tous types confondus (les champs inutiles pour un type sont ignorés). */
+data class ConnDraft(
+    val id: String = UUID.randomUUID().toString(),
+    val type: ConnType = ConnType.SMB,
+    val label: String = "",
+    val host: String = "",
+    val port: String = "",
+    val user: String = "",
+    val password: String = "",
+    val path: String = "",
+    val secure: Boolean = false,
+    val domain: String = "",
+    val guest: Boolean = false,
+    val hostKey: String = "",
+) {
+    val portNumber: Int get() = port.toIntOrNull()?.takeIf { it in 1..65535 } ?: defaultPort
+    val defaultPort: Int get() = if (type == ConnType.WEBDAV && !secure) 80 else type.defaultPort
+    val valid: Boolean
+        get() = host.isNotBlank() && (port.isBlank() || port.toIntOrNull() in 1..65535) &&
+            when (type) {
+                ConnType.SMB -> guest || user.isNotBlank()
+                ConnType.SFTP -> user.isNotBlank()
+                else -> true
+            }
+
+    fun toSmb() = SmbServer(
+        id = id, label = label.trim().ifEmpty { host.trim() }, host = host.trim().removePrefix("smb://").trimEnd('/'),
+        user = user.trim(), password = password, domain = domain.trim(), guest = guest,
+    )
+
+    fun toRemote(): RemoteConn {
+        var h = host.trim()
+        var secureNow = secure
+        // Une adresse complète (https://cloud.example.be/remote.php/dav/files/moi) fixe le chiffrement pour WebDAV.
+        if (type == ConnType.WEBDAV && (h.startsWith("https://") || h.startsWith("http://"))) secureNow = h.startsWith("https://")
+        if (type == ConnType.FTP) h = h.removePrefix("ftp://").removePrefix("ftps://").trimEnd('/')
+        if (type == ConnType.SFTP) h = h.removePrefix("sftp://").trimEnd('/')
+        return RemoteConn(
+            id = id, type = type, label = label.trim().ifEmpty { h.substringAfter("://").substringBefore('/') }, host = h,
+            port = portNumber, user = user.trim(), password = password, path = path.trim().trim('/').let { if (type == ConnType.SFTP && path.trim().startsWith("/")) "/$it" else it },
+            secure = secureNow, hostKey = hostKey,
+        )
+    }
+
+    companion object {
+        fun of(s: SmbServer) = ConnDraft(s.id, ConnType.SMB, s.label, s.host, "", s.user, s.password, "", false, s.domain, s.guest)
+        fun of(c: RemoteConn) = ConnDraft(
+            c.id, c.type, c.label, c.host, if (c.port == c.type.defaultPort) "" else c.port.toString(),
+            c.user, c.password, c.path, c.secure, hostKey = c.hostKey,
+        )
+    }
+}
 
 data class NetworkUi(
     val ip: String? = null,
     val onWifi: Boolean = false,
-    val servers: List<SmbServer> = emptyList(),
+    val conns: List<ConnRef> = emptyList(),
     val status: Map<String, ServerStatus> = emptyMap(),
     val scanning: Boolean = false,
     val found: List<LanScanner.Host> = emptyList(),
-    /** Serveur en cours d'ajout ou de modification (null : pas de formulaire). */
-    val editing: SmbServer? = null,
+    /** Connexion en cours d'ajout ou de modification (null : pas de formulaire). */
+    val editing: ConnDraft? = null,
     val isNew: Boolean = true,
     val testing: Boolean = false,
     val test: TestResult? = null,
@@ -49,23 +109,25 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
     private var scanJob: Job? = null
 
     fun refresh() {
-        val servers = prefs.smbServers
+        val conns = prefs.connections()
         _ui.update {
             it.copy(
-                ip = Net.localIp(), onWifi = Net.onWifi(getApplication()), servers = servers,
-                status = servers.associate { s -> s.id to (it.status[s.id] ?: ServerStatus.Checking) },
+                ip = Net.localIp(), onWifi = Net.onWifi(getApplication()), conns = conns,
+                status = conns.associate { c -> c.id to (it.status[c.id] ?: ServerStatus.Checking) },
             )
         }
-        servers.forEach { check(it) }
+        conns.forEach { check(it.id) }
         scan()
     }
 
-    private fun check(s: SmbServer) {
-        _ui.update { it.copy(status = it.status + (s.id to ServerStatus.Checking)) }
+    private fun check(id: String) {
+        _ui.update { it.copy(status = it.status + (id to ServerStatus.Checking)) }
         viewModelScope.launch {
-            val r = withContext(Dispatchers.IO) { SmbRepo.test(s) }
-            val st: ServerStatus = r.fold({ ServerStatus.Online(it) }, { ServerStatus.Offline(SmbRepo.describe(it)) })
-            _ui.update { it.copy(status = it.status + (s.id to st)) }
+            val st: ServerStatus = withContext(Dispatchers.IO) {
+                runCatching { (prefs.remoteFs(id) ?: error("Connexion introuvable")).test() }
+                    .fold({ ServerStatus.Online(it) }, { ServerStatus.Offline(Remotes.describe(it)) })
+            }
+            _ui.update { it.copy(status = it.status + (id to st)) }
         }
     }
 
@@ -81,43 +143,88 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Hôtes trouvés qui ne sont pas déjà enregistrés. */
-    fun newHosts(ui: NetworkUi): List<LanScanner.Host> =
-        ui.found.filter { h -> ui.servers.none { it.host.substringBefore(':') == h.ip || it.host.equals(h.name, ignoreCase = true) } }
-
-    fun startAdd(host: LanScanner.Host? = null) = _ui.update {
-        it.copy(editing = SmbServer(label = host?.name ?: "", host = host?.ip ?: ""), isNew = true, test = null, testing = false)
+    /** Hôtes trouvés (partages SMB) qui ne sont pas déjà enregistrés. */
+    fun newHosts(ui: NetworkUi): List<LanScanner.Host> {
+        val smb = prefs.smbServers
+        return ui.found.filter { h -> smb.none { it.host.substringBefore(':') == h.ip || it.host.equals(h.name, ignoreCase = true) } }
     }
 
-    fun startEdit(s: SmbServer) = _ui.update { it.copy(editing = s, isNew = false, test = null, testing = false) }
+    fun startAdd(host: LanScanner.Host? = null) = _ui.update {
+        it.copy(editing = ConnDraft(label = host?.name ?: "", host = host?.ip ?: ""), isNew = true, test = null, testing = false)
+    }
+
+    fun startEdit(ref: ConnRef) {
+        val draft = prefs.smbServers.firstOrNull { it.id == ref.id }?.let { ConnDraft.of(it) }
+            ?: prefs.remotes.firstOrNull { it.id == ref.id }?.let { ConnDraft.of(it) }
+            ?: return
+        _ui.update { it.copy(editing = draft, isNew = false, test = null, testing = false) }
+    }
 
     fun closeForm() = _ui.update { it.copy(editing = null, test = null, testing = false) }
 
-    fun test(s: SmbServer) {
+    fun clearTest() = _ui.update { it.copy(test = null) }
+
+    fun test(d: ConnDraft) {
         _ui.update { it.copy(testing = true, test = null) }
         viewModelScope.launch {
-            SmbRepo.forget(s.id)
-            val r = withContext(Dispatchers.IO) { SmbRepo.test(s) }
-            val t = r.fold(
-                { n -> TestResult(true, "Connexion réussie · $n partage${if (n > 1) "s" else ""}") },
-                { e -> TestResult(false, SmbRepo.describe(e)) },
-            )
+            val t = withContext(Dispatchers.IO) { runTest(d) }
             _ui.update { it.copy(testing = false, test = t) }
         }
     }
 
-    fun save(s: SmbServer) {
-        val clean = s.copy(host = s.host.trim().removePrefix("smb://").trimEnd('/'), label = s.label.trim().ifEmpty { s.host.trim() })
-        prefs.saveSmbServer(clean)
-        SmbRepo.forget(clean.id)
-        _ui.update { it.copy(editing = null, test = null, message = "« ${clean.label} » enregistré") }
-        refresh()
+    private fun runTest(d: ConnDraft): TestResult {
+        if (d.type == ConnType.SMB) {
+            val s = d.toSmb()
+            SmbRepo.forget(s.id)
+            return SmbRepo.test(s).fold(
+                { n -> TestResult(true, "Connexion réussie · $n partage${if (n > 1) "s" else ""}") },
+                { e -> TestResult(false, SmbRepo.describe(e)) },
+            )
+        }
+        val fs = Remotes.create(d.toRemote())
+        return try {
+            val summary = fs.test()
+            val key = (fs as? SftpFs)?.seenHostKey
+            TestResult(true, "Connexion réussie · $summary", hostKey = key)
+        } catch (e: Exception) {
+            val changed = generateSequence<Throwable>(e) { it.cause }.firstOrNull { it is HostKeyChangedException } as? HostKeyChangedException
+            TestResult(false, Remotes.describe(e), hostKey = changed?.seen ?: (fs as? SftpFs)?.seenHostKey, keyChanged = changed != null)
+        } finally {
+            runCatching { fs.close() }
+        }
     }
 
-    fun delete(s: SmbServer) {
-        prefs.deleteSmbServer(s.id)
-        SmbRepo.forget(s.id)
-        _ui.update { it.copy(editing = null, message = "« ${s.label} » retiré") }
+    fun save(d: ConnDraft) {
+        viewModelScope.launch {
+            val label = withContext(Dispatchers.IO) {
+                if (d.type == ConnType.SMB) {
+                    val s = d.toSmb()
+                    prefs.saveSmbServer(s)
+                    Remotes.forget(s.id)
+                    s.label
+                } else {
+                    var c = d.toRemote()
+                    // SFTP : on retient la clé du serveur dès l'enregistrement (vue au test ou à une connexion rapide).
+                    if (c.type == ConnType.SFTP && c.hostKey.isBlank()) {
+                        val seen = _ui.value.test?.hostKey?.takeIf { !(_ui.value.test?.keyChanged ?: false) }
+                            ?: Remotes.create(c).let { fs -> runCatching { fs.test() }; (fs as SftpFs).seenHostKey.also { runCatching { fs.close() } } }
+                        if (seen != null) c = c.copy(hostKey = seen)
+                    }
+                    prefs.saveRemote(c)
+                    Remotes.forget(c.id)
+                    c.label
+                }
+            }
+            _ui.update { it.copy(editing = null, test = null, message = "« $label » enregistré") }
+            refresh()
+        }
+    }
+
+    fun delete(d: ConnDraft) {
+        if (d.type == ConnType.SMB) prefs.deleteSmbServer(d.id) else prefs.deleteRemote(d.id)
+        Remotes.forget(d.id)
+        val label = d.label.ifBlank { d.host }
+        _ui.update { it.copy(editing = null, message = "« $label » retiré") }
         refresh()
     }
 
