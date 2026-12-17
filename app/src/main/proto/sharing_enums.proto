@@ -22,8 +22,8 @@ package location.nearby.proto.sharing;
 
 // option (logs_proto.file_not_used_for_logging_except_enums) = true;
 option optimize_for = LITE_RUNTIME;
-// Modifié pour Kanal : paquet Java déplacé (évite tout conflit avec Google Play Services).
-option java_package = "be.kanal.files.quickshare.proto.sharingenums";
+// Modifié pour Filezz : paquet Java déplacé (évite tout conflit avec Google Play Services).
+option java_package = "be.elbejjati.filezz.app.quickshare.proto.sharingenums";
 option java_outer_classname = "SharingEnums";
 option objc_class_prefix = "GNSHP";
 

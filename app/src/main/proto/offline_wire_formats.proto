@@ -20,8 +20,8 @@ package location.nearby.connections;
 
 option optimize_for = LITE_RUNTIME;
 option java_outer_classname = "OfflineWireFormatsProto";
-// Modifié pour Kanal : paquet Java déplacé (évite tout conflit avec Google Play Services).
-option java_package = "be.kanal.files.quickshare.proto.connections";
+// Modifié pour Filezz : paquet Java déplacé (évite tout conflit avec Google Play Services).
+option java_package = "be.elbejjati.filezz.app.quickshare.proto.connections";
 option objc_class_prefix = "GNCP";
 
 message OfflineFrame {

@@ -57,7 +57,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.smbHost=10.0.2.2 -Pandroid.testInstrumentationRunnerArguments.davHost=10.0.2.2:8081 --stacktrace || echo "TESTS_FAILED=1" >> $GITHUB_ENV
-            adb logcat -d -s AndroidRuntime:E TestRunner:* System.err:W KanalServer:* > logcat.txt || true
+            adb logcat -d -s AndroidRuntime:E TestRunner:* System.err:W FilezzServer:* > logcat.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -122,8 +122,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=be.kanal.files.TvE2ETest --stacktrace || echo "TESTS_FAILED=1" >> $GITHUB_ENV
-            adb logcat -d -s AndroidRuntime:E TestRunner:* System.err:W KanalServer:* > logcat.txt || true
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=be.elbejjati.filezz.app.TvE2ETest --stacktrace || echo "TESTS_FAILED=1" >> $GITHUB_ENV
+            adb logcat -d -s AndroidRuntime:E TestRunner:* System.err:W FilezzServer:* > logcat.txt || true
 
       - name: Attach report to a pre-release
         if: always()

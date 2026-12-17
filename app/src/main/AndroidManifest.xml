@@ -43,7 +43,7 @@
         android:required="false" />
 
     <application
-        android:name=".KanalApp"
+        android:name=".FilezzApp"
         android:banner="@drawable/tv_banner"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -52,7 +52,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Kanal"
+        android:theme="@style/Theme.Filezz"
         tools:targetApi="35">
 
         <activity
@@ -66,12 +66,12 @@
             </intent-filter>
         </activity>
 
-        <!-- « Partager › Envoyer avec Kanal » : vers un appareil Kanal appairé (TV, téléphone) -->
+        <!-- « Partager › Envoyer avec Filezz » : vers un appareil Filezz appairé (TV, téléphone) -->
         <activity
             android:name=".ShareActivity"
             android:exported="true"
-            android:label="@string/share_to_kanal"
-            android:theme="@style/Theme.Kanal"
+            android:label="@string/share_to_filezz"
+            android:theme="@style/Theme.Filezz"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

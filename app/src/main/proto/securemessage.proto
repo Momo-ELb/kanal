@@ -19,8 +19,8 @@ syntax = "proto2";
 package securemessage;
 
 option optimize_for = LITE_RUNTIME;
-// Modifié pour Kanal : paquet Java déplacé (évite tout conflit avec Google Play Services).
-option java_package = "be.kanal.files.quickshare.proto.securemessage";
+// Modifié pour Filezz : paquet Java déplacé (évite tout conflit avec Google Play Services).
+option java_package = "be.elbejjati.filezz.app.quickshare.proto.securemessage";
 option java_outer_classname = "SecureMessageProto";
 option objc_class_prefix = "SMSG";
 

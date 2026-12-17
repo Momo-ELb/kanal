@@ -17,8 +17,8 @@ syntax = "proto2";
 package securegcm;
 
 option optimize_for = LITE_RUNTIME;
-// Modifié pour Kanal : paquet Java déplacé (évite tout conflit avec Google Play Services).
-option java_package = "be.kanal.files.quickshare.proto.securegcm";
+// Modifié pour Filezz : paquet Java déplacé (évite tout conflit avec Google Play Services).
+option java_package = "be.elbejjati.filezz.app.quickshare.proto.securegcm";
 option java_outer_classname = "UkeyProto";
 
 message Ukey2Message {

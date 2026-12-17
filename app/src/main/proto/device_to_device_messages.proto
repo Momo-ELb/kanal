@@ -19,8 +19,8 @@ package securegcm;
 import "securemessage.proto";
 
 option optimize_for = LITE_RUNTIME;
-// Modifié pour Kanal : paquet Java déplacé (évite tout conflit avec Google Play Services).
-option java_package = "be.kanal.files.quickshare.proto.securegcm";
+// Modifié pour Filezz : paquet Java déplacé (évite tout conflit avec Google Play Services).
+option java_package = "be.elbejjati.filezz.app.quickshare.proto.securegcm";
 option java_outer_classname = "DeviceToDeviceMessagesProto";
 option objc_class_prefix = "SGCM";
 

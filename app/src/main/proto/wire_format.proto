@@ -20,8 +20,8 @@ package sharing.nearby;
 // import "storage/datapol/annotations/proto/semantic_annotations.proto";
 import "sharing_enums.proto";
 
-// Modifié pour Kanal : paquet Java déplacé (évite tout conflit avec Google Play Services).
-option java_package = "be.kanal.files.quickshare.proto.sharing";
+// Modifié pour Filezz : paquet Java déplacé (évite tout conflit avec Google Play Services).
+option java_package = "be.elbejjati.filezz.app.quickshare.proto.sharing";
 option java_outer_classname = "Protocol";
 option objc_class_prefix = "GNSHP";
 option optimize_for = LITE_RUNTIME;

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kanal se connecte aussi à des serveurs du réseau local sans chiffrement (WebDAV en http://, page web
+<!-- Filezz se connecte aussi à des serveurs du réseau local sans chiffrement (WebDAV en http://, page web
      de test sur 127.0.0.1), comme il le fait déjà en FTP. Les certificats HTTPS restent vérifiés normalement. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">

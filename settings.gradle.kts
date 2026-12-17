@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Kanal"
+rootProject.name = "Filezz"
 include(":app")

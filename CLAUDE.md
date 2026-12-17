@@ -1,19 +1,25 @@
-# Kanal — explorateur de fichiers et transfert Wi-Fi
+# Filezz — explorateur de fichiers et transfert Wi-Fi
 
 App Android de Mohamed (dépôt GitHub `Momo-ELb/kanal`), écrite en Kotlin + Jetpack Compose.
-Package `be.kanal.files`, minSdk 26, targetSdk 35. Les écrans de référence sont sur le canvas Claude Design
-« Kanal — explorateur et transfert Wi-Fi » : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
+Package `be.elbejjati.filezz.app`, minSdk 26, targetSdk 35. Les écrans de référence sont sur le canvas Claude Design
+« Filezz — explorateur de fichiers et transfert Wi-Fi » : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 
 ## Règles du projet
 
+- Nom : **Filezz – Explorateur de fichiers** (l'app s'appelait Kanal jusqu'à la v0.7). Le dépôt GitHub garde son nom
+  `Momo-ELb/kanal`, les secrets et variables d'environnement leurs noms `KANAL_*`. Au premier lancement, la corbeille
+  `.KanalTrash` et le coffre `.KanalVault` de l'ancienne app sont renommés en `.FilezzTrash` / `.FilezzVault`
+  (`FilezzApp.migrateFromKanal`). Les constantes de chiffrement du coffre (« kanal-vault-… ») ne changent pas.
+- Nom affiché : « File » à l'encre et « zz » en orange `#F26B1D` (`FilezzWordmark`), icône E inchangée (piste D du canvas).
+
 - Interface en français, tutoiement. Termes techniques gardés en anglais dans les docs (FTP, SFTP, passive mode, R8…).
 - Icône : piste E « Duo de dossiers » (dossier bleu `#2B59FF` derrière, dossier orange `#F26B1D` devant, fond `#E7EDFF`),
-  dans `res/drawable/ic_launcher_*.xml` et `KanalGlyph` / `KanalTile` pour l'interface.
+  dans `res/drawable/ic_launcher_*.xml` et `FilezzGlyph` / `FilezzTile` pour l'interface.
 - Style visuel : celui du canvas (fond `#F3F4F7`, cartes blanches bordées, accent `#2B59FF`, titres Space Grotesk,
   texte Inter, adresses en JetBrains Mono, icônes au trait de `KIcons`). Pas de Material icons, pas de dégradés.
 - Couleurs et styles : `ui/theme/Theme.kt` (`K.c`, `KType`). Thème sombre automatique.
 - Chaque lot de fonctions = un APK : bump `versionCode` / `versionName` dans `app/build.gradle.kts`, push sur `main`,
-  GitHub Actions compile et publie `Kanal.apk` + `Kanal-debug.apk` dans les Releases.
+  GitHub Actions compile et publie `Filezz.apk` + `Filezz-debug.apk` dans les Releases.
 - Signature : `app/debug.keystore` (dans le dépôt) pour que les builds s'installent l'un sur l'autre.
   Clé de production : secrets `KANAL_KEYSTORE_B64`, `KANAL_STORE_PASSWORD`, `KANAL_KEY_ALIAS`, `KANAL_KEY_PASSWORD`.
 
@@ -25,7 +31,7 @@ arrive avec ses tests (intégration + parcours E2E).
 - **Intégration (JVM)** — `app/src/test/`, lancés par `build.yml` avant la compilation (`./gradlew testDebugUnitTest`).
   S'ils échouent, aucun APK n'est publié.
   - `FileOpsTest` : lister, trier, copier/déplacer récursif avec progression, doublons numérotés, renommer, supprimer, rechercher.
-  - `ServersIntegrationTest` : vrais serveurs Kanal + vrais clients (Commons Net, MINA SSHD) : envoi/réception,
+  - `ServersIntegrationTest` : vrais serveurs Filezz + vrais clients (Commons Net, MINA SSHD) : envoi/réception,
     UTF-8, anonyme en lecture seule, mauvais mot de passe, impossible de sortir du dossier partagé, clé d'hôte stable.
   - `FormatTest` : tailles et dates en français, mot de passe généré.
   - `ToolsTest` : analyse (par type, par dossier, plus gros fichiers), doublons (taille → empreinte partielle → SHA-256,
@@ -37,17 +43,17 @@ arrive avec ses tests (intégration + parcours E2E).
     mauvais mot de passe, serveur injoignable, envoi / réception d'un dossier aux noms accentués, renommer, copier,
     déplacer, supprimer sur le serveur. Ignoré si la variable n'est pas définie.
   - `Lot32Test` (phase 3, lot 2) — `RemoteFsTest` : le même parcours (lister, envoyer un dossier aux noms accentués,
-    doublon « (2) », télécharger, renommer, copier, déplacer, créer, supprimer) contre le vrai serveur FTP de Kanal,
-    le vrai serveur SFTP de Kanal (clé d'hôte retenue, clé changée refusée) et un vrai WebDAV (rclone en CI,
+    doublon « (2) », télécharger, renommer, copier, déplacer, créer, supprimer) contre le vrai serveur FTP de Filezz,
+    le vrai serveur SFTP de Filezz (clé d'hôte retenue, clé changée refusée) et un vrai WebDAV (rclone en CI,
     variable `KANAL_DAV_URL`, ignoré sinon) ; mauvais mot de passe, serveur injoignable.
-    `KanalHttpTest` : sans clé rien n'est accessible, page + cookie, liste, envoi (accents, sans écraser),
+    `FilezzHttpTest` : sans clé rien n'est accessible, page + cookie, liste, envoi (accents, sans écraser),
     téléchargement entier et par plage, dossier en ZIP, nouveau dossier, impossible de sortir du dossier partagé.
   - `Lot33Test` (phase 3, lot 3) — `LinkPairingTest` : code à 6 chiffres, refus hors appairage, jeton gardé en
     empreinte SHA-256 seulement, code à usage unique, 5 essais puis nouveau code, expiration à 5 min, ré-appairage
-    qui remplace le jeton, retrait. `KanalLinkHttpTest` : /link/info, appairage par HTTP (code faux puis bon),
+    qui remplace le jeton, retrait. `FilezzLinkHttpTest` : /link/info, appairage par HTTP (code faux puis bon),
     jeton obligatoire (fichiers, télécommande, fin d'envoi), touches inconnues refusées, garde-fous des opérations
     à distance (racine, sortie du dossier, dossier dans lui-même, nom existant), appareil retiré = accès coupé.
-    Dans `RemoteFsTest` : le parcours complet contre un autre Kanal appairé (`KanalLinkFs`), dossier d'arrivée.
+    Dans `RemoteFsTest` : le parcours complet contre un autre Filezz appairé (`FilezzLinkFs`), dossier d'arrivée.
   - `Lot34Test` (phase 3, lot 4) — `QsCryptoTest` : HKDF contre le vecteur 1 de la RFC 5869, sels SHA256("D2D") et
     SHA256("SecureMessage"), code à 4 chiffres (valeurs connues), nom de service mDNS et « endpoint info ».
     `QuickShareReceiverTest` : le vrai récepteur contre `QuickShareTestSender` (`src/sharedTest`, l'expéditeur d'Android
@@ -63,11 +69,11 @@ arrive avec ses tests (intégration + parcours E2E).
     morceaux de 64 Kio, rien en clair (noms ni contenu), octet changé / dernier morceau retiré / morceaux échangés /
     fichier d'un autre refusés, dossiers et noms uniques, renommer, supprimer, sortir sans écraser (date gardée),
     changer de mot de passe, clé maître, ajout annulé sans reste, remplacer, le nettoyage ne touche pas au coffre.
-    `BackupRunnerTest` : vrais serveurs FTP et SFTP de Kanal : première passe, rien de nouveau, nouveau fichier, index
+    `BackupRunnerTest` : vrais serveurs FTP et SFTP de Filezz : première passe, rien de nouveau, nouveau fichier, index
     relu après redémarrage, jamais d'écrasement (« (2) »), déjà présent noté sans renvoi, envoi coupé effacé puis
     renvoyé, injoignable et mot de passe refusé sans rien noter, dossiers créés en cascade, historique borné.
 - **E2E (émulateur Android 14)** — `app/src/androidTest/`, lancés par `e2e.yml` (`./gradlew connectedDebugAndroidTest`).
-  Autorisations accordées par le shell (`TestEnv`), dossier de test `/sdcard/0-KanalTest`.
+  Autorisations accordées par le shell (`TestEnv`), dossier de test `/sdcard/0-FilezzTest`.
   - `ExplorerE2ETest` : naviguer, créer, renommer, copier-coller, déplacer, supprimer, sélection multiple, grille, tri,
     recherche, menu d'un fichier.
   - `TransferE2ETest` : démarrer le serveur depuis l'interface, se connecter en FTP et SFTP depuis le téléphone,
@@ -80,9 +86,9 @@ arrive avec ses tests (intégration + parcours E2E).
     et l'émulateur le voit en `10.0.2.2` (argument d'instrumentation `smbHost`).
   - `Lot31E2ETest` : corbeille (mettre puis restaurer, supprimer définitivement, vider), renommage en masse,
     épingler un dossier sur l'accueil, éditeur de texte (modifier, enregistrer), images (balayer), PDF, audio,
-    extraire l'APK de Kanal depuis le gestionnaire d'apps.
+    extraire l'APK de Filezz depuis le gestionnaire d'apps.
   - `Lot32E2ETest` : connexion FTP (rapatrier un fichier) et SFTP (envoyer, clé retenue, mauvais mot de passe)
-    vers le serveur Kanal du téléphone, WebDAV vers rclone en `10.0.2.2:8081` (argument `davHost`),
+    vers le serveur Filezz du téléphone, WebDAV vers rclone en `10.0.2.2:8081` (argument `davHost`),
     onglets (ouvrir, basculer, fermer), double volet (glisser-déposer puis « Vers l'autre volet »),
     page web (QR code, envoi et téléchargement par HTTP, activité à l'écran).
   - `Lot33E2ETest` : l'émulateur s'appaire avec lui-même (127.0.0.1) : code affiché par « Appairer un appareil »,
@@ -93,7 +99,7 @@ arrive avec ses tests (intégration + parcours E2E).
     Refuser.
   - `Lot35E2ETest` : coffre (Plus › Mettre au coffre → création par mot de passe, dossier mis au coffre déjà ouvert,
     rien en clair sur le disque, copie ouverte dans l'éditeur puis rechiffrée, verrouiller, mauvais puis bon mot de passe,
-    Sortir du coffre) ; sauvegarde (destination = serveur FTP de Kanal en 127.0.0.1, nouveau dossier distant, dossier
+    Sortir du coffre) ; sauvegarde (destination = serveur FTP de Filezz en 127.0.0.1, nouveau dossier distant, dossier
     ajouté par son menu, Sauvegarder maintenant, seuls les nouveaux fichiers repartent, tâche planifiée activée puis
     annulée, serveur arrêté = « En attente de la destination »).
   - `TvE2ETest` (job `e2e-tv`, émulateur Android TV 11) : lanceur leanback et bannière, navigation à gauche,
@@ -105,8 +111,8 @@ arrive avec ses tests (intégration + parcours E2E).
 ## Architecture
 
 ```
-be.kanal.files
-├── KanalApp.kt              Application : BouncyCastle complet, canal de notification, Coil (miniatures vidéo)
+be.elbejjati.filezz.app
+├── FilezzApp.kt              Application : BouncyCastle complet, canal de notification, Coil (miniatures vidéo)
 ├── MainActivity.kt          Activité unique, edge-to-edge
 ├── data/
 │   ├── Files.kt             FileItem, Kind, SortBy, FileOps (lister, trier, copier/déplacer avec progression, rechercher)
@@ -116,13 +122,13 @@ be.kanal.files
 │   ├── Archives.kt          ZIP (zip4j, AES-256), 7z / TAR.GZ (Commons Compress + xz), RAR 4 (junrar) : lister, extraire, créer
 │   ├── Smb.kt               SmbServer, SmbRepo (jcifs-ng, SMB 2 et 3), LanScanner (port 445 sur le /24)
 │   ├── Remote.kt            RemoteFs commun (SMB, FTP/FTPS Commons Net, SFTP MINA SSHD, WebDAV OkHttp), RemoteConn, Remotes
-│   ├── Link.kt              Kanal Link côté client : LinkApi (info, appairage), KanalLinkFs (un autre Kanal comme connexion)
-│   ├── LinkSender.kt        Envoi vers « Download/Kanal » d'un appareil appairé (fichiers, ou contenus partagés par une app)
-│   ├── Trash.kt             TrashStore : `.KanalTrash` par volume + index.json, restauration, purge à 30 jours
+│   ├── Link.kt              Filezz Link côté client : LinkApi (info, appairage), FilezzLinkFs (un autre Filezz comme connexion)
+│   ├── LinkSender.kt        Envoi vers « Download/Filezz » d'un appareil appairé (fichiers, ou contenus partagés par une app)
+│   ├── Trash.kt             TrashStore : `.FilezzTrash` par volume + index.json, restauration, purge à 30 jours
 │   ├── BulkRename.kt        Règles de renommage en masse, aperçu, conflits, application en deux temps
 │   ├── TextDoc.kt           Lecture / écriture de texte (encodage, BOM, fins de ligne conservés)
 │   ├── Apps.kt              InstalledApp, ApkExport (APK ou .apks)
-│   ├── Vault.kt             VaultStore (JVM pur) : `.KanalVault`, clé maître (PBKDF2), blobs AES-256-GCM par morceaux,
+│   ├── Vault.kt             VaultStore (JVM pur) : `.FilezzVault`, clé maître (PBKDF2), blobs AES-256-GCM par morceaux,
 │   │                        index chiffré (noms, dossiers, origine), ajouter / lire / sortir / renommer / remplacer
 │   ├── VaultSession.kt      Coffre ouvert pour toute l'app (verrouillage auto 1 min, copies déchiffrées effacées),
 │   │                        VaultBiometric (clé Keystore + BiometricPrompt, invalidée par une nouvelle empreinte)
@@ -133,15 +139,15 @@ be.kanal.files
 │                            dossiers proposés, résumé de l'accueil
 ├── server/
 │   ├── TransferService.kt   Foreground service (type specialUse) : démarre FTP et SFTP, Wi-Fi lock, wake lock
-│   ├── KanalFtp.kt          Apache FtpServer 1.2 : un compte + anonymous en lecture seule, passive ports 50000-50040
-│   ├── KanalSftp.kt         Apache MINA SSHD 2.14 : sous-système SFTP seul, VirtualFileSystemFactory sur le dossier partagé
-│   ├── KanalHttp.kt         Page web (port 8080, clé dans l'adresse) : liste, envoi, téléchargement (plages), ZIP,
+│   ├── FilezzFtp.kt          Apache FtpServer 1.2 : un compte + anonymous en lecture seule, passive ports 50000-50040
+│   ├── FilezzSftp.kt         Apache MINA SSHD 2.14 : sous-système SFTP seul, VirtualFileSystemFactory sur le dossier partagé
+│   ├── FilezzHttp.kt         Page web (port 8080, clé dans l'adresse) : liste, envoi, téléchargement (plages), ZIP,
 │   │                        opérations à distance ; routes « /link/… » et jeton Bearer des appareils appairés ;
-│   │                        page dans `resources/kanal-web/index.html`
-│   ├── KanalLink.kt         Kanal Link côté hôte (JVM pur) : LinkIdentity, LinkRegistry (empreintes des jetons),
+│   │                        page dans `resources/filezz-web/index.html`
+│   ├── FilezzLink.kt         Filezz Link côté hôte (JVM pur) : LinkIdentity, LinkRegistry (empreintes des jetons),
 │   │                        LinkPairing (code à 6 chiffres, 5 min, 5 essais), LinkHost / LinkEvents
-│   ├── LinkHub.kt           Kanal Link côté Android : identité, événements (touches, fichiers reçus + notification),
-│   │                        annonce et recherche sur le Wi-Fi (NSD « _kanal._tcp »)
+│   ├── LinkHub.kt           Filezz Link côté Android : identité, événements (touches, fichiers reçus + notification),
+│   │                        annonce et recherche sur le Wi-Fi (NSD « _filezz._tcp »)
 │   └── ServerState.kt       StateFlow partagé (clients connectés, activité), détection de l'IP locale
 ├── quickshare/              Réception Quick Share (protocole Nearby Share de Google, refait d'après NearDrop)
 │   ├── QsCrypto.kt          UKEY2 (P-256, SHA-512), HKDF, SecureMessage (AES-256-CBC + HMAC), code à 4 chiffres
@@ -150,7 +156,7 @@ be.kanal.files
 │   └── QuickShareHub.kt     Côté Android : annonce NSD, dialogue / notification Accepter-Refuser, Download/Quick Share
 │                            (protos dans `src/main/proto`, classes « lite » générées par le plugin protobuf)
 ├── ui/
-│   ├── KanalRoot.kt         Accueil / Fichiers / Transfert (barre du bas, ou à gauche sur TV et grand écran), écrans
+│   ├── FilezzRoot.kt         Accueil / Fichiers / Transfert (barre du bas, ou à gauche sur TV et grand écran), écrans
 │   │                        plein écran (Overlay), écran d'autorisation (commande adb si la TV n'a pas l'écran)
 │   ├── home/                Accueil : stockage, outils, catégories, accès rapide, réglages
 │   ├── explorer/            Explorateur : sources Folder / Cat / Archive / Remote, liste/grille, fil d'Ariane, tri, recherche,
@@ -166,8 +172,8 @@ be.kanal.files
 │   ├── vault/               Coffre : création, verrouillé (mot de passe, empreinte), contenu, réglages
 │   ├── backup/              Sauvegarde automatique (état, destination, dossiers, conditions, historique), choix du dossier distant
 │   ├── quickshare/          Dialogue « X veut t'envoyer… » (code, Accepter au focus) et progression
-│   ├── link/                Kanal Link : « Appairer un appareil » (code), appareil appairé (envoyer, parcourir),
-│   │                        télécommande, feuille « Envoyer vers… » ; `ShareActivity` pour « Partager › Envoyer avec Kanal »
+│   ├── link/                Filezz Link : « Appairer un appareil » (code), appareil appairé (envoyer, parcourir),
+│   │                        télécommande, feuille « Envoyer vers… » ; `ShareActivity` pour « Partager › Envoyer avec Filezz »
 │   ├── transfer/            Transfert Wi-Fi (arrêté / actif) et réglages du serveur
 │   ├── components/          Composants partagés (tuiles, boutons, cartes, interrupteurs), QR code (ZXing),
 │   │                        `FocusRingIndication` (anneau d'accent au focus : TV, clavier)
@@ -203,7 +209,7 @@ be.kanal.files
 Livrée par lots (un APK par lot, avec ses tests).
 
 Lot 1 — v0.3 :
-- [x] Corbeille Kanal (30 jours) avant suppression définitive, restauration à l'emplacement d'origine
+- [x] Corbeille Filezz (30 jours) avant suppression définitive, restauration à l'emplacement d'origine
 - [x] Favoris épinglés sur l'accueil (les onglets viendront avec le double volet)
 - [x] Visionneuses intégrées : images (zoom, balayage, diaporama), audio et vidéo (Media3), PDF, texte et éditeur de texte
 - [x] Gestionnaire d'apps : extraire l'APK (ou .apks) d'une app installée, partager, infos, désinstaller
@@ -217,35 +223,35 @@ Lot 2 — v0.4 :
 - [x] Page web d'envoi et de réception (port 8080, clé de 6 caractères, QR code, ZIP d'un dossier, reprise par plages)
 - [x] Android TV : lanceur leanback, bannière, navigation à gauche, double volet, anneau de focus, repli adb pour l'accès
 
-Lot 3 — v0.5 : connexion directe téléphone ↔ TV (Kanal Link)
-- [x] Même Wi-Fi : chaque Kanal dont le serveur tourne s'annonce (NSD) ; ajout possible par l'adresse
+Lot 3 — v0.5 : connexion directe téléphone ↔ TV (Filezz Link)
+- [x] Même Wi-Fi : chaque Filezz dont le serveur tourne s'annonce (NSD) ; ajout possible par l'adresse
 - [x] Appairage par code à 6 chiffres affiché par l'hôte (Transfert › Appairer un appareil), jeton gardé ensuite
 - [x] Envoyer vers la TV : sélection de l'explorateur (Plus › Envoyer vers…), sélecteur de fichiers, « Partager » depuis
-      n'importe quelle app ; arrivée dans Download/Kanal, notification et bannière « Ouvrir »
-- [x] Parcourir la TV depuis le téléphone (et inversement) : l'appareil appairé est une connexion de type KANAL
-- [x] Télécommande : D-pad, OK, Retour, Accueil, Fichiers, Transfert (pilote Kanal, pas les autres apps)
+      n'importe quelle app ; arrivée dans Download/Filezz, notification et bannière « Ouvrir »
+- [x] Parcourir la TV depuis le téléphone (et inversement) : l'appareil appairé est une connexion de type FILEZZ
+- [x] Télécommande : D-pad, OK, Retour, Accueil, Fichiers, Transfert (pilote Filezz, pas les autres apps)
 - [x] Retirer un appareil coupe son accès
 
 Lot 4 — v0.6 : recevoir par Quick Share
-- [x] Kanal (sur la TV, ou tout appareil où on l'active) apparaît dans le Quick Share des téléphones Android du même
-      Wi-Fi, sans rien installer sur le téléphone (Kanal s'annonce « visible par tout le monde » : pas de mode Contacts)
+- [x] Filezz (sur la TV, ou tout appareil où on l'active) apparaît dans le Quick Share des téléphones Android du même
+      Wi-Fi, sans rien installer sur le téléphone (Filezz s'annonce « visible par tout le monde » : pas de mode Contacts)
 - [x] Demande avec nom, fichiers, taille et code à comparer ; Accepter / Refuser (dialogue, ou notification)
 - [x] Fichiers, texte et liens ; arrivée dans Download/Quick Share, bannière « Ouvrir », annulation des deux côtés
-- [ ] Pas encore : envoyer depuis Kanal vers Quick Share, Wi-Fi Direct (sans box), mode « Contacts » (comptes Google)
+- [ ] Pas encore : envoyer depuis Filezz vers Quick Share, Wi-Fi Direct (sans box), mode « Contacts » (comptes Google)
 
 Lot 5 — v0.7 : coffre et sauvegarde
 - [x] Coffre chiffré : mot de passe (PBKDF2) et empreinte (Keystore), AES-256-GCM, noms chiffrés, Plus › Mettre au coffre
       (vérifié puis supprimé, sans corbeille), ouvrir / partager / sortir / renommer / supprimer, verrouillage auto,
       captures d'écran bloquées (FLAG_SECURE)
-- [x] Sauvegarde automatique vers une connexion enregistrée (SMB, FTP, SFTP, WebDAV, appareil Kanal), dès que la
+- [x] Sauvegarde automatique vers une connexion enregistrée (SMB, FTP, SFTP, WebDAV, appareil Filezz), dès que la
       destination répond (WorkManager, pas d'autorisation de localisation), jamais d'écrasement, envoi coupé repris
 - [ ] Pas fait (choix de Mohamed) : cloud (Google Drive, OneDrive, Dropbox)
 
 Lots suivants :
-- [ ] Démarrage automatique du serveur sur la TV (au lancement de Kanal ou au démarrage de la TV) pour qu'elle soit
+- [ ] Démarrage automatique du serveur sur la TV (au lancement de Filezz ou au démarrage de la TV) pour qu'elle soit
       toujours joignable
 - [ ] Glisser-déposer depuis d'autres apps (fenêtres multiples, `dragAndDropTarget`)
-- [ ] Clé SSH pour le SFTP, démarrage auto sur un Wi-Fi choisi, envoi au PC par « Partager vers Kanal »
+- [ ] Clé SSH pour le SFTP, démarrage auto sur un Wi-Fi choisi, envoi au PC par « Partager vers Filezz »
 - [ ] Traductions néerlandais, anglais et turc (passer les textes dans `strings.xml`)
 - [ ] Widget d'accueil (espace libre, bouton serveur) et tuile de réglages rapides
 - [ ] Publication Google Play : clé de production, politique « Accès à tous les fichiers » (déclaration file manager),

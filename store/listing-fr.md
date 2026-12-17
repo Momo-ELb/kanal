@@ -1,13 +1,13 @@
 # Fiche Google Play — français
 
-**Nom de l'app** (30 caractères max) : Kanal : fichiers et Wi-Fi
+**Nom de l'app** (30 caractères max) : Filezz : fichiers et Wi-Fi
 
 **Description courte** (80 caractères max) :
 Explorateur de fichiers clair, avec transfert Wi-Fi vers ton PC en FTP et SFTP.
 
 **Description complète** :
 
-Kanal est un explorateur de fichiers simple et soigné pour Android, avec un serveur de transfert intégré :
+Filezz est un explorateur de fichiers simple et soigné pour Android, avec un serveur de transfert intégré :
 envoie tes fichiers du téléphone au PC (et inversement) sur ton Wi-Fi, sans câble ni cloud.
 
 EXPLORER
