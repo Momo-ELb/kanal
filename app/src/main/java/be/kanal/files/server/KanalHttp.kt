@@ -165,8 +165,9 @@ class KanalHttp(
             }
             throw HttpError(403, "Clé d’accès manquante ou fausse")
         }
+        // Tout appareil qui présente la bonne clé apparaît parmi les appareils connectés (le service dédoublonne).
+        listener.onClient(r.address, r.header("user-agent"))
         if (r.path == "/" || r.path == "/index.html") {
-            listener.onClient(r.address, r.header("user-agent"))
             sendBytes(
                 out, 200, "text/html; charset=utf-8", page(),
                 extra = listOf("Set-Cookie" to "kanal_k=$key; Path=/; SameSite=Strict; HttpOnly", "Cache-Control" to "no-store"),

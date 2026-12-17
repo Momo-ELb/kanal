@@ -9,6 +9,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import be.kanal.files.data.DualPaneMode
@@ -113,7 +114,8 @@ class TvE2ETest {
     @Test fun transfertSurTvAvecQrCode() {
         compose.onNode(hasText("Transfert") and hasClickAction()).performClick()
         compose.waitForText("Serveur arrêté")
-        compose.onNode(hasText("Démarrer le serveur") and hasClickAction()).performClick()
+        // Écran TV peu haut : le bouton est sous le pli, on fait défiler comme le ferait le D-pad.
+        compose.onNode(hasText("Démarrer le serveur") and hasClickAction()).performScrollTo().performClick()
         // Émulateur TV 32 bits, lent : la première clé d'hôte SFTP peut prendre du temps à générer.
         runCatching { compose.waitUntil(120_000) { ServerState.ui.value.let { it.running && it.httpKey != null || it.error != null && !it.starting } } }
         val st = ServerState.ui.value
