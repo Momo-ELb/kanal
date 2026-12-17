@@ -51,8 +51,8 @@ class I18nTest {
     }
 
     @Test fun `memes modeles qu'en francais`() {
-        val ph = Regex("""%(\d+)\$s""")
-        val suffix = Regex("""(?<=[a-zà-ÿ])%(\d+)\$s""")
+        val ph = Regex("%(\\d+)\\\$s")
+        val suffix = Regex("(?<=[a-zà-ÿ])%(\\d+)\\\$s")
         for (l in langs) for ((src, t) in I18n.table(l)) {
             val sp = ph.findAll(src).map { it.groupValues[1] }.toSet()
             val tp = ph.findAll(t).map { it.groupValues[1] }.toSet()
