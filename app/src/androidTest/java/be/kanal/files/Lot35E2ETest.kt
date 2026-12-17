@@ -296,7 +296,8 @@ class Lot35E2ETest {
         compose.onNode(clickable("Sauvegarder maintenant")).performScrollTo().performClick()
         compose.waitForText("En attente de la destination", timeout = 30_000)
         assertFalse(File(remote, "p5.jpg").exists())
+        // Ouverte depuis l'explorateur : Retour y ramène.
         back()
-        compose.waitForText("Catégories")
+        compose.waitForText("photos")
     }
 }
