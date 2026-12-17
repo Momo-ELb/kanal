@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.protobuf)
 }
 
 android {
@@ -12,8 +13,8 @@ android {
         applicationId = "be.kanal.files"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -84,6 +85,11 @@ android {
             )
         }
     }
+    // Client Quick Share de test, partagé par les tests JVM et E2E.
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
     testOptions {
         // Tests JVM : les classes Android non simulées renvoient des valeurs par défaut au lieu de planter.
         unitTests.isReturnDefaultValues = true
@@ -138,6 +144,8 @@ dependencies {
     implementation(libs.commons.net)
     implementation(libs.okhttp)
     implementation(libs.zxing.core)
+    // Lot 4 : réception Quick Share (protocole Nearby Share, fichiers .proto dans src/main/proto)
+    implementation(libs.protobuf.javalite)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
@@ -154,4 +162,16 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.commons.net)
+}
+
+// Quick Share : classes Java « lite » générées depuis src/main/proto (protoc téléchargé par Gradle).
+protobuf {
+    protoc { artifact = libs.protoc.get().toString() }
+    generateProtoTasks {
+        all().forEach { task ->
+            task.builtins {
+                create("java") { option("lite") }
+            }
+        }
+    }
 }

@@ -81,8 +81,10 @@ fun TransferScreen(onOpenSettings: () -> Unit, onPair: () -> Unit = {}) {
     var ftpOn by remember { mutableStateOf(prefs.ftpEnabled) }
     var sftpOn by remember { mutableStateOf(prefs.sftpEnabled) }
     var webOn by remember { mutableStateOf(prefs.httpEnabled) }
+    var qsOn by remember { mutableStateOf(prefs.quickShare) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         webOn = prefs.httpEnabled
+        qsOn = prefs.quickShare
         ip = Net.localIp()
         onWifi = Net.onWifi(context)
         ftpOn = prefs.ftpEnabled
@@ -132,6 +134,8 @@ fun TransferScreen(onOpenSettings: () -> Unit, onPair: () -> Unit = {}) {
                 sftpPort = prefs.sftpPort,
                 webOn = webOn,
                 webPort = prefs.httpPort,
+                qsOn = qsOn,
+                onQuickShare = { qsOn = it; prefs.quickShare = it },
                 onFtp = { ftpOn = it; prefs.ftpEnabled = it },
                 onSftp = { sftpOn = it; prefs.sftpEnabled = it },
                 onWeb = { webOn = it; prefs.httpEnabled = it },
@@ -139,6 +143,32 @@ fun TransferScreen(onOpenSettings: () -> Unit, onPair: () -> Unit = {}) {
             )
         }
         LinkCard(onPair)
+    }
+}
+
+/** Quick Share : Kanal apparaît dans le partage des téléphones Android du même Wi-Fi. */
+@Composable
+private fun QuickShareCard() {
+    val k = K.c
+    val name by be.kanal.files.quickshare.QuickShareHub.visibleName.collectAsStateWithLifecycle()
+    KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp, padding = 20.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
+                Icon(KIcons.Send, null, tint = k.accent, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Quick Share", style = KType.section, color = k.ink)
+                Text(
+                    name?.let { "Visible sous le nom « $it »" } ?: "Annonce sur le Wi-Fi…",
+                    style = KType.small, color = if (name != null) k.okInk else k.ink3,
+                )
+            }
+        }
+        Text(
+            "Sur un téléphone Android du même Wi-Fi : Partager › Quick Share, puis choisis ${name?.let { "« $it »" } ?: "cet appareil"}. " +
+                "Si rien n’apparaît, règle sa visibilité Quick Share sur « Tout le monde ». Les fichiers arrivent dans Download/Quick Share.",
+            style = KType.small, color = k.ink2, modifier = Modifier.padding(top = 10.dp),
+        )
     }
 }
 
@@ -186,12 +216,14 @@ private fun Stopped(
     sftpPort: Int,
     webOn: Boolean,
     webPort: Int,
+    qsOn: Boolean,
+    onQuickShare: (Boolean) -> Unit,
     onFtp: (Boolean) -> Unit,
     onSftp: (Boolean) -> Unit,
     onWeb: (Boolean) -> Unit,
     onStart: () -> Unit,
 ) {
-    val any = ftpOn || sftpOn || webOn
+    val any = ftpOn || sftpOn || webOn || qsOn
     val k = K.c
     KCard(Modifier.padding(top = 16.dp).fillMaxWidth(), padding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -245,17 +277,12 @@ private fun Stopped(
         }
     }
 
-    Row(Modifier.padding(top = 32.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ProtocolCard(KIcons.Server, "FTP", "Port $ftpPort", ftpOn, onFtp, Modifier.weight(1f))
-        ProtocolCard(KIcons.Shield, "SFTP", "Port $sftpPort · chiffré", sftpOn, onSftp, Modifier.weight(1f))
-    }
-    ProtocolCard(KIcons.Globe, "Page web", "Port $webPort · depuis un navigateur, avec QR code", webOn, onWeb, Modifier.padding(top = 10.dp).fillMaxWidth())
     PrimaryButton(
         text = if (starting) "Démarrage…" else "Démarrer le serveur",
         onClick = onStart,
         icon = KIcons.Power,
         enabled = !starting && any,
-        modifier = Modifier.padding(top = 20.dp),
+        modifier = Modifier.padding(top = 24.dp),
     )
     if (!any) {
         Text(
@@ -263,6 +290,12 @@ private fun Stopped(
             modifier = Modifier.padding(top = 8.dp).fillMaxWidth(), textAlign = TextAlign.Center,
         )
     }
+    Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ProtocolCard(KIcons.Server, "FTP", "Port $ftpPort", ftpOn, onFtp, Modifier.weight(1f))
+        ProtocolCard(KIcons.Shield, "SFTP", "Port $sftpPort · chiffré", sftpOn, onSftp, Modifier.weight(1f))
+    }
+    ProtocolCard(KIcons.Globe, "Page web", "Port $webPort · depuis un navigateur, avec QR code", webOn, onWeb, Modifier.padding(top = 10.dp).fillMaxWidth())
+    ProtocolCard(KIcons.Send, "Quick Share", "Les téléphones Android envoient sans rien installer", qsOn, onQuickShare, Modifier.padding(top = 10.dp).fillMaxWidth())
 }
 
 @Composable
@@ -343,6 +376,8 @@ private fun Running(state: be.kanal.files.server.ServerUi, prefs: Prefs, onStop:
             }
         }
     }
+
+    if (state.quickShare) QuickShareCard()
 
     if (state.ftpPort != null || state.sftpPort != null) KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp, padding = 20.dp) {
         Text("Connecte-toi depuis ton PC", style = KType.section, color = k.ink)

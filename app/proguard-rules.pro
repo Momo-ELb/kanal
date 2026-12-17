@@ -41,3 +41,7 @@
 -keep class org.apache.commons.net.** { *; }
 -dontwarn org.apache.commons.net.**
 -dontwarn com.google.zxing.**
+
+# Lot 4 : Quick Share (protobuf « lite » lit les champs générés par réflexion)
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+-keep class be.kanal.files.quickshare.proto.** { *; }

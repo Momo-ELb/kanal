@@ -40,8 +40,8 @@ object LinkHub {
     lateinit var pairing: LinkPairing
         private set
 
-    /** Fichiers reçus d'un appareil appairé (bannière « 3 fichiers reçus · Ouvrir »). */
-    data class Received(val count: Int, val folder: String, val from: String, val at: Long)
+    /** Fichiers reçus (appareil appairé ou Quick Share) : bannière « 3 fichiers reçus · Ouvrir ». [dir] : dossier sur le disque. */
+    data class Received(val count: Int, val folder: String, val from: String, val at: Long, val dir: String)
 
     /** Dernière touche de télécommande : qui pilote, et quand. */
     data class Remote(val from: String, val at: Long)
@@ -82,9 +82,7 @@ object LinkHub {
         }
 
         override fun onReceived(count: Int, folder: String, from: LinkClient) {
-            if (count <= 0) return
-            _received.value = Received(count, folder, from.name, System.currentTimeMillis())
-            notifyReceived(count, folder, from.name)
+            announceReceived(count, folder, receivedDir(folder), from.name)
         }
 
         override fun onPaired(client: LinkClient) {
@@ -97,12 +95,19 @@ object LinkHub {
     /** Dossier local (dans le dossier partagé) où sont arrivés les fichiers. */
     fun receivedDir(folder: String): File = File(Prefs(app).rootPath, folder.trim('/'))
 
-    private fun notifyReceived(count: Int, folder: String, from: String) {
+    /** Bannière dans Kanal et notification « N fichiers reçus de X ». */
+    fun announceReceived(count: Int, folder: String, dir: File, from: String) {
+        if (count <= 0) return
+        _received.value = Received(count, folder, from, System.currentTimeMillis(), dir.absolutePath)
+        notifyReceived(count, folder, dir, from)
+    }
+
+    private fun notifyReceived(count: Int, folder: String, dir: File, from: String) {
         val text = "${if (count > 1) "$count fichiers reçus" else "1 fichier reçu"} de $from"
         val open = PendingIntent.getActivity(
             app, 7,
             Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MainActivity.EXTRA_TAB, MainActivity.OPEN_PREFIX + receivedDir(folder).absolutePath),
+                .putExtra(MainActivity.EXTRA_TAB, MainActivity.OPEN_PREFIX + dir.absolutePath),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(app, KanalApp.CHANNEL_RECEIVED)

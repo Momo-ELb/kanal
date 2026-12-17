@@ -43,6 +43,12 @@ class TransferService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Quick Share : « Accepter » / « Refuser » depuis la notification.
+        if (intent?.action == ACTION_QS_ACCEPT || intent?.action == ACTION_QS_REJECT) {
+            intent.getStringExtra(EXTRA_QS_ID)?.let { be.kanal.files.quickshare.QuickShareHub.answer(it, intent.action == ACTION_QS_ACCEPT) }
+            if (!ServerState.ui.value.running && !ServerState.ui.value.starting) stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             stopEverything()
             stopSelf()
@@ -92,7 +98,13 @@ class TransferService : Service() {
                         .onFailure { Log.e(TAG, "Démarrage de la page web impossible", it); errors += "Page web (port ${cfg.httpPort}) : ${describe(it)}" }
                 }
             }
-            val ok = ftp != null || sftp != null || http != null
+            var quickShare = false
+            if (cfg.quickShare && (errors.isEmpty() || ftp != null || sftp != null || http != null)) {
+                runCatching { be.kanal.files.quickshare.QuickShareHub.start(this@TransferService) }
+                    .onSuccess { quickShare = true }
+                    .onFailure { Log.e(TAG, "Démarrage de Quick Share impossible", it); errors += "Quick Share : ${describe(it)}" }
+            }
+            val ok = ftp != null || sftp != null || http != null || quickShare
             ServerState.update {
                 it.copy(
                     running = ok,
@@ -102,6 +114,7 @@ class TransferService : Service() {
                     sftpPort = if (sftp != null) cfg.sftpPort else null,
                     httpPort = http?.localPort,
                     httpKey = http?.key,
+                    quickShare = quickShare,
                     startedAt = System.currentTimeMillis(),
                     error = errors.joinToString("\n").ifEmpty { null },
                     clients = emptyList(),
@@ -177,6 +190,7 @@ class TransferService : Service() {
             s.webUrl()?.let { add(it.removePrefix("http://")) }
             s.ftpPort?.let { add("ftp://$ip:$it") }
             s.sftpPort?.let { add("sftp://$ip:$it") }
+            if (s.quickShare) add("Quick Share")
         }
         val n = buildNotification(parts.joinToString("  ·  "))
         if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
@@ -246,6 +260,7 @@ class TransferService : Service() {
         http?.stop(); http = null
         LinkHub.stopAdvertising()
         LinkHub.pairing.stop()
+        be.kanal.files.quickshare.QuickShareHub.stop()
         runCatching { wifiLock?.release() }; wifiLock = null
         runCatching { wakeLock?.release() }; wakeLock = null
         networkCallback?.let { cb ->
@@ -268,6 +283,9 @@ class TransferService : Service() {
 
     companion object {
         const val ACTION_STOP = "be.kanal.files.STOP_SERVER"
+        const val ACTION_QS_ACCEPT = "be.kanal.files.QUICKSHARE_ACCEPT"
+        const val ACTION_QS_REJECT = "be.kanal.files.QUICKSHARE_REJECT"
+        const val EXTRA_QS_ID = "quickshare_id"
         private const val TAG = "KanalServer"
         private const val NOTIFICATION_ID = 42
 

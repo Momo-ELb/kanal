@@ -69,6 +69,7 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
     var ftpPort by remember { mutableStateOf(prefs.ftpPort.toString()) }
     var sftpPort by remember { mutableStateOf(prefs.sftpPort.toString()) }
     var web by remember { mutableStateOf(prefs.httpEnabled) }
+    var qs by remember { mutableStateOf(prefs.quickShare) }
     var webPort by remember { mutableStateOf(prefs.httpPort.toString()) }
     var user by remember { mutableStateOf(prefs.user) }
     var password by remember { mutableStateOf(prefs.password) }
@@ -89,10 +90,11 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
     val webErr = portError(webPort, ftpPort, sftpPort)
 
     // Sauvegarde au fil de l'eau (valeurs valides uniquement).
-    LaunchedEffect(ftpPort, sftpPort, webPort, user, password, anonymous, root, ftp, sftp, web) {
+    LaunchedEffect(ftpPort, sftpPort, webPort, user, password, anonymous, root, ftp, sftp, web, qs) {
         prefs.ftpEnabled = ftp
         prefs.sftpEnabled = sftp
         prefs.httpEnabled = web
+        prefs.quickShare = qs
         if (webErr == null) prefs.httpPort = webPort.toInt()
         if (ftpErr == null) prefs.ftpPort = ftpPort.toInt()
         if (sftpErr == null) prefs.sftpPort = sftpPort.toInt()
@@ -134,6 +136,8 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
                 SettingRow("SFTP", "Chiffré via SSH, recommandé", sftp, { sftp = it })
                 KDivider(Modifier.padding(horizontal = 16.dp))
                 SettingRow("Page web", "Envoyer et recevoir depuis un navigateur, protégée par une clé", web, { web = it })
+                KDivider(Modifier.padding(horizontal = 16.dp))
+                SettingRow("Quick Share", "Recevoir depuis le partage des téléphones Android (visibilité « Tout le monde »)", qs, { qs = it })
             }
             KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), padding = 16.dp) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

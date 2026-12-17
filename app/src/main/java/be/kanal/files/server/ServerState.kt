@@ -39,6 +39,8 @@ data class ServerUi(
     /** Page web : port et clé d'accès (dans l'adresse et le QR code). */
     val httpPort: Int? = null,
     val httpKey: String? = null,
+    /** Réception Quick Share active (Kanal visible dans le partage des téléphones Android). */
+    val quickShare: Boolean = false,
     val startedAt: Long = 0L,
     val error: String? = null,
     val clients: List<Client> = emptyList(),

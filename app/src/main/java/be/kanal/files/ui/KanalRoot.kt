@@ -111,6 +111,9 @@ fun KanalRoot(requestedTab: MutableState<String?>) {
         return
     }
 
+    // Quick Share : demande d'envoi et progression, par-dessus tous les écrans.
+    be.kanal.files.ui.quickshare.QuickShareDialog()
+
     val prefs = remember { Prefs(context) }
     val tv = remember { Device.isTv(context) }
     val config = LocalConfiguration.current
@@ -323,7 +326,7 @@ private fun LinkBanners(onOpen: (java.io.File) -> Unit) {
                 }
                 Row(
                     Modifier.height(40.dp).clip(RoundedCornerShape(12.dp)).background(k.accent)
-                        .clickable(role = Role.Button) { LinkHub.consumeReceived(); onOpen(LinkHub.receivedDir(r.folder)) }.padding(horizontal = 14.dp),
+                        .clickable(role = Role.Button) { LinkHub.consumeReceived(); onOpen(java.io.File(r.dir)) }.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) { Text("Ouvrir", style = KType.labelStrong, color = k.onAccent) }
             }

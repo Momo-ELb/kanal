@@ -16,6 +16,8 @@ data class ServerConfig(
     /** Page web d'envoi (serveur HTTP). */
     val httpEnabled: Boolean = true,
     val httpPort: Int = 8080,
+    /** Réception Quick Share (les téléphones Android envoient sans installer Kanal). */
+    val quickShare: Boolean = false,
 )
 
 /** Une connexion enregistrée, quel que soit le protocole (pour les listes et l'explorateur). */
@@ -25,7 +27,8 @@ data class ConnRef(val id: String, val label: String, val type: ConnType, val su
 enum class DualPaneMode(val label: String) { AUTO("Automatique"), ALWAYS("Toujours"), NEVER("Jamais") }
 
 class Prefs(context: Context) {
-    private val sp: SharedPreferences = context.applicationContext.getSharedPreferences("kanal", Context.MODE_PRIVATE)
+    private val app = context.applicationContext
+    private val sp: SharedPreferences = app.getSharedPreferences("kanal", Context.MODE_PRIVATE)
 
     // Explorateur
     var sortBy: SortBy
@@ -69,6 +72,11 @@ class Prefs(context: Context) {
     var rootPath: String
         get() = sp.getString("root_path", null) ?: Storage.internalRoot.absolutePath
         set(v) = sp.edit().putString("root_path", v).apply()
+    /** Quick Share : activé d'office sur TV (un téléphone a déjà le sien). */
+    var quickShare: Boolean
+        get() = sp.getBoolean("quick_share", be.kanal.files.util.Device.isTv(app))
+        set(v) = sp.edit().putBoolean("quick_share", v).apply()
+
     var httpEnabled: Boolean
         get() = sp.getBoolean("http_enabled", true)
         set(v) = sp.edit().putBoolean("http_enabled", v).apply()
@@ -151,6 +159,7 @@ class Prefs(context: Context) {
         root = rootPath,
         httpEnabled = httpEnabled,
         httpPort = httpPort,
+        quickShare = quickShare,
     )
 
     companion object {

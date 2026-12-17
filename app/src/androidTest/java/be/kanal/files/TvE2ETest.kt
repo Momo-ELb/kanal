@@ -140,6 +140,31 @@ class TvE2ETest {
         LinkHub.registry.remove("tel-e2e")
     }
 
+    @Test fun quickShareSurTvAccepteALaTelecommande() {
+        Prefs(ctx).quickShare = true
+        compose.onNode(hasText("Transfert") and hasClickAction()).performClick()
+        compose.onNode(hasText("Démarrer le serveur") and hasClickAction()).performScrollTo().performClick()
+        runCatching { compose.waitUntil(120_000) { ServerState.ui.value.running && be.kanal.files.quickshare.QuickShareHub.port > 0 } }
+        assertTrue("Quick Share actif (serveur : ${ServerState.ui.value})", be.kanal.files.quickshare.QuickShareHub.port > 0)
+        val inbox = java.io.File(android.os.Environment.getExternalStorageDirectory(), be.kanal.files.quickshare.QuickShareHub.FOLDER)
+        java.io.File(inbox, "photo-tv.jpg").delete()
+        val data = kotlin.random.Random(5).nextBytes(400_000)
+        val t = Thread {
+            val s = be.kanal.files.quickshare.QuickShareTestSender("127.0.0.1", be.kanal.files.quickshare.QuickShareHub.port, "Téléphone de test")
+            s.connect()
+            s.sendFiles(listOf(be.kanal.files.quickshare.QuickShareTestSender.Item("photo-tv.jpg", data, "image/jpeg")))
+        }
+        t.start()
+        compose.waitForText("« Téléphone de test » veut t’envoyer « photo-tv.jpg »", timeout = 30_000)
+        // « Accepter » a le focus : la touche OK de la télécommande suffit.
+        compose.waitUntil(5_000) { compose.onAllNodes(isFocused() and hasText("Accepter")).fetchSemanticsNodes().isNotEmpty() }
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.waitUntil(30_000) { java.io.File(inbox, "photo-tv.jpg").length() == data.size.toLong() }
+        t.join(20_000)
+        compose.waitForText("1 fichier reçu de Téléphone de test", timeout = 15_000)
+        java.io.File(inbox, "photo-tv.jpg").delete()
+    }
+
     @Test fun transfertSurTvAvecQrCode() {
         compose.onNode(hasText("Transfert") and hasClickAction()).performClick()
         compose.waitForText("Serveur arrêté")
