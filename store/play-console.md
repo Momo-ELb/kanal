@@ -4,6 +4,9 @@ Compte développeur « Mohamed Lb » (le même qu'Albumo). Package `be.elbejjati
 
 ## 1. Clé d'importation (à faire une seule fois, par Mohamed)
 
+Le plus simple : `bash store/cle-upload.sh` sur son ordinateur (keytool + GitHub CLI connecté). Il crée la clé avec le
+mot de passe tapé, enregistre les 4 secrets, relance le build de `main` et télécharge `Filezz.aab`. À la main :
+
 ```sh
 keytool -genkeypair -v -storetype PKCS12 -keystore filezz-upload.p12 -alias upload \
   -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Mohamed Lb, C=BE"
@@ -96,7 +99,7 @@ Fait :
 - Release de production en brouillon « 1.0.0 (10) » avec les notes de version dans les 9 langues.
 
 Reste à faire :
-1. Clé d'importation + 4 secrets `KANAL_*` (étape 1), puis relancer `build.yml` sur `main` → `Filezz.aab` dans la Release.
+1. `bash store/cle-upload.sh` (clé d'importation, 4 secrets `KANAL_*`, build de `main`, téléchargement de `Filezz.aab`).
 2. Importer `Filezz.aab` dans le brouillon de production (trop lourd pour l'extension Chrome : glisser-déposer à la main).
 3. Après l'import : déclarations des autorisations sensibles (accès à tous les fichiers, visibilité des apps,
    installation de paquets, service de premier plan `specialUse` + vidéo), acceptation des règles Android TV
