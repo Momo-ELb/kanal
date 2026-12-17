@@ -56,7 +56,8 @@ data class VaultListing(val folders: List<Pair<String, Int>>, val files: List<Va
  * - Une clé maître aléatoire (AES-256) chiffre tout. `vault.json` la garde chiffrée par une clé tirée du mot de passe
  *   (PBKDF2-HMAC-SHA256, sel aléatoire). Changer de mot de passe ne rechiffre que cette clé.
  * - Chaque fichier : `blobs/<id>.kv`, AES-256-GCM par morceaux de 64 Kio. Nonce = préfixe aléatoire du fichier + numéro
- *   du morceau ; le dernier morceau est marqué dans les données associées : un fichier tronqué, réordonné ou modifié est refusé.
+ *   du morceau ; les données associées portent l'identifiant du fichier et la marque du dernier morceau : un fichier
+ *   tronqué, réordonné, modifié ou mis à la place d'un autre est refusé.
  * - Noms, dossiers, tailles et dates sont dans `index.kv`, chiffré lui aussi : rien n'apparaît en clair.
  */
 class VaultStore private constructor(val dir: File, private val key: ByteArray) {
@@ -126,7 +127,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
         blobs.mkdirs()
         val target = File(blobs, "$id.kv")
         val size = try {
-            target.outputStream().buffered(CHUNK * 2).use { out -> encrypt(input, out) { n -> onBytes(n, label) } }
+            target.outputStream().buffered(CHUNK * 2).use { out -> encrypt(input, out, id) { n -> onBytes(n, label) } }
         } catch (e: Throwable) {
             target.delete()
             throw e
@@ -140,7 +141,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
     suspend fun read(entry: VaultEntry, out: OutputStream, onBytes: (Long) -> Unit = {}) {
         val f = blobOf(entry)
         if (!f.isFile) throw VaultCorruptedException("fichier manquant (${entry.name})")
-        f.inputStream().buffered(CHUNK * 2).use { decrypt(it, out, onBytes) }
+        f.inputStream().buffered(CHUNK * 2).use { decrypt(it, out, entry.id, onBytes) }
     }
 
     /** Déchiffre [entry] dans [destDir] (sans écraser : « nom (2).ext »), avec sa date d'origine. */
@@ -243,7 +244,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
 
     // --- Chiffrement par morceaux -----------------------------------------------------------------
 
-    private suspend fun encrypt(input: InputStream, out: OutputStream, onBytes: (Long) -> Unit): Long {
+    private suspend fun encrypt(input: InputStream, out: OutputStream, id: String, onBytes: (Long) -> Unit): Long {
         val ctx = currentCoroutineContext()
         val prefix = ByteArray(8).also { random.nextBytes(it) }
         out.write(MAGIC)
@@ -260,7 +261,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
             val last = nextLen <= 0
             val c = Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce(prefix, counter)))
-            c.updateAAD(byteArrayOf(if (last) 1 else 0))
+            c.updateAAD(chunkAad(id, last))
             out.write(c.doFinal(cur, 0, curLen))
             total += curLen
             if (curLen > 0) onBytes(curLen.toLong())
@@ -272,7 +273,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
         return total
     }
 
-    private suspend fun decrypt(input: InputStream, out: OutputStream, onBytes: (Long) -> Unit) {
+    private suspend fun decrypt(input: InputStream, out: OutputStream, id: String, onBytes: (Long) -> Unit) {
         val ctx = currentCoroutineContext()
         val head = ByteArray(MAGIC.size + 8)
         if (readFull(input, head) != head.size || !head.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) throw VaultCorruptedException("en-tête")
@@ -289,7 +290,7 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
             val last = nextLen <= 0
             val c = Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce(prefix, counter)))
-            c.updateAAD(byteArrayOf(if (last) 1 else 0))
+            c.updateAAD(chunkAad(id, last))
             val plain = try { c.doFinal(cur, 0, curLen) } catch (e: AEADBadTagException) { throw VaultCorruptedException("contenu modifié ou tronqué") }
             out.write(plain)
             if (plain.isNotEmpty()) onBytes(plain.size.toLong())
@@ -375,6 +376,9 @@ class VaultStore private constructor(val dir: File, private val key: ByteArray) 
             c.updateAAD(aad)
             return c.doFinal(data, 12, data.size - 12)
         }
+
+        /** Données associées d'un morceau : l'identifiant du fichier (un fichier mis à la place d'un autre est refusé) + « dernier ». */
+        private fun chunkAad(id: String, last: Boolean): ByteArray = id.toByteArray(Charsets.UTF_8) + byteArrayOf(if (last) 1 else 0)
 
         private fun nonce(prefix: ByteArray, counter: Int): ByteArray = ByteBuffer.allocate(12).put(prefix).putInt(counter).array()
 
