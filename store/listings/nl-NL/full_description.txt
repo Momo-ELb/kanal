@@ -1,0 +1,40 @@
+Filezz is een eenvoudige, verzorgde bestandsverkenner met alles om je bestanden via wifi te verplaatsen: naar je pc, je tv, je NAS of een andere telefoon, zonder kabel en zonder cloud.
+
+BLADEREN EN ORDENEN
+• Interne opslag, SD-kaart en USB-stick, als lijst of raster met miniaturen
+• Categorieën: foto’s, video’s, audio, documenten, APK’s, archieven
+• Tabbladen en dubbel paneel (tablet, liggend, tv) met slepen en neerzetten
+• Kopiëren, verplaatsen, hernoemen en verwijderen, met voortgang en annuleren
+• Prullenbak van 30 dagen, favorieten vastgezet op het startscherm
+• Meerdere bestanden tegelijk hernoemen (nummers, fotodatums)
+• Ingebouwde viewers: afbeeldingen, video’s, muziek, pdf, teksteditor
+
+ARCHIEVEN
+• ZIP, 7z en TAR.GZ: comprimeren en uitpakken, met wachtwoord (AES-256)
+• Een archief openen als een map, RAR 4 lezen
+
+RUIMTE VRIJMAKEN
+• Opslaganalyse: per type, per map, grootste bestanden
+• Duplicaten: echte duplicaten herkend aan hun vingerafdruk, kopieën voor je gekozen
+• Opschonen: al geïnstalleerde APK’s, miniaturen, lege bestanden en mappen, logboeken
+
+WIFI-OVERDRACHT
+• FTP- en SFTP-server (versleuteld) voor FileZilla, WinSCP of de verkenner van je pc
+• Webpagina met QR-code: verzenden en ontvangen vanuit elke browser
+• Verbindingen met je servers: Windows- en NAS-shares (SMB), FTP, SFTP, WebDAV (Nextcloud)
+• Ontvangen via Quick Share: Android-telefoons op dezelfde wifi sturen je bestanden zonder iets te installeren
+
+TELEFOON ↔ TV
+• Filezz werkt ook op Android TV, met de afstandsbediening
+• Koppelen met een code: stuur bestanden naar de tv, blader erdoor vanaf je telefoon, bedien Filezz op afstand
+
+KLUIS EN BACK-UP
+• Versleutelde kluis (AES-256): wachtwoord of vingerafdruk, ook de bestandsnamen versleuteld
+• Automatische back-up van je foto’s naar je NAS of pc, zodra die reageert, zonder ooit iets te overschrijven
+
+JE PRIVACY
+• Geen advertenties, geen trackers, geen account
+• Je bestanden verlaten je telefoon alleen naar de apparaten die jij kiest
+• De server draait alleen als jij hem start
+
+In 9 talen, licht en donker thema. Gratis, met vrijblijvende donaties om de ontwikkeling te steunen.

@@ -1,0 +1,40 @@
+O Filezz é um explorador de arquivos simples e caprichado, com tudo o que você precisa para mover seus arquivos pelo Wi-Fi: para o seu PC, a sua TV, o seu NAS ou outro celular, sem cabo e sem nuvem.
+
+NAVEGAR E ORGANIZAR
+• Armazenamento interno, cartão SD e pendrive, em lista ou grade com miniaturas
+• Categorias: fotos, vídeos, áudio, documentos, APKs, arquivos compactados
+• Abas e painel duplo (tablet, horizontal, TV) com arrastar e soltar
+• Copiar, mover, renomear e excluir com progresso e cancelamento
+• Lixeira de 30 dias, favoritos fixados na tela inicial
+• Renomear em massa (números, datas das fotos)
+• Visualizadores integrados: imagens, vídeos, música, PDF, editor de texto
+
+ARQUIVOS COMPACTADOS
+• ZIP, 7z e TAR.GZ: compactar e extrair, com senha (AES-256)
+• Abrir um arquivo compactado como uma pasta, leitura de RAR 4
+
+LIBERAR ESPAÇO
+• Análise do armazenamento: por tipo, por pasta, maiores arquivos
+• Duplicatas: duplicatas reais identificadas por impressão digital, cópias escolhidas para você
+• Limpeza: APKs já instalados, miniaturas, arquivos e pastas vazios, logs
+
+TRANSFERÊNCIA POR WI-FI
+• Servidor FTP e SFTP (criptografado) para FileZilla, WinSCP ou o explorador do seu PC
+• Página web com QR code: envie e receba de qualquer navegador
+• Conexões com seus servidores: compartilhamentos Windows e NAS (SMB), FTP, SFTP, WebDAV (Nextcloud)
+• Recebimento por Quick Share: celulares Android no mesmo Wi-Fi enviam arquivos para você sem instalar nada
+
+CELULAR ↔ TV
+• O Filezz também funciona no Android TV, pelo controle remoto
+• Pareamento por código: envie arquivos para a TV, navegue nela pelo celular, controle o Filezz a distância
+
+COFRE E BACKUP
+• Cofre criptografado (AES-256): senha ou impressão digital, nomes dos arquivos também criptografados
+• Backup automático das suas fotos para o NAS ou PC, assim que ele responde, sem nunca sobrescrever nada
+
+SUA PRIVACIDADE
+• Sem anúncios, sem rastreadores, sem conta
+• Seus arquivos só saem do celular para os dispositivos que você escolher
+• O servidor só funciona quando você o inicia
+
+Em 9 idiomas, tema claro e escuro. Gratuito, com doações opcionais para apoiar o desenvolvimento.

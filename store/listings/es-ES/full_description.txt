@@ -1,0 +1,40 @@
+Filezz es un explorador de archivos sencillo y cuidado, con todo lo necesario para mover tus archivos por wifi: a tu PC, tu tele, tu NAS u otro teléfono, sin cables ni nube.
+
+EXPLORAR Y ORDENAR
+• Almacenamiento interno, tarjeta SD y memoria USB, en lista o cuadrícula con miniaturas
+• Categorías: fotos, vídeos, audio, documentos, APK, archivos comprimidos
+• Pestañas y doble panel (tablet, horizontal, tele) con arrastrar y soltar
+• Copiar, mover, renombrar y eliminar con progreso y cancelación
+• Papelera de 30 días, favoritos fijados en la pantalla de inicio
+• Cambio de nombre en bloque (números, fechas de las fotos)
+• Visores integrados: imágenes, vídeos, música, PDF, editor de texto
+
+ARCHIVOS COMPRIMIDOS
+• ZIP, 7z y TAR.GZ: comprimir y extraer, con contraseña (AES-256)
+• Abrir un archivo comprimido como una carpeta, lectura de RAR 4
+
+LIBERAR ESPACIO
+• Análisis del almacenamiento: por tipo, por carpeta, archivos más grandes
+• Duplicados: duplicados reales detectados por su huella, copias elegidas por ti
+• Limpieza: APK ya instalados, miniaturas, archivos y carpetas vacíos, registros
+
+TRANSFERENCIA POR WIFI
+• Servidor FTP y SFTP (cifrado) para FileZilla, WinSCP o el explorador de tu PC
+• Página web con código QR: envía y recibe desde cualquier navegador
+• Conexiones a tus servidores: recursos compartidos de Windows y NAS (SMB), FTP, SFTP, WebDAV (Nextcloud)
+• Recepción por Quick Share: los teléfonos Android de la misma wifi te envían archivos sin instalar nada
+
+TELÉFONO ↔ TELE
+• Filezz también funciona en Android TV, con el mando
+• Vinculación con un código: envía archivos a la tele, explórala desde el teléfono, controla Filezz a distancia
+
+CAJA FUERTE Y COPIA DE SEGURIDAD
+• Caja fuerte cifrada (AES-256): contraseña o huella, nombres de archivo también cifrados
+• Copia automática de tus fotos a tu NAS o PC en cuanto responde, sin sobrescribir nunca nada
+
+TU PRIVACIDAD
+• Sin anuncios, sin rastreadores, sin cuenta
+• Tus archivos solo salen del teléfono hacia los dispositivos que elijas
+• El servidor solo funciona cuando lo inicias
+
+En 9 idiomas, tema claro y oscuro. Gratis, con donativos opcionales para apoyar el desarrollo.

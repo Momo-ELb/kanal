@@ -1,0 +1,40 @@
+Filezz is a simple, polished file explorer with everything you need to move your files over Wi-Fi: to your PC, your TV, your NAS or another phone, with no cable and no cloud.
+
+BROWSE AND ORGANIZE
+• Internal storage, SD card and USB drive, as a list or a grid with thumbnails
+• Categories: photos, videos, audio, documents, APKs, archives
+• Tabs and dual pane (tablet, landscape, TV) with drag and drop
+• Copy, move, rename and delete with progress and cancel
+• 30-day trash, favorites pinned to the home screen
+• Bulk rename (numbers, photo dates)
+• Built-in viewers: images, videos, music, PDF, text editor
+
+ARCHIVES
+• ZIP, 7z and TAR.GZ: compress and extract, with a password (AES-256)
+• Open an archive like a folder, read RAR 4
+
+FREE UP SPACE
+• Storage analysis: by type, by folder, largest files
+• Duplicates: true duplicates found by fingerprint, copies picked for you
+• Cleanup: APKs already installed, thumbnails, empty files and folders, logs
+
+WI-FI TRANSFER
+• FTP and SFTP (encrypted) server for FileZilla, WinSCP or your PC’s file explorer
+• Web page with a QR code: send and receive from any browser
+• Connections to your servers: Windows and NAS shares (SMB), FTP, SFTP, WebDAV (Nextcloud)
+• Quick Share receiving: Android phones on the same Wi-Fi send you files without installing anything
+
+PHONE ↔ TV
+• Filezz also runs on Android TV, with the remote
+• Pairing by code: send files to the TV, browse it from your phone, control Filezz remotely
+
+VAULT AND BACKUP
+• Encrypted vault (AES-256): password or fingerprint, file names encrypted too
+• Automatic backup of your photos to your NAS or PC, as soon as it responds, never overwriting anything
+
+YOUR PRIVACY
+• No ads, no trackers, no account
+• Your files only leave your phone for the devices you choose
+• The server only runs when you start it
+
+In 9 languages, light and dark theme. Free, with optional donations to support development.

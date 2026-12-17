@@ -1,0 +1,40 @@
+Filezz è un esploratore di file semplice e curato, con tutto ciò che serve per spostare i tuoi file via Wi-Fi: verso il PC, la TV, il NAS o un altro telefono, senza cavi e senza cloud.
+
+SFOGLIA E ORDINA
+• Memoria interna, scheda SD e chiavetta USB, in elenco o griglia con miniature
+• Categorie: foto, video, audio, documenti, APK, archivi
+• Schede e doppio pannello (tablet, orizzontale, TV) con trascinamento
+• Copia, sposta, rinomina ed elimina con avanzamento e annullamento
+• Cestino di 30 giorni, preferiti fissati nella Home
+• Rinomina in blocco (numeri, date delle foto)
+• Visualizzatori integrati: immagini, video, musica, PDF, editor di testo
+
+ARCHIVI
+• ZIP, 7z e TAR.GZ: comprimi ed estrai, con password (AES-256)
+• Apri un archivio come una cartella, lettura di RAR 4
+
+LIBERA SPAZIO
+• Analisi dello spazio: per tipo, per cartella, file più grandi
+• Duplicati: veri duplicati trovati tramite impronta, copie scelte per te
+• Pulizia: APK già installati, miniature, file e cartelle vuoti, log
+
+TRASFERIMENTO WI-FI
+• Server FTP e SFTP (cifrato) per FileZilla, WinSCP o l’esploratore del PC
+• Pagina web con QR code: invia e ricevi da qualsiasi browser
+• Connessioni ai tuoi server: condivisioni Windows e NAS (SMB), FTP, SFTP, WebDAV (Nextcloud)
+• Ricezione con Quick Share: i telefoni Android sullo stesso Wi-Fi ti inviano file senza installare nulla
+
+TELEFONO ↔ TV
+• Filezz funziona anche su Android TV, con il telecomando
+• Associazione con un codice: invia file alla TV, sfogliala dal telefono, controlla Filezz a distanza
+
+CASSAFORTE E BACKUP
+• Cassaforte cifrata (AES-256): password o impronta, anche i nomi dei file sono cifrati
+• Backup automatico delle foto sul NAS o sul PC appena risponde, senza mai sovrascrivere nulla
+
+LA TUA PRIVACY
+• Niente pubblicità, niente tracker, nessun account
+• I tuoi file lasciano il telefono solo verso i dispositivi che scegli
+• Il server funziona solo quando lo avvii
+
+In 9 lingue, tema chiaro e scuro. Gratuito, con donazioni facoltative per sostenere lo sviluppo.

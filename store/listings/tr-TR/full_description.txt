@@ -1,0 +1,40 @@
+Filezz, dosyalarını Wi-Fi üzerinden taşımak için gereken her şeyi sunan sade ve şık bir dosya gezginidir: bilgisayarına, TV’ne, NAS’ına veya başka bir telefona; kablo ve bulut olmadan.
+
+GÖZ AT VE DÜZENLE
+• Dahili depolama, SD kart ve USB bellek; liste veya küçük resimli ızgara görünümü
+• Kategoriler: fotoğraflar, videolar, ses, belgeler, APK’ler, arşivler
+• Sekmeler ve çift panel (tablet, yatay mod, TV), sürükle bırak
+• İlerleme gösteren ve iptal edilebilen kopyalama, taşıma, yeniden adlandırma ve silme
+• 30 günlük çöp kutusu, ana sayfaya sabitlenen favoriler
+• Toplu yeniden adlandırma (numaralar, fotoğraf tarihleri)
+• Yerleşik görüntüleyiciler: resim, video, müzik, PDF, metin düzenleyici
+
+ARŞİVLER
+• ZIP, 7z ve TAR.GZ: şifreyle (AES-256) sıkıştır ve çıkar
+• Arşivi klasör gibi aç, RAR 4 okuma
+
+YER AÇ
+• Depolama analizi: türe, klasöre göre, en büyük dosyalar
+• Kopyalar: parmak iziyle bulunan gerçek kopyalar, silinecekler senin için seçilir
+• Temizlik: zaten yüklü APK’ler, küçük resimler, boş dosya ve klasörler, günlükler
+
+WI-FI AKTARIMI
+• FileZilla, WinSCP veya bilgisayarının dosya gezgini için FTP ve SFTP (şifreli) sunucusu
+• QR kodlu web sayfası: her tarayıcıdan gönder ve al
+• Sunucularına bağlantılar: Windows ve NAS paylaşımları (SMB), FTP, SFTP, WebDAV (Nextcloud)
+• Quick Share ile alma: aynı Wi-Fi’daki Android telefonlar hiçbir şey yüklemeden sana dosya gönderir
+
+TELEFON ↔ TV
+• Filezz, uzaktan kumandayla Android TV’de de çalışır
+• Kodla eşleme: TV’ye dosya gönder, telefondan TV’ye göz at, Filezz’i uzaktan yönet
+
+KASA VE YEDEKLEME
+• Şifreli kasa (AES-256): şifre veya parmak izi, dosya adları da şifrelenir
+• Fotoğraflarının NAS’ına veya bilgisayarına otomatik yedeklenmesi; hedef yanıt verir vermez, hiçbir şeyin üzerine yazmadan
+
+GİZLİLİĞİN
+• Reklam yok, izleyici yok, hesap yok
+• Dosyaların telefondan yalnızca senin seçtiğin cihazlara gider
+• Sunucu yalnızca sen başlattığında çalışır
+
+9 dilde, açık ve koyu tema. Ücretsiz; geliştirmeyi desteklemek için isteğe bağlı bağışlarla.

@@ -38,8 +38,13 @@ Thème clair et sombre, qui suit les réglages de ton téléphone.
 **Catégorie** : Outils
 **Visuels** : icône 512 × 512, bannière 1024 × 500 et 5 captures 1080 × 1920 sur le canvas Claude Design.
 
+> Fiches à jour dans les 9 langues de la Play Console : `store/listings/<langue>/` (title, short_description, full_description).
+> Politique de confidentialité : https://claude.ai/artifact/QnxWt4vtfvxo9NhtzqdpW2
+
 ## Déclarations à prévoir dans la Play Console
 - Accès à tous les fichiers (MANAGE_EXTERNAL_STORAGE) : usage « Gestionnaire de fichiers ».
 - Foreground service `specialUse` : serveur FTP/SFTP local démarré par l'utilisateur.
 - REQUEST_INSTALL_PACKAGES : ouvrir les fichiers APK depuis l'explorateur.
-- Sécurité des données : aucune donnée collectée ni partagée.
+- QUERY_ALL_PACKAGES : gestionnaire d'apps (extraire l'APK) et nettoyage (APK déjà installés).
+- Sécurité des données : aucune donnée collectée ni partagée (les dons passent par Google Play).
+- Produits intégrés consommables : `tip_small` 0,99 €, `tip_medium` 2,99 €, `tip_large` 4,99 € (mêmes que Albumo).

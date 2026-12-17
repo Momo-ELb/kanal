@@ -1,0 +1,40 @@
+Filezz est un explorateur de fichiers simple et soigné, avec tout ce qu’il faut pour déplacer tes fichiers sur ton Wi-Fi : vers ton PC, ta TV, ton NAS ou un autre téléphone, sans câble ni cloud.
+
+EXPLORER ET RANGER
+• Mémoire interne, carte SD et clé USB, en liste ou en grille avec miniatures
+• Catégories : photos, vidéos, audio, documents, APK, archives
+• Onglets et double volet (tablette, paysage, TV) avec glisser-déposer
+• Copier, déplacer, renommer, supprimer, avec progression et annulation
+• Corbeille de 30 jours, favoris épinglés sur l’accueil
+• Renommage en masse (numéros, dates des photos)
+• Visionneuses intégrées : images, vidéos, musique, PDF, éditeur de texte
+
+ARCHIVES
+• ZIP, 7z et TAR.GZ : compresser et extraire, avec mot de passe (AES-256)
+• Ouvrir une archive comme un dossier, RAR 4 en lecture
+
+FAIRE DE LA PLACE
+• Analyse du stockage : par type, par dossier, plus gros fichiers
+• Doublons : vrais doublons repérés par empreinte, copies choisies pour toi
+• Nettoyage : APK déjà installés, miniatures, fichiers et dossiers vides, journaux
+
+TRANSFERT WI-FI
+• Serveur FTP et SFTP (chiffré) pour FileZilla, WinSCP ou l’explorateur de ton PC
+• Page web avec QR code : envoie et reçois depuis n’importe quel navigateur
+• Connexions à tes serveurs : partages Windows et NAS (SMB), FTP, SFTP, WebDAV (Nextcloud)
+• Réception Quick Share : les téléphones Android du même Wi-Fi t’envoient des fichiers sans rien installer
+
+TÉLÉPHONE ↔ TV
+• Filezz fonctionne aussi sur Android TV, à la télécommande
+• Appairage par code : envoie des fichiers à la TV, parcours-la depuis le téléphone, pilote Filezz à distance
+
+COFFRE ET SAUVEGARDE
+• Coffre chiffré (AES-256) : mot de passe ou empreinte, noms de fichiers chiffrés aussi
+• Sauvegarde automatique de tes photos vers ton NAS ou ton PC, dès qu’il répond, sans jamais rien écraser
+
+RESPECT DE TA VIE PRIVÉE
+• Aucune publicité, aucun traceur, aucun compte
+• Tes fichiers ne quittent le téléphone que vers les appareils que tu choisis
+• Le serveur ne tourne que quand tu le lances
+
+En 9 langues, thème clair et sombre. Gratuit, avec des dons facultatifs pour soutenir le développement.

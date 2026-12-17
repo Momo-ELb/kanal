@@ -1,0 +1,1 @@
+Explorador de archivos cuidado, con envío por wifi a tu PC, tele y NAS.
