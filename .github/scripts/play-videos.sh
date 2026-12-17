@@ -33,12 +33,24 @@ adb shell am instrument -w -e shots en -e class be.elbejjati.filezz.app.StoreSho
 adb shell "cp \$(pm path $PKG | head -1 | cut -d: -f2) /sdcard/Download/Filezz-1.0.0.apk"
 adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
 
+# Légende en anglais, une ligne par drawtext (pas de « : » ni d'apostrophe : ce sont des séparateurs de ffmpeg).
 caption() {
   case "$1" in
-    apps) printf '%s\n%s\n%s' "Filezz app manager: lists the installed apps" "so the user can extract, share or uninstall them" "(QUERY_ALL_PACKAGES)" ;;
-    install) printf '%s\n%s\n%s' "Opening an APK file from the Filezz file explorer:" "Android's installer asks the user to confirm" "(REQUEST_INSTALL_PACKAGES)" ;;
-    server) printf '%s\n%s\n%s' "Local Wi-Fi file server (FTP / SFTP) started by the user:" "it keeps running with a notification until the user taps Stop" "(FOREGROUND_SERVICE_SPECIAL_USE)" ;;
+    apps) printf '%s\n' "Filezz app manager lists the installed apps" "so the user can extract, share or uninstall them" "(QUERY_ALL_PACKAGES)" ;;
+    install) printf '%s\n' "Opening an APK file in the Filezz explorer," "the Android installer asks the user to confirm" "(REQUEST_INSTALL_PACKAGES)" ;;
+    server) printf '%s\n' "Local Wi-Fi file server (FTP / SFTP) started" "by the user, it keeps running with a" "notification until the user taps Stop" "(FOREGROUND_SERVICE_SPECIAL_USE)" ;;
   esac
+}
+filters() {
+  local n i=0 vf
+  mapfile -t lines < <(caption "$1")
+  n=${#lines[@]}
+  vf="drawbox=x=0:y=ih-60-$n*34-18:w=iw:h=$n*34+26:color=0x0F1218@0.85:t=fill"
+  for l in "${lines[@]}"; do
+    vf="$vf,drawtext=fontfile=$FONT:text='$l':fontcolor=white:fontsize=24:x=(w-text_w)/2:y=h-60-$n*34+$i*34"
+    i=$((i+1))
+  done
+  printf '%s' "$vf"
 }
 
 for v in apps install server; do
@@ -58,10 +70,10 @@ for v in apps install server; do
   wait $REC 2>/dev/null || true
   sleep 3
   adb pull /sdcard/$v.mp4 "$OUT/raw/$v.mp4"
-  caption "$v" > "$OUT/raw/$v.txt"
-  ffmpeg -loglevel error -y -i "$OUT/raw/$v.mp4" \
-    -vf "drawtext=fontfile=$FONT:textfile=$OUT/raw/$v.txt:fontcolor=white:fontsize=24:line_spacing=8:box=1:boxcolor=0x0F1218@0.82:boxborderw=18:x=(w-text_w)/2:y=h-text_h-70" \
+  ffmpeg -loglevel error -y -i "$OUT/raw/$v.mp4" -vf "$(filters "$v")" \
     -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p -movflags +faststart -an "$OUT/$v.mp4"
   ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/$v.mp4"
 done
 ls -la "$OUT"
+# Si les vidéos finales manquent, publier au moins les brutes pour comprendre.
+ls "$OUT"/*.mp4 >/dev/null 2>&1 || cp "$OUT"/raw/*.mp4 "$OUT"/ 2>/dev/null || true
