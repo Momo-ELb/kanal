@@ -15,6 +15,7 @@ import be.elbejjati.filezz.app.data.FileOps
 import be.elbejjati.filezz.app.data.Kind
 import be.elbejjati.filezz.app.data.TrashStore
 import be.elbejjati.filezz.app.util.DeviceTrash
+import be.elbejjati.filezz.app.util.Fmt
 import be.elbejjati.filezz.app.util.MediaScan
 import be.elbejjati.filezz.app.data.Kinds
 import be.elbejjati.filezz.app.data.Origin
