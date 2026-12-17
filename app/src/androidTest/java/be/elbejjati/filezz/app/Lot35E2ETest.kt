@@ -190,7 +190,7 @@ class Lot35E2ETest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Modifié", substring = true)).fetchSemanticsNodes().isEmpty() }
         back()
         compose.waitForText("a.txt")
-        compose.waitUntil(10_000) { (VaultSession.store.value?.entries()?.firstOrNull { it.name == "a.txt" }?.size ?: 0L) > 16L }
+        compose.waitUntil(10_000) { (VaultSession.store.value?.entries()?.firstOrNull { it.name == "a.txt" }?.size ?: 0L) > 17L }
 
         // 4) Verrouiller, mauvais mot de passe refusé, bon mot de passe accepté.
         compose.onNodeWithContentDescription("Verrouiller").performClick()
@@ -207,7 +207,7 @@ class Lot35E2ETest {
         // 5) Sortir a.txt du coffre : il revient à sa place, avec la modification.
         compose.onNodeWithContentDescription("Options pour a.txt").performClick()
         compose.onNode(clickable("Sortir du coffre")).performClick()
-        compose.waitUntil(10_000) { File(dir, "a.txt").length() > 16L }
+        compose.waitUntil(10_000) { File(dir, "a.txt").length() > 17L }
         val text = File(dir, "a.txt").readText()
         assertTrue(text, text.contains("Note : ") && text.contains("Bonjour de Filezz"))
         compose.waitForNoText("a.txt")

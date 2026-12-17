@@ -181,7 +181,7 @@ class Lot32E2ETest {
         compose.onNodeWithText("Cible").performClick()
         compose.waitForText("Ce dossier est vide")
         compose.onNode(clickable("Coller ici")).performClick()
-        compose.waitUntil(20_000) { File(dir, "Cible/a.txt").length() == 16L }
+        compose.waitUntil(20_000) { File(dir, "Cible/a.txt").length() == 17L }
         compose.waitForText("a.txt", timeout = 10_000)
         assertEquals("Bonjour de Filezz", File(dir, "Cible/a.txt").readText())
     }
@@ -260,7 +260,7 @@ class Lot32E2ETest {
             compose.onNode(clickable("Coller ici")).performClick()
             compose.waitForText("a.txt", timeout = 20_000)
             val sent = fs.list(folder).single { it.name == "a.txt" }
-            assertEquals(16L, sent.size)
+            assertEquals(17L, sent.size)
         } finally {
             runCatching { fs.delete(folder, true) }
             fs.close()
@@ -339,7 +339,7 @@ class Lot32E2ETest {
         }
         compose.waitForText("« a.txt » vers « Cible »", timeout = 10_000)
         compose.onNode(dialogButton("Copier")).performClick()
-        compose.waitUntil(15_000) { File(dir, "Cible/a.txt").length() == 16L }
+        compose.waitUntil(15_000) { File(dir, "Cible/a.txt").length() == 17L }
         assertEquals("Bonjour de Filezz", File(dir, "Cible/a.txt").readText())
         assertTrue("copier garde l'original", File(dir, "a.txt").exists())
         // Le volet droit se met à jour tout seul.
