@@ -150,6 +150,8 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.work.runtime.ktx)
+    // Soutenir Filezz : dons facultatifs (produits intégrés consommables tip_small, tip_medium, tip_large)
+    implementation(libs.billing)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

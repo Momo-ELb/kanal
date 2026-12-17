@@ -632,8 +632,8 @@ private fun Toolbar(ui: ExplorerUi, onSort: (SortBy) -> Unit, onGrid: (Boolean) 
 
 private fun sortDirection(by: SortBy, asc: Boolean): String = when (by) {
     SortBy.NAME, SortBy.TYPE -> if (asc) "A → Z" else "Z → A"
-    SortBy.DATE -> if (asc) "anciens" else tr("récents")
-    SortBy.SIZE -> if (asc) "petits" else "grands"
+    SortBy.DATE -> if (asc) tr("anciens") else tr("récents")
+    SortBy.SIZE -> if (asc) tr("petits") else tr("grands")
 }
 
 @Composable

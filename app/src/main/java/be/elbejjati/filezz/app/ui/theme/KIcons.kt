@@ -97,6 +97,9 @@ object KIcons {
     val Network by lazy { stroke("network", 1.8f, "M4 4h16a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M12 14v4", "M5 20h14", "M12 18v2") }
     val Pie by lazy { stroke("pie", 1.8f, "M12 3a9 9 0 1 0 9 9h-9z", "M15 3.3A9 9 0 0 1 20.7 9H15z") }
     val Layers by lazy { stroke("layers", 1.8f, "M12 3l9 5-9 5-9-5z", "M3 13l9 5 9-5") }
+    val Heart by lazy { stroke("heart", 1.8f, "M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.5 2.7C19.5 15.4 12 20 12 20z") }
+    val Coffee by lazy { stroke("coffee", 1.8f, "M5 10h11v4.5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14.5z", "M16 11.5h1.2a2.3 2.3 0 0 1 0 4.6H16", "M9 4.5v2.5M12.5 4.5v2.5") }
+    val Bowl by lazy { stroke("bowl", 1.8f, "M4 11h16a8 8 0 0 1-16 0z", "M9 20.5h6", "M9.5 4.5c-.9.9.9 2.1 0 3.5M14.5 4.5c-.9.9.9 2.1 0 3.5") }
     val Sparkle by lazy { stroke("sparkle", 1.8f, "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z", "M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z") }
     val Clock by lazy { stroke("clock", 1.8f, "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 7v5l3 2") }
 

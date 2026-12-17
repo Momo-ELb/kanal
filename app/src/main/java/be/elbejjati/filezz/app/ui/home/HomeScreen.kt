@@ -94,7 +94,7 @@ import java.io.File
 /** Outils de l'accueil (écrans plein écran ouverts par FilezzRoot). */
 enum class Tool(val label: String) {
     ANALYSIS(tr("Analyse")), DUPLICATES(tr("Doublons")), CLEANER(tr("Nettoyage")), NETWORK(tr("Connexions")), TRASH(tr("Corbeille")), APPS(tr("Apps")),
-    VAULT(tr("Coffre")), BACKUP(tr("Sauvegarde"))
+    VAULT(tr("Coffre")), BACKUP(tr("Sauvegarde")), SUPPORT(tr("Soutenir Filezz"))
 }
 
 /** Dossier épinglé sur l'accueil. */
@@ -287,6 +287,7 @@ fun HomeScreen(
                             Tool.APPS -> k.cats.getValue(Kind.APK)
                             Tool.VAULT -> k.cats.getValue(Kind.ARCHIVE)
                             Tool.BACKUP -> k.sky
+                            Tool.SUPPORT -> k.cats.getValue(Kind.VIDEO)
                         }
                         ToolTile(icon, tool.label, sub, tint, Modifier.weight(1f)) { onTool(tool) }
                     }
@@ -323,7 +324,7 @@ fun HomeScreen(
     if (settings) {
         val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(onDismissRequest = { settings = false }, sheetState = state, containerColor = k.surface) {
-            Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
                 Text(tr("Réglages"), style = KType.title, color = k.ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 SettingRow(tr("Fichiers cachés"), tr("Afficher les fichiers et dossiers qui commencent par un point"), showHidden, onShowHidden)
                 SettingRow(tr("Dossiers en premier"), tr("Les dossiers restent en tête de liste, quel que soit le tri"), foldersFirst, onFoldersFirst)
@@ -349,6 +350,7 @@ fun HomeScreen(
                     )
                 }
                 LanguageRow()
+                SupportRow { settings = false; onTool(Tool.SUPPORT) }
                 KDivider(Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                 Column(Modifier.padding(horizontal = 20.dp)) {
                     Text("Filezz ${BuildConfig.VERSION_NAME}", style = KType.bodyStrong, color = k.ink)
@@ -450,6 +452,27 @@ private fun FavoriteRow(fav: Favorite, onOpen: () -> Unit, onRemove: () -> Unit)
         DropdownMenu(menu, { menu = false }, containerColor = k.surface) {
             DropdownMenuItem(text = { Text(tr("Retirer des favoris"), style = KType.label) }, onClick = { menu = false; onRemove() })
         }
+    }
+}
+
+/** Réglages › Soutenir Filezz : ouvre la page des dons facultatifs. */
+@Composable
+private fun SupportRow(onClick: () -> Unit) {
+    val k = K.c
+    val (bg, ink) = k.cats.getValue(Kind.VIDEO)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(bg), contentAlignment = Alignment.Center) {
+            Icon(KIcons.Heart, null, tint = ink, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(tr("Soutenir Filezz"), style = KType.bodyStrong, color = k.ink)
+            Text(tr("Un don facultatif pour le développement"), style = KType.small, color = k.ink3)
+        }
+        Icon(KIcons.Chevron, null, tint = k.ink3, modifier = Modifier.size(20.dp))
     }
 }
 

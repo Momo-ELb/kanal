@@ -72,6 +72,8 @@ arrive avec ses tests (intégration + parcours E2E).
     `BackupRunnerTest` : vrais serveurs FTP et SFTP de Filezz : première passe, rien de nouveau, nouveau fichier, index
     relu après redémarrage, jamais d'écrasement (« (2) »), déjà présent noté sans renvoi, envoi coupé effacé puis
     renvoyé, injoignable et mot de passe refusé sans rien noter, dossiers créés en cascade, historique borné.
+  - `SupportTest` : identifiants des dons (ceux de la Play Console), ordre petit → grand, inconnus et doublons écartés,
+    prêt / indisponible (hors Google Play, sans produit, erreur), achat annulé, erreur puis nouvel essai, en attente, merci.
 - **E2E (émulateur Android 14)** — `app/src/androidTest/`, lancés par `e2e.yml` (`./gradlew connectedDebugAndroidTest`).
   Autorisations accordées par le shell (`TestEnv`), dossier de test `/sdcard/0-FilezzTest`.
   - `ExplorerE2ETest` : naviguer, créer, renommer, copier-coller, déplacer, supprimer, sélection multiple, grille, tri,
@@ -102,6 +104,8 @@ arrive avec ses tests (intégration + parcours E2E).
     Sortir du coffre) ; sauvegarde (destination = serveur FTP de Filezz en 127.0.0.1, nouveau dossier distant, dossier
     ajouté par son menu, Sauvegarder maintenant, seuls les nouveaux fichiers repartent, tâche planifiée activée puis
     annulée, serveur arrêté = « En attente de la destination »).
+  - `SupportE2ETest` : Réglages › Soutenir Filezz, texte d'accueil, « Les dons passent par Google Play » (pas de compte
+    Google Play sur l'émulateur), retour à l'accueil.
   - `TvE2ETest` (job `e2e-tv`, émulateur Android TV 11) : lanceur leanback et bannière, navigation à gauche,
     double volet par défaut, focus au D-pad, transfert avec QR code, appairage d'un téléphone puis télécommande
     (« Fichiers », D-pad, « Accueil »), Quick Share accepté avec la touche OK. Ignoré sur téléphone.
@@ -132,6 +136,8 @@ be.elbejjati.filezz.app
 │   │                        index chiffré (noms, dossiers, origine), ajouter / lire / sortir / renommer / remplacer
 │   ├── VaultSession.kt      Coffre ouvert pour toute l'app (verrouillage auto 1 min, copies déchiffrées effacées),
 │   │                        VaultBiometric (clé Keystore + BiometricPrompt, invalidée par une nouvelle empreinte)
+│   ├── Support.kt           SupportTips (JVM pur : ordre des dons, état de l'écran) et SupportBilling (Google Play
+│   │                        Billing 8 : produits intégrés consommables tip_small, tip_medium, tip_large)
 │   ├── Backup.kt            BackupRunner (JVM pur) : une passe vers un RemoteFs, BackupIndex (journal des envois, envoi
 │   │                        en cours, historique), Reach (joignable en TCP)
 │   └── Prefs.kt             SharedPreferences : affichage, configuration du serveur, serveurs SMB enregistrés
@@ -170,6 +176,7 @@ be.elbejjati.filezz.app
 │   ├── viewer/              Visionneuses : images (zoom, diaporama), éditeur de texte, PDF (PdfRenderer), audio/vidéo (Media3)
 │   ├── apps/                Gestionnaire d'apps
 │   ├── vault/               Coffre : création, verrouillé (mot de passe, empreinte), contenu, réglages
+│   ├── support/             Soutenir Filezz (Réglages › Soutenir Filezz) : dons facultatifs, comme dans Albumo
 │   ├── backup/              Sauvegarde automatique (état, destination, dossiers, conditions, historique), choix du dossier distant
 │   ├── quickshare/          Dialogue « X veut t'envoyer… » (code, Accepter au focus) et progression
 │   ├── link/                Filezz Link : « Appairer un appareil » (code), appareil appairé (envoyer, parcourir),
@@ -254,5 +261,7 @@ Lots suivants :
 - [ ] Clé SSH pour le SFTP, démarrage auto sur un Wi-Fi choisi, envoi au PC par « Partager vers Filezz »
 - [ ] Traductions néerlandais, anglais et turc (passer les textes dans `strings.xml`)
 - [ ] Widget d'accueil (espace libre, bouton serveur) et tuile de réglages rapides
+- [x] Page « Soutenir Filezz » (Réglages) : dons facultatifs par Google Play Billing, consommés aussitôt, rien à
+      débloquer ; hors Google Play, la page dit que les dons ne sont pas disponibles
 - [ ] Publication Google Play : clé de production, politique « Accès à tous les fichiers » (déclaration file manager),
       déclaration du foreground service `specialUse`, fiche avec les visuels du canvas

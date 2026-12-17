@@ -102,7 +102,7 @@ fun BulkRenameScreen(files: List<File>, onBack: () -> Unit, onDone: () -> Unit) 
     val problems = plans.count { it.problem != null }
     val changes = plans.count { it.changed && it.problem == null }
     val folder = files.firstOrNull()?.parentFile?.name ?: ""
-    val noun = if (files.all { be.elbejjati.filezz.app.data.Kinds.of(it.name, it.isDirectory) == be.elbejjati.filezz.app.data.Kind.IMAGE }) "photos" else tr("éléments")
+    val noun = if (files.all { be.elbejjati.filezz.app.data.Kinds.of(it.name, it.isDirectory) == be.elbejjati.filezz.app.data.Kind.IMAGE }) tr("photos") else tr("éléments")
 
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding().imePadding()) {
         ToolHeader(tr("Renommer %1\$s %2\$s", files.size, noun), folder, onBack)

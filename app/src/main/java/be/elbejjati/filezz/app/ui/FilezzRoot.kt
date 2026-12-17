@@ -89,7 +89,7 @@ import be.elbejjati.filezz.app.util.Perms
 enum class Tab(val label: String) { HOME(tr("Accueil")), FILES(tr("Fichiers")), TRANSFER(tr("Transfert")) }
 
 /** Écrans plein écran ouverts par-dessus les onglets. */
-enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK, TRASH, APPS, VIEWER, BULK_RENAME, PAIR, LINK_DEVICE, LINK_REMOTE, VAULT, BACKUP, BACKUP_FOLDER }
+enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK, TRASH, APPS, VIEWER, BULK_RENAME, PAIR, LINK_DEVICE, LINK_REMOTE, VAULT, BACKUP, BACKUP_FOLDER, SUPPORT }
 
 @Composable
 fun FilezzRoot(requestedTab: MutableState<String?>) {
@@ -228,6 +228,7 @@ fun FilezzRoot(requestedTab: MutableState<String?>) {
             )
             return
         }
+        Overlay.SUPPORT -> { be.elbejjati.filezz.app.ui.support.SupportScreen(onBack = close); return }
         Overlay.BACKUP_FOLDER -> {
             val backupVm: be.elbejjati.filezz.app.ui.backup.BackupViewModel = viewModel()
             be.elbejjati.filezz.app.ui.backup.BackupFolderScreen(
@@ -279,6 +280,7 @@ fun FilezzRoot(requestedTab: MutableState<String?>) {
                             Tool.APPS -> Overlay.APPS
                             Tool.VAULT -> Overlay.VAULT
                             Tool.BACKUP -> Overlay.BACKUP
+                            Tool.SUPPORT -> Overlay.SUPPORT
                         }
                     },
                 )
