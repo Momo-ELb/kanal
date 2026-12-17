@@ -36,3 +36,8 @@
 -dontwarn jcifs.**
 -dontwarn javax.servlet.**
 -ignorewarnings
+
+# Lot 2 : client FTP (parseurs de listes chargés par nom de classe)
+-keep class org.apache.commons.net.** { *; }
+-dontwarn org.apache.commons.net.**
+-dontwarn com.google.zxing.**

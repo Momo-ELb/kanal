@@ -13,7 +13,16 @@ data class ServerConfig(
     val password: String,
     val anonymous: Boolean,
     val root: String,
+    /** Page web d'envoi (serveur HTTP). */
+    val httpEnabled: Boolean = true,
+    val httpPort: Int = 8080,
 )
+
+/** Une connexion enregistrée, quel que soit le protocole (pour les listes et l'explorateur). */
+data class ConnRef(val id: String, val label: String, val type: ConnType, val subtitle: String)
+
+/** Double volet : automatique (écran large, TV), toujours, jamais. */
+enum class DualPaneMode(val label: String) { AUTO("Automatique"), ALWAYS("Toujours"), NEVER("Jamais") }
 
 class Prefs(context: Context) {
     private val sp: SharedPreferences = context.applicationContext.getSharedPreferences("kanal", Context.MODE_PRIVATE)
@@ -60,6 +69,43 @@ class Prefs(context: Context) {
     var rootPath: String
         get() = sp.getString("root_path", null) ?: Storage.internalRoot.absolutePath
         set(v) = sp.edit().putString("root_path", v).apply()
+    var httpEnabled: Boolean
+        get() = sp.getBoolean("http_enabled", true)
+        set(v) = sp.edit().putBoolean("http_enabled", v).apply()
+    var httpPort: Int
+        get() = sp.getInt("http_port", 8080)
+        set(v) = sp.edit().putInt("http_port", v).apply()
+
+    // Affichage : double volet
+    var dualPane: DualPaneMode
+        get() = runCatching { DualPaneMode.valueOf(sp.getString("dual_pane", DualPaneMode.AUTO.name)!!) }.getOrDefault(DualPaneMode.AUTO)
+        set(v) = sp.edit().putString("dual_pane", v.name).apply()
+
+    // Connexions FTP / SFTP / WebDAV (JSON, stockage privé de l'app)
+    var remotes: List<RemoteConn>
+        get() = RemoteConn.listFromJson(sp.getString("remotes", "[]"))
+        set(v) = sp.edit().putString("remotes", RemoteConn.listToJson(v)).apply()
+
+    fun saveRemote(c: RemoteConn) {
+        val list = remotes
+        remotes = if (list.any { it.id == c.id }) list.map { if (it.id == c.id) c else it } else list + c
+    }
+
+    fun deleteRemote(id: String) {
+        remotes = remotes.filterNot { it.id == id }
+    }
+
+    /** SMB, FTP, SFTP et WebDAV, dans l'ordre d'ajout de chaque type. */
+    fun connections(): List<ConnRef> =
+        smbServers.map { ConnRef(it.id, it.label, ConnType.SMB, it.host) } +
+            remotes.map { c ->
+                val port = if (c.port != c.type.defaultPort) ":${c.port}" else ""
+                ConnRef(c.id, c.label, c.type, c.host + port + (c.path.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""))
+            }
+
+    /** Le système de fichiers distant d'une connexion enregistrée (SMB ou autre), ou null. */
+    fun remoteFs(id: String): RemoteFs? =
+        smbServers.firstOrNull { it.id == id }?.let { Remotes.of(it) } ?: remotes.firstOrNull { it.id == id }?.let { Remotes.of(it) }
 
     // Réseau : serveurs SMB enregistrés (JSON). Le mot de passe reste dans le stockage privé de l'app.
     var smbServers: List<SmbServer>
@@ -95,6 +141,8 @@ class Prefs(context: Context) {
         password = password,
         anonymous = anonymous,
         root = rootPath,
+        httpEnabled = httpEnabled,
+        httpPort = httpPort,
     )
 
     companion object {
@@ -105,6 +153,13 @@ class Prefs(context: Context) {
             val rnd = SecureRandom()
             val raw = (1..10).map { ALPHABET[rnd.nextInt(ALPHABET.length)] }.joinToString("")
             return "${raw.substring(0, 4)}-${raw.substring(4, 8)}-${raw.substring(8)}"
+        }
+
+        /** Clé d'accès de la page web (dans l'adresse et le QR code), ex. « 7Q4M2X ». */
+        fun generateKey(length: Int = 6): String {
+            val rnd = SecureRandom()
+            val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+            return (1..length).map { alphabet[rnd.nextInt(alphabet.length)] }.joinToString("")
         }
     }
 }

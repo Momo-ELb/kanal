@@ -38,6 +38,12 @@ jobs:
           .github/scripts/samba.sh
           echo "KANAL_SMB_HOST=127.0.0.1" >> "$GITHUB_ENV"
 
+      # Vrai serveur WebDAV pour RemoteFsTest (rclone, utilisateur « kanal »).
+      - name: Serveur WebDAV de test
+        run: |
+          .github/scripts/webdav.sh
+          echo "KANAL_DAV_URL=http://127.0.0.1:8081" >> "$GITHUB_ENV"
+
       # Tests unitaires et d'intégration JVM : couche fichiers, archives, analyse, doublons, nettoyage,
       # vrais serveurs FTP/SFTP avec de vrais clients, vrai serveur SMB. S'ils échouent, aucun APK n'est publié.
       - name: Tests d'intégration (JVM)

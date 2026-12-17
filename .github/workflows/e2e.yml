@@ -39,6 +39,10 @@ jobs:
       - name: Serveur Samba de test
         run: .github/scripts/samba.sh
 
+      # Serveur WebDAV (rclone) : l'émulateur le voit à l'adresse 10.0.2.2:8081.
+      - name: Serveur WebDAV de test
+        run: .github/scripts/webdav.sh
+
       # Interface réelle + stockage réel + serveurs FTP/SFTP + clients FTP/SFTP + partage SMB, sur Android 14.
       - name: Tests E2E sur émulateur Android 14
         uses: reactivecircus/android-emulator-runner@v2

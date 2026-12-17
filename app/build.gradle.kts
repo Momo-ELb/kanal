@@ -12,8 +12,8 @@ android {
         applicationId = "be.kanal.files"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -134,12 +134,15 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
+    // Lot 2 : clients FTP (Commons Net) et WebDAV (OkHttp), QR code de la page web (ZXing)
+    implementation(libs.commons.net)
+    implementation(libs.okhttp)
+    implementation(libs.zxing.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     // Tests d'intégration JVM (couche fichiers, serveurs FTP/SFTP avec de vrais clients)
     testImplementation(libs.junit)
-    testImplementation(libs.commons.net)
     // Le vrai org.json (l'android.jar des tests JVM n'en a que des bouchons)
     testImplementation(libs.org.json)
 
