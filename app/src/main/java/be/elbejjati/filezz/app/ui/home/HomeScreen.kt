@@ -92,9 +92,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Outils de l'accueil (écrans plein écran ouverts par FilezzRoot). */
-enum class Tool(val label: String) {
-    ANALYSIS(tr("Analyse")), DUPLICATES(tr("Doublons")), CLEANER(tr("Nettoyage")), NETWORK(tr("Connexions")), TRASH(tr("Corbeille")), APPS(tr("Apps")),
-    VAULT(tr("Coffre")), BACKUP(tr("Sauvegarde")), SUPPORT(tr("Soutenir Filezz"))
+enum class Tool(private val labelSrc: () -> String) {
+    ANALYSIS({ tr("Analyse") }), DUPLICATES({ tr("Doublons") }), CLEANER({ tr("Nettoyage") }), NETWORK({ tr("Connexions") }), TRASH({ tr("Corbeille") }), APPS({ tr("Apps") }),
+    VAULT({ tr("Coffre") }), BACKUP({ tr("Sauvegarde") }), SUPPORT({ tr("Soutenir Filezz") });
+    val label: String get() = labelSrc()
 }
 
 /** Dossier épinglé sur l'accueil. */

@@ -60,7 +60,9 @@ enum class ArchiveFormat(val label: String, val extension: String, val canCreate
     }
 }
 
-enum class Compression(val label: String) { FAST(tr("Rapide")), NORMAL(tr("Normale")), MAX(tr("Maximale")) }
+enum class Compression(private val labelSrc: () -> String) { FAST({ tr("Rapide") }), NORMAL({ tr("Normale") }), MAX({ tr("Maximale") });
+    val label: String get() = labelSrc()
+}
 
 data class ArchiveEntry(val path: String, val isDir: Boolean, val size: Long, val modified: Long) {
     val name: String get() = path.substringAfterLast('/')

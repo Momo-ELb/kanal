@@ -11,7 +11,9 @@ import java.util.Locale
 
 enum class Kind { DIR, IMAGE, VIDEO, AUDIO, DOC, APK, ARCHIVE, OTHER }
 
-enum class SortBy(val label: String) { NAME(tr("Nom")), DATE(tr("Date")), SIZE(tr("Taille")), TYPE(tr("Type")) }
+enum class SortBy(private val labelSrc: () -> String) { NAME({ tr("Nom") }), DATE({ tr("Date") }), SIZE({ tr("Taille") }), TYPE({ tr("Type") });
+    val label: String get() = labelSrc()
+}
 
 /** D'où vient un élément : stockage du téléphone, intérieur d'une archive, ou partage SMB. */
 /** D'où vient un élément : le téléphone, l'intérieur d'une archive, ou une connexion (SMB, FTP, SFTP, WebDAV). */

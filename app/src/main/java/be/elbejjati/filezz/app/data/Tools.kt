@@ -74,7 +74,9 @@ data class DupGroup(val size: Long, val files: List<FileItem>) {
     val wasted: Long get() = size * (files.size - 1)
 }
 
-enum class KeepPolicy(val label: String) { OLDEST(tr("le plus ancien")), NEWEST(tr("le plus récent")) }
+enum class KeepPolicy(private val labelSrc: () -> String) { OLDEST({ tr("le plus ancien") }), NEWEST({ tr("le plus récent") });
+    val label: String get() = labelSrc()
+}
 
 object Duplicates {
     private const val CHUNK = 16 * 1024
@@ -166,12 +168,14 @@ object Duplicates {
 // Nettoyage (fichiers inutiles)
 // ---------------------------------------------------------------------------------------------
 
-enum class JunkKind(val title: String, val description: String) {
-    INSTALLED_APKS(tr("APK déjà installés"), tr("Fichiers d’installation d’apps déjà sur le téléphone")),
-    THUMBNAILS(tr("Miniatures en cache"), tr("Dossiers .thumbnails, recréés au besoin")),
-    EMPTY_FILES(tr("Fichiers vides"), tr("Fichiers de 0 octet")),
-    EMPTY_DIRS(tr("Dossiers vides"), tr("Dossiers sans aucun contenu")),
-    LOGS(tr("Journaux et temporaires"), tr("Fichiers .log et .tmp")),
+enum class JunkKind(private val titleSrc: () -> String, private val descriptionSrc: () -> String) {
+    INSTALLED_APKS({ tr("APK déjà installés") }, { tr("Fichiers d’installation d’apps déjà sur le téléphone") }),
+    THUMBNAILS({ tr("Miniatures en cache") }, { tr("Dossiers .thumbnails, recréés au besoin") }),
+    EMPTY_FILES({ tr("Fichiers vides") }, { tr("Fichiers de 0 octet") }),
+    EMPTY_DIRS({ tr("Dossiers vides") }, { tr("Dossiers sans aucun contenu") }),
+    LOGS({ tr("Journaux et temporaires") }, { tr("Fichiers .log et .tmp") });
+    val title: String get() = titleSrc()
+    val description: String get() = descriptionSrc()
 }
 
 data class JunkGroup(val kind: JunkKind, val files: List<File>, val bytes: Long)

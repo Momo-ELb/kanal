@@ -86,7 +86,9 @@ import be.elbejjati.filezz.app.ui.transfer.TransferScreen
 import be.elbejjati.filezz.app.ui.transfer.TransferSettingsScreen
 import be.elbejjati.filezz.app.util.Perms
 
-enum class Tab(val label: String) { HOME(tr("Accueil")), FILES(tr("Fichiers")), TRANSFER(tr("Transfert")) }
+enum class Tab(private val labelSrc: () -> String) { HOME({ tr("Accueil") }), FILES({ tr("Fichiers") }), TRANSFER({ tr("Transfert") });
+    val label: String get() = labelSrc()
+}
 
 /** Écrans plein écran ouverts par-dessus les onglets. */
 enum class Overlay { NONE, SERVER_SETTINGS, ANALYSIS, DUPLICATES, CLEANER, NETWORK, TRASH, APPS, VIEWER, BULK_RENAME, PAIR, LINK_DEVICE, LINK_REMOTE, VAULT, BACKUP, BACKUP_FOLDER, SUPPORT }

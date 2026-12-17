@@ -6,13 +6,14 @@ import android.content.Context
 import android.provider.MediaStore
 import java.io.File
 
-enum class Category(val label: String, val kind: Kind) {
-    IMAGES(tr("Images"), Kind.IMAGE),
-    VIDEOS(tr("Vidéos"), Kind.VIDEO),
-    AUDIO(tr("Audio"), Kind.AUDIO),
-    DOCUMENTS(tr("Documents"), Kind.DOC),
-    APK("APK", Kind.APK),
-    ARCHIVES(tr("Archives"), Kind.ARCHIVE),
+enum class Category(private val labelSrc: () -> String, val kind: Kind) {
+    IMAGES({ tr("Images") }, Kind.IMAGE),
+    VIDEOS({ tr("Vidéos") }, Kind.VIDEO),
+    AUDIO({ tr("Audio") }, Kind.AUDIO),
+    DOCUMENTS({ tr("Documents") }, Kind.DOC),
+    APK({ "APK" }, Kind.APK),
+    ARCHIVES({ tr("Archives") }, Kind.ARCHIVE);
+    val label: String get() = labelSrc()
 }
 
 data class CategoryStat(val count: Int, val bytes: Long)

@@ -57,7 +57,9 @@ data class BackupConfig(
 }
 
 /** Double volet : automatique (écran large, TV), toujours, jamais. */
-enum class DualPaneMode(val label: String) { AUTO(tr("Automatique")), ALWAYS(tr("Toujours")), NEVER(tr("Jamais")) }
+enum class DualPaneMode(private val labelSrc: () -> String) { AUTO({ tr("Automatique") }), ALWAYS({ tr("Toujours") }), NEVER({ tr("Jamais") });
+    val label: String get() = labelSrc()
+}
 
 class Prefs(context: Context) {
     private val app = context.applicationContext

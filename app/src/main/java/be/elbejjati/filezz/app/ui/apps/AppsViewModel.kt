@@ -25,8 +25,12 @@ import java.io.File
 import java.text.Collator
 import java.util.Locale
 
-enum class AppFilter(val label: String) { USER(tr("Par toi")), SYSTEM(tr("Système")) }
-enum class AppSort(val label: String) { NAME(tr("Nom")), SIZE(tr("Taille")), DATE(tr("Date d’installation")) }
+enum class AppFilter(private val labelSrc: () -> String) { USER({ tr("Par toi") }), SYSTEM({ tr("Système") });
+    val label: String get() = labelSrc()
+}
+enum class AppSort(private val labelSrc: () -> String) { NAME({ tr("Nom") }), SIZE({ tr("Taille") }), DATE({ tr("Date d’installation") });
+    val label: String get() = labelSrc()
+}
 
 data class AppsUi(
     val loading: Boolean = true,
