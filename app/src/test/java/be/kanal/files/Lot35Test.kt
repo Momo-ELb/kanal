@@ -205,7 +205,7 @@ class VaultTest {
         try { VaultStore.unlockWithKey(dir, ByteArray(32)); fail() } catch (e: VaultCorruptedException) { }
     }
 
-    @Test fun `ajout annule, rien de laisse ; remplacer le contenu`() = runBlocking {
+    @Test fun `ajout annule sans reste, puis remplacer le contenu`() = runBlocking {
         val s = newVault()
         val big = File(tmp.newFolder("gros"), "video.mp4").apply { writeBytes(Random(9).nextBytes(20 * VaultStore.CHUNK)) }
         try {

@@ -12,6 +12,8 @@ page web d'envoi avec QR code (n'importe quel navigateur) et version **Android T
 Depuis la 0.5 : **connexion directe téléphone ↔ TV** (Kanal Link) : appairage par code, envoi vers la TV,
 parcourir la TV depuis le téléphone, télécommande.
 Depuis la 0.6 : **recevoir par Quick Share** : la TV apparaît dans le partage des téléphones Android.
+Depuis la 0.7 : **coffre chiffré** (mot de passe ou empreinte) et **sauvegarde automatique** des photos vers un NAS,
+un PC ou un autre appareil Kanal, dès qu'il répond.
 
 - Écrans de référence (Claude Design) : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 - Feuille de route des phases 2 et 3 : `CLAUDE.md`
@@ -82,6 +84,26 @@ isoler les appareils entre eux (option « isolation des clients » des réseaux 
 
 Protocole refait d'après la documentation du projet NearDrop (fichiers .proto de Google, licence Apache 2.0).
 
+## Coffre chiffré
+
+Accueil › **Coffre** : choisis un mot de passe (6 caractères au moins), puis, si l'appareil a un lecteur d'empreinte,
+Réglages du coffre › **Ouvrir avec l'empreinte**. Pour y mettre des fichiers : sélectionne-les dans l'explorateur,
+**Plus › Mettre au coffre**. Ils sont chiffrés (AES-256-GCM, noms compris), relus pour vérification, puis supprimés de
+leur emplacement, sans passer par la corbeille. Dans le coffre : ouvrir (copie déchiffrée temporaire, les modifications
+de l'éditeur sont rechiffrées), partager, renommer, **Sortir du coffre** (retour au dossier d'origine), supprimer.
+Le coffre se verrouille une minute après que tu quittes Kanal ; les captures d'écran y sont bloquées.
+Il vit dans le dossier caché `.KanalVault` du stockage : il survit à une réinstallation, mais **sans le mot de passe,
+rien ne peut être récupéré**.
+
+## Sauvegarde automatique
+
+Accueil › **Sauvegarde** : choisis la destination (une connexion enregistrée : NAS en SMB, PC en SFTP, FTP, WebDAV ou
+un appareil Kanal appairé) et son dossier, puis les dossiers à sauvegarder (appareil photo, captures, WhatsApp… ou
+n'importe quel dossier par son menu › **Sauvegarder automatiquement**). Toutes les 15 minutes (en Wi-Fi par défaut,
+en charge si tu le demandes), Kanal regarde si la destination répond et envoie les nouveaux fichiers dans
+`dossier choisi/nom de l'appareil/DCIM/Camera/…`. Rien n'est jamais écrasé ni supprimé : un fichier modifié repart
+sous « nom (2).ext ». **Sauvegarder maintenant** lance une passe tout de suite.
+
 ## Android TV
 
 Le même APK s'installe sur Android TV / Google TV (il apparaît dans le lanceur TV) : navigation à gauche,
@@ -101,5 +123,5 @@ Android Studio Ladybug ou plus récent, JDK 17 :
 
 Jetpack Compose, Coil 3, Apache FtpServer 1.2, Apache MINA SSHD 2.14, BouncyCastle,
 zip4j, Apache Commons Compress + XZ for Java, junrar, jcifs-ng, Apache Commons Net, OkHttp, ZXing, Protocol Buffers (lite),
-AndroidX Media3, ExifInterface.
+AndroidX Media3, ExifInterface, Biometric, WorkManager.
 Polices Inter, Space Grotesk et JetBrains Mono (licence SIL OFL, voir `licenses/`).

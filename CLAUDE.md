@@ -59,6 +59,13 @@ arrive avec ses tests (intégration + parcours E2E).
     le nettoyage n'y touche pas. `BulkRenameTest` : jetons {nom} {n} {date} {heure} {dossier}, remplacer, conflits
     (doublons, nom existant, « / », nom vide), échange de noms. `TextDocTest` : UTF-8, BOM, CRLF, Windows-1252, UTF-16,
     binaire et trop grand refusés. `ApkExportTest` : nom propre, APK simple ou .apks pour les APK partiels.
+  - `Lot35Test` (phase 3, lot 5) — `VaultTest` : créer / ouvrir, mauvais mot de passe, aller-retour aux limites des
+    morceaux de 64 Kio, rien en clair (noms ni contenu), octet changé / dernier morceau retiré / morceaux échangés /
+    fichier d'un autre refusés, dossiers et noms uniques, renommer, supprimer, sortir sans écraser (date gardée),
+    changer de mot de passe, clé maître, ajout annulé sans reste, remplacer, le nettoyage ne touche pas au coffre.
+    `BackupRunnerTest` : vrais serveurs FTP et SFTP de Kanal : première passe, rien de nouveau, nouveau fichier, index
+    relu après redémarrage, jamais d'écrasement (« (2) »), déjà présent noté sans renvoi, envoi coupé effacé puis
+    renvoyé, injoignable et mot de passe refusé sans rien noter, dossiers créés en cascade, historique borné.
 - **E2E (émulateur Android 14)** — `app/src/androidTest/`, lancés par `e2e.yml` (`./gradlew connectedDebugAndroidTest`).
   Autorisations accordées par le shell (`TestEnv`), dossier de test `/sdcard/0-KanalTest`.
   - `ExplorerE2ETest` : naviguer, créer, renommer, copier-coller, déplacer, supprimer, sélection multiple, grille, tri,
@@ -84,6 +91,11 @@ arrive avec ses tests (intégration + parcours E2E).
   - `Lot34E2ETest` : Quick Share : annonce mDNS trouvée sur le réseau (nom de l'appareil), envoi par
     `QuickShareTestSender` → dialogue (nom, code) → Accepter → fichiers sur le disque → bannière « reçus » → Ouvrir ;
     Refuser.
+  - `Lot35E2ETest` : coffre (Plus › Mettre au coffre → création par mot de passe, dossier mis au coffre déjà ouvert,
+    rien en clair sur le disque, copie ouverte dans l'éditeur puis rechiffrée, verrouiller, mauvais puis bon mot de passe,
+    Sortir du coffre) ; sauvegarde (destination = serveur FTP de Kanal en 127.0.0.1, nouveau dossier distant, dossier
+    ajouté par son menu, Sauvegarder maintenant, seuls les nouveaux fichiers repartent, tâche planifiée activée puis
+    annulée, serveur arrêté = « En attente de la destination »).
   - `TvE2ETest` (job `e2e-tv`, émulateur Android TV 11) : lanceur leanback et bannière, navigation à gauche,
     double volet par défaut, focus au D-pad, transfert avec QR code, appairage d'un téléphone puis télécommande
     (« Fichiers », D-pad, « Accueil »), Quick Share accepté avec la touche OK. Ignoré sur téléphone.
@@ -110,7 +122,15 @@ be.kanal.files
 │   ├── BulkRename.kt        Règles de renommage en masse, aperçu, conflits, application en deux temps
 │   ├── TextDoc.kt           Lecture / écriture de texte (encodage, BOM, fins de ligne conservés)
 │   ├── Apps.kt              InstalledApp, ApkExport (APK ou .apks)
+│   ├── Vault.kt             VaultStore (JVM pur) : `.KanalVault`, clé maître (PBKDF2), blobs AES-256-GCM par morceaux,
+│   │                        index chiffré (noms, dossiers, origine), ajouter / lire / sortir / renommer / remplacer
+│   ├── VaultSession.kt      Coffre ouvert pour toute l'app (verrouillage auto 1 min, copies déchiffrées effacées),
+│   │                        VaultBiometric (clé Keystore + BiometricPrompt, invalidée par une nouvelle empreinte)
+│   ├── Backup.kt            BackupRunner (JVM pur) : une passe vers un RemoteFs, BackupIndex (journal des envois, envoi
+│   │                        en cours, historique), Reach (joignable en TCP)
 │   └── Prefs.kt             SharedPreferences : affichage, configuration du serveur, serveurs SMB enregistrés
+├── backup/Backups.kt        Sauvegarde côté Android : BackupWorker (WorkManager, 15 min, Wi-Fi / charge), « maintenant »,
+│                            dossiers proposés, résumé de l'accueil
 ├── server/
 │   ├── TransferService.kt   Foreground service (type specialUse) : démarre FTP et SFTP, Wi-Fi lock, wake lock
 │   ├── KanalFtp.kt          Apache FtpServer 1.2 : un compte + anonymous en lecture seule, passive ports 50000-50040
@@ -143,6 +163,8 @@ be.kanal.files
 │   ├── rename/              Renommage en masse
 │   ├── viewer/              Visionneuses : images (zoom, diaporama), éditeur de texte, PDF (PdfRenderer), audio/vidéo (Media3)
 │   ├── apps/                Gestionnaire d'apps
+│   ├── vault/               Coffre : création, verrouillé (mot de passe, empreinte), contenu, réglages
+│   ├── backup/              Sauvegarde automatique (état, destination, dossiers, conditions, historique), choix du dossier distant
 │   ├── quickshare/          Dialogue « X veut t'envoyer… » (code, Accepter au focus) et progression
 │   ├── link/                Kanal Link : « Appairer un appareil » (code), appareil appairé (envoyer, parcourir),
 │   │                        télécommande, feuille « Envoyer vers… » ; `ShareActivity` pour « Partager › Envoyer avec Kanal »
@@ -211,12 +233,18 @@ Lot 4 — v0.6 : recevoir par Quick Share
 - [x] Fichiers, texte et liens ; arrivée dans Download/Quick Share, bannière « Ouvrir », annulation des deux côtés
 - [ ] Pas encore : envoyer depuis Kanal vers Quick Share, Wi-Fi Direct (sans box), mode « Contacts » (comptes Google)
 
+Lot 5 — v0.7 : coffre et sauvegarde
+- [x] Coffre chiffré : mot de passe (PBKDF2) et empreinte (Keystore), AES-256-GCM, noms chiffrés, Plus › Mettre au coffre
+      (vérifié puis supprimé, sans corbeille), ouvrir / partager / sortir / renommer / supprimer, verrouillage auto,
+      captures d'écran bloquées (FLAG_SECURE)
+- [x] Sauvegarde automatique vers une connexion enregistrée (SMB, FTP, SFTP, WebDAV, appareil Kanal), dès que la
+      destination répond (WorkManager, pas d'autorisation de localisation), jamais d'écrasement, envoi coupé repris
+- [ ] Pas fait (choix de Mohamed) : cloud (Google Drive, OneDrive, Dropbox)
+
 Lots suivants :
 - [ ] Démarrage automatique du serveur sur la TV (au lancement de Kanal ou au démarrage de la TV) pour qu'elle soit
       toujours joignable
-- [ ] Cloud : Google Drive, OneDrive, Dropbox comme des volumes de l'explorateur (clés OAuth à créer par Mohamed)
 - [ ] Glisser-déposer depuis d'autres apps (fenêtres multiples, `dragAndDropTarget`)
-- [ ] Coffre chiffré (AES, déverrouillage biométrique)
 - [ ] Clé SSH pour le SFTP, démarrage auto sur un Wi-Fi choisi, envoi au PC par « Partager vers Kanal »
 - [ ] Traductions néerlandais, anglais et turc (passer les textes dans `strings.xml`)
 - [ ] Widget d'accueil (espace libre, bouton serveur) et tuile de réglages rapides
