@@ -9,6 +9,8 @@ Depuis la 0.3 : corbeille (30 jours), renommage en masse, favoris sur l'accueil,
 (photos, texte avec éditeur, PDF, audio et vidéo) et gestionnaire d'apps (extraire un APK).
 Depuis la 0.4 : onglets et double volet avec glisser-déposer, connexions **FTP / SFTP / WebDAV** (NAS, VPS, Nextcloud),
 page web d'envoi avec QR code (n'importe quel navigateur) et version **Android TV**.
+Depuis la 0.5 : **connexion directe téléphone ↔ TV** (Kanal Link) : appairage par code, envoi vers la TV,
+parcourir la TV depuis le téléphone, télécommande.
 
 - Écrans de référence (Claude Design) : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 - Feuille de route des phases 2 et 3 : `CLAUDE.md`
@@ -54,6 +56,19 @@ par glisser-déposer. La clé de six caractères change à chaque démarrage ; s
 Menu **⋮ › Nouvel onglet** pour garder plusieurs dossiers ouverts. Sur tablette, en paysage et sur TV,
 les deux volets s'affichent côte à côte (réglable sur l'accueil : **Réglages › Double volet**) : appui long sur
 un fichier puis glisser vers l'autre volet, ou **Plus › Vers l'autre volet**, puis **Copier** ou **Déplacer**.
+
+## Relier le téléphone et la TV (Kanal Link)
+
+1. Sur la TV (ou l'autre appareil) : onglet **Transfert › Appairer un appareil**. Le serveur démarre et un code
+   à 6 chiffres s'affiche.
+2. Sur le téléphone, même Wi-Fi : Accueil › **Connexions** › **Appareils Kanal à proximité** › **Appairer**
+   (ou « Ajouter un appareil Kanal par son adresse »), puis tape le code. Une seule fois.
+3. Ensuite, depuis l'appareil appairé : **Envoyer des fichiers** (ils arrivent dans `Download/Kanal`),
+   **Parcourir**, **Télécommande**. Dans l'explorateur : sélection › **Plus › Envoyer vers…** ;
+   depuis la galerie ou une autre app : **Partager › Envoyer avec Kanal**.
+4. Pour couper l'accès : sur la TV, **Appairer un appareil › Retirer**.
+
+La TV doit avoir Kanal ouvert avec le serveur démarré pour être joignable.
 
 ## Android TV
 

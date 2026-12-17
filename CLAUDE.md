@@ -42,6 +42,12 @@ arrive avec ses tests (intégration + parcours E2E).
     variable `KANAL_DAV_URL`, ignoré sinon) ; mauvais mot de passe, serveur injoignable.
     `KanalHttpTest` : sans clé rien n'est accessible, page + cookie, liste, envoi (accents, sans écraser),
     téléchargement entier et par plage, dossier en ZIP, nouveau dossier, impossible de sortir du dossier partagé.
+  - `Lot33Test` (phase 3, lot 3) — `LinkPairingTest` : code à 6 chiffres, refus hors appairage, jeton gardé en
+    empreinte SHA-256 seulement, code à usage unique, 5 essais puis nouveau code, expiration à 5 min, ré-appairage
+    qui remplace le jeton, retrait. `KanalLinkHttpTest` : /link/info, appairage par HTTP (code faux puis bon),
+    jeton obligatoire (fichiers, télécommande, fin d'envoi), touches inconnues refusées, garde-fous des opérations
+    à distance (racine, sortie du dossier, dossier dans lui-même, nom existant), appareil retiré = accès coupé.
+    Dans `RemoteFsTest` : le parcours complet contre un autre Kanal appairé (`KanalLinkFs`), dossier d'arrivée.
   - `Lot31Test` (phase 3, lot 1) — `TrashTest` : mettre à la corbeille, index qui survit au redémarrage, restaurer
     (dossier recréé, sans écraser), supprimer définitivement, vider, purge à 30 jours, une corbeille par volume,
     le nettoyage n'y touche pas. `BulkRenameTest` : jetons {nom} {n} {date} {heure} {dossier}, remplacer, conflits
@@ -66,8 +72,12 @@ arrive avec ses tests (intégration + parcours E2E).
     vers le serveur Kanal du téléphone, WebDAV vers rclone en `10.0.2.2:8081` (argument `davHost`),
     onglets (ouvrir, basculer, fermer), double volet (glisser-déposer puis « Vers l'autre volet »),
     page web (QR code, envoi et téléchargement par HTTP, activité à l'écran).
+  - `Lot33E2ETest` : l'émulateur s'appaire avec lui-même (127.0.0.1) : code affiché par « Appairer un appareil »,
+    saisie par Connexions › adresse, parcourir l'appareil, télécommande (« Accueil » reçue et appliquée), envoi depuis
+    l'explorateur (Plus › Envoyer vers…) avec la bannière « fichier reçu » et « Ouvrir », retrait ; code faux refusé.
   - `TvE2ETest` (job `e2e-tv`, émulateur Android TV 11) : lanceur leanback et bannière, navigation à gauche,
-    double volet par défaut, focus au D-pad, transfert avec QR code. Ignoré sur téléphone.
+    double volet par défaut, focus au D-pad, transfert avec QR code, appairage d'un téléphone puis télécommande
+    (« Fichiers », D-pad, « Accueil »). Ignoré sur téléphone.
   - Rapport : artefact `tests-e2e`, pré-releases `e2e-buildN` et `e2e-tv-buildN`.
 - Les tests trouvent les éléments par leur texte et leurs descriptions d'accessibilité : changer un libellé = mettre à jour le test.
 
@@ -85,6 +95,8 @@ be.kanal.files
 │   ├── Archives.kt          ZIP (zip4j, AES-256), 7z / TAR.GZ (Commons Compress + xz), RAR 4 (junrar) : lister, extraire, créer
 │   ├── Smb.kt               SmbServer, SmbRepo (jcifs-ng, SMB 2 et 3), LanScanner (port 445 sur le /24)
 │   ├── Remote.kt            RemoteFs commun (SMB, FTP/FTPS Commons Net, SFTP MINA SSHD, WebDAV OkHttp), RemoteConn, Remotes
+│   ├── Link.kt              Kanal Link côté client : LinkApi (info, appairage), KanalLinkFs (un autre Kanal comme connexion)
+│   ├── LinkSender.kt        Envoi vers « Download/Kanal » d'un appareil appairé (fichiers, ou contenus partagés par une app)
 │   ├── Trash.kt             TrashStore : `.KanalTrash` par volume + index.json, restauration, purge à 30 jours
 │   ├── BulkRename.kt        Règles de renommage en masse, aperçu, conflits, application en deux temps
 │   ├── TextDoc.kt           Lecture / écriture de texte (encodage, BOM, fins de ligne conservés)
@@ -94,8 +106,13 @@ be.kanal.files
 │   ├── TransferService.kt   Foreground service (type specialUse) : démarre FTP et SFTP, Wi-Fi lock, wake lock
 │   ├── KanalFtp.kt          Apache FtpServer 1.2 : un compte + anonymous en lecture seule, passive ports 50000-50040
 │   ├── KanalSftp.kt         Apache MINA SSHD 2.14 : sous-système SFTP seul, VirtualFileSystemFactory sur le dossier partagé
-│   ├── KanalHttp.kt         Page web (port 8080, clé dans l'adresse) : liste, envoi, téléchargement (plages), ZIP ;
+│   ├── KanalHttp.kt         Page web (port 8080, clé dans l'adresse) : liste, envoi, téléchargement (plages), ZIP,
+│   │                        opérations à distance ; routes « /link/… » et jeton Bearer des appareils appairés ;
 │   │                        page dans `resources/kanal-web/index.html`
+│   ├── KanalLink.kt         Kanal Link côté hôte (JVM pur) : LinkIdentity, LinkRegistry (empreintes des jetons),
+│   │                        LinkPairing (code à 6 chiffres, 5 min, 5 essais), LinkHost / LinkEvents
+│   ├── LinkHub.kt           Kanal Link côté Android : identité, événements (touches, fichiers reçus + notification),
+│   │                        annonce et recherche sur le Wi-Fi (NSD « _kanal._tcp »)
 │   └── ServerState.kt       StateFlow partagé (clients connectés, activité), détection de l'IP locale
 ├── ui/
 │   ├── KanalRoot.kt         Accueil / Fichiers / Transfert (barre du bas, ou à gauche sur TV et grand écran), écrans
@@ -111,6 +128,8 @@ be.kanal.files
 │   ├── rename/              Renommage en masse
 │   ├── viewer/              Visionneuses : images (zoom, diaporama), éditeur de texte, PDF (PdfRenderer), audio/vidéo (Media3)
 │   ├── apps/                Gestionnaire d'apps
+│   ├── link/                Kanal Link : « Appairer un appareil » (code), appareil appairé (envoyer, parcourir),
+│   │                        télécommande, feuille « Envoyer vers… » ; `ShareActivity` pour « Partager › Envoyer avec Kanal »
 │   ├── transfer/            Transfert Wi-Fi (arrêté / actif) et réglages du serveur
 │   ├── components/          Composants partagés (tuiles, boutons, cartes, interrupteurs), QR code (ZXing),
 │   │                        `FocusRingIndication` (anneau d'accent au focus : TV, clavier)
@@ -160,7 +179,18 @@ Lot 2 — v0.4 :
 - [x] Page web d'envoi et de réception (port 8080, clé de 6 caractères, QR code, ZIP d'un dossier, reprise par plages)
 - [x] Android TV : lanceur leanback, bannière, navigation à gauche, double volet, anneau de focus, repli adb pour l'accès
 
+Lot 3 — v0.5 : connexion directe téléphone ↔ TV (Kanal Link)
+- [x] Même Wi-Fi : chaque Kanal dont le serveur tourne s'annonce (NSD) ; ajout possible par l'adresse
+- [x] Appairage par code à 6 chiffres affiché par l'hôte (Transfert › Appairer un appareil), jeton gardé ensuite
+- [x] Envoyer vers la TV : sélection de l'explorateur (Plus › Envoyer vers…), sélecteur de fichiers, « Partager » depuis
+      n'importe quelle app ; arrivée dans Download/Kanal, notification et bannière « Ouvrir »
+- [x] Parcourir la TV depuis le téléphone (et inversement) : l'appareil appairé est une connexion de type KANAL
+- [x] Télécommande : D-pad, OK, Retour, Accueil, Fichiers, Transfert (pilote Kanal, pas les autres apps)
+- [x] Retirer un appareil coupe son accès
+
 Lots suivants :
+- [ ] Démarrage automatique du serveur sur la TV (au lancement de Kanal ou au démarrage de la TV) pour qu'elle soit
+      toujours joignable
 - [ ] Cloud : Google Drive, OneDrive, Dropbox comme des volumes de l'explorateur (clés OAuth à créer par Mohamed)
 - [ ] Glisser-déposer depuis d'autres apps (fenêtres multiples, `dragAndDropTarget`)
 - [ ] Coffre chiffré (AES, déverrouillage biométrique)

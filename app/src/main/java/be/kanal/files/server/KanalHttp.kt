@@ -124,14 +124,15 @@ class KanalHttp(
         }
     }
 
+    /** Une ligne d'en-tête, lue en UTF-8 (certains clients envoient l'adresse sans l'encoder). */
     private fun readLine(input: InputStream): String? {
-        val sb = StringBuilder()
+        val buf = java.io.ByteArrayOutputStream(256)
         while (true) {
             val c = input.read()
-            if (c < 0) return if (sb.isEmpty()) null else sb.toString()
-            if (c == '\n'.code) return sb.toString().trimEnd('\r')
-            sb.append(c.toChar())
-            if (sb.length > 16 * 1024) throw IOException("En-tête trop long")
+            if (c < 0) return if (buf.size() == 0) null else buf.toString("UTF-8")
+            if (c == '\n'.code) return buf.toString("UTF-8").trimEnd('\r')
+            buf.write(c)
+            if (buf.size() > 16 * 1024) throw IOException("En-tête trop long")
         }
     }
 
