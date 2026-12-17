@@ -13,6 +13,12 @@ Package `be.elbejjati.filezz.app`, minSdk 26, targetSdk 35. Les écrans de réf�
 - Nom affiché : « File » à l'encre et « zz » en orange `#F26B1D` (`FilezzWordmark`), icône E inchangée (piste D du canvas).
 
 - Interface en français, tutoiement. Termes techniques gardés en anglais dans les docs (FTP, SFTP, passive mode, R8…).
+- Langues : fr (source), en, nl, tr, ru, ar (de droite à gauche), pt (Brésil), es (Espagne), it. Façon gettext : le texte
+  français du code est la clé, toujours écrit `tr("…", args)` avec `%1\$s`, `%2\$s`… (et `%%` pour « % »), pluriels par
+  `trn(n, un, plusieurs)`. Traductions dans `app/src/main/resources/i18n/<langue>.json` (ce qui manque retombe sur
+  l'anglais puis le français). Un texte ajouté ou changé = l'ajouter aux 8 fichiers JSON (`I18nTest` échoue sinon).
+  Registre : tutoiement en nl, tr, es, it ; « вы » en russe ; « você » en portugais. Choix de la langue : Réglages ›
+  Langue (`AppLanguage`, l'app redémarre). Textes système (nom, canaux de notification) dans `res/values-*/strings.xml`.
 - Icône : piste E « Duo de dossiers » (dossier bleu `#2B59FF` derrière, dossier orange `#F26B1D` devant, fond `#E7EDFF`),
   dans `res/drawable/ic_launcher_*.xml` et `FilezzGlyph` / `FilezzTile` pour l'interface.
 - Style visuel : celui du canvas (fond `#F3F4F7`, cartes blanches bordées, accent `#2B59FF`, titres Space Grotesk,
@@ -72,6 +78,8 @@ arrive avec ses tests (intégration + parcours E2E).
     `BackupRunnerTest` : vrais serveurs FTP et SFTP de Filezz : première passe, rien de nouveau, nouveau fichier, index
     relu après redémarrage, jamais d'écrasement (« (2) »), déjà présent noté sans renvoi, envoi coupé effacé puis
     renvoyé, injoignable et mot de passe refusé sans rien noter, dossiers créés en cascade, historique borné.
+  - `I18nTest` : chaque `tr("…")` du code traduit dans les 8 langues, mêmes clés partout, mêmes modèles `%N$s` et `%%`,
+    formats de date valides, retours en anglais puis en français, codes de langue, arabe de droite à gauche, pluriels.
   - `SupportTest` : identifiants des dons (ceux de la Play Console), ordre petit → grand, inconnus et doublons écartés,
     prêt / indisponible (hors Google Play, sans produit, erreur), achat annulé, erreur puis nouvel essai, en attente, merci.
 - **E2E (émulateur Android 14)** — `app/src/androidTest/`, lancés par `e2e.yml` (`./gradlew connectedDebugAndroidTest`).
@@ -259,7 +267,7 @@ Lots suivants :
       toujours joignable
 - [ ] Glisser-déposer depuis d'autres apps (fenêtres multiples, `dragAndDropTarget`)
 - [ ] Clé SSH pour le SFTP, démarrage auto sur un Wi-Fi choisi, envoi au PC par « Partager vers Filezz »
-- [ ] Traductions néerlandais, anglais et turc (passer les textes dans `strings.xml`)
+- [x] Traductions : anglais, néerlandais, turc, russe, arabe, portugais (Brésil), espagnol, italien ; choix dans les réglages
 - [ ] Widget d'accueil (espace libre, bouton serveur) et tuile de réglages rapides
 - [x] Page « Soutenir Filezz » (Réglages) : dons facultatifs par Google Play Billing, consommés aussitôt, rien à
       débloquer ; hors Google Play, la page dit que les dons ne sont pas disponibles
