@@ -6,8 +6,9 @@
 #
 # Il faut : keytool (JDK, ou celui d'Android Studio, trouvé tout seul) et GitHub CLI connecté (`gh auth login`).
 # Le script :
-#   1. crée la clé d'importation dans ~/Filezz-cle-upload/filezz-upload.p12 (ou réutilise celle qui existe),
-#      avec le mot de passe que tu tapes (il n'est écrit nulle part) ;
+#   1. réutilise la clé d'importation ~/Filezz-cle-upload/filezz-upload.p12 (et son mot-de-passe.txt) si elle existe :
+#      c'est le cas de celle remise par Claude, déjà utilisée pour le premier import — ne pas en créer une autre ;
+#      sinon crée une clé avec le mot de passe que tu tapes (il n'est écrit nulle part) ;
 #   2. enregistre les 4 secrets KANAL_* dans Momo-ELb/kanal ;
 #   3. relance le build de main, attend la fin et télécharge Filezz.aab à côté de la clé.
 # Ensuite : glisser Filezz.aab dans la Play Console (Production › brouillon 1.0.0 (10)).
@@ -44,7 +45,12 @@ mkdir -p "$DIR"
 # 1. Clé d'importation
 if [ -f "$KS" ]; then
   say "Clé existante réutilisée : $KS"
-  read -rsp "Mot de passe de la clé : " FILEZZ_PW; echo
+  # La clé déjà utilisée pour le premier import dans la Play Console : c'est elle qu'il faut garder.
+  if [ -f "$DIR/mot-de-passe.txt" ]; then
+    FILEZZ_PW="$(tr -d '\r\n' < "$DIR/mot-de-passe.txt")"
+  else
+    read -rsp "Mot de passe de la clé : " FILEZZ_PW; echo
+  fi
   export FILEZZ_PW
   "$KEYTOOL" -list -keystore "$KS" -storetype PKCS12 -storepass:env FILEZZ_PW -alias "$ALIAS" >/dev/null 2>&1 \
     || die "mot de passe refusé par la clé existante."

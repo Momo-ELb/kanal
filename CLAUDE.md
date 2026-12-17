@@ -118,6 +118,10 @@ arrive avec ses tests (intégration + parcours E2E).
     double volet par défaut, focus au D-pad, transfert avec QR code, appairage d'un téléphone puis télécommande
     (« Fichiers », D-pad, « Accueil »), Quick Share accepté avec la touche OK. Ignoré sur téléphone.
   - Rapport : artefact `tests-e2e`, pré-releases `e2e-buildN` et `e2e-tv-buildN`.
+- **Hors E2E** (ignorés sans leur argument d'instrumentation) : `StoreShotsTest` (captures de la fiche, `store-shots.yml`,
+  branche `store-shots`) et `PlayVideosTest` (vidéos des déclarations Play, `play-videos.yml`, branche `play-videos`,
+  UiAutomator pour l'installeur et le volet des notifications). `play-bundle.yml` (branche `play-bundle`) compile l'App
+  Bundle signé avec la clé de debug, à re-signer avec la clé d'importation tant que les secrets `KANAL_*` manquent.
 - Les tests trouvent les éléments par leur texte et leurs descriptions d'accessibilité : changer un libellé = mettre à jour le test.
 
 ## Architecture

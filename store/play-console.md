@@ -83,7 +83,7 @@ et accepter les exigences de qualité TV (navigation au D-pad, pas d'écran tact
 
 `versionCode` 10 / `versionName` 1.0.0. Test interne d'abord (piste « Test interne »), puis production.
 
-## État de la Play Console (17 déc. 2026)
+## État de la Play Console (18 déc. 2026)
 
 App « Filezz – Explorateur fichiers » créée sur le compte « Mohamed Lb » (id d'app 4972414640960487130), gratuite.
 
@@ -95,13 +95,25 @@ Fait :
 - Fiche par défaut fr-FR + 8 traductions (en-US, nl-NL, tr-TR, ru-RU, ar, pt-BR, es-ES, it-IT) : textes de
   `store/listings/`, icône, bannière, 6 captures téléphone et 3 captures TV par langue, bannière TV ; tous les visuels
   déclarés « créés ou modifiés avec l'IA » (choix de Mohamed).
-- Facteur de forme Android TV ajouté (captures importées) ; Production : 176 pays et régions.
-- Release de production en brouillon « 1.0.0 (10) » avec les notes de version dans les 9 langues.
+- Android TV : facteur de forme ajouté, captures importées, distribution activée (même canal que le mobile).
+- Production : 176 pays et régions ; brouillon « 1.0.0 » avec les notes de version dans les 9 langues.
+- Clé d'importation créée hors dépôt (`filezz-upload.p12`, alias `upload`, mot de passe aléatoire), remise à Mohamed.
+  L'App Bundle vient de `play-bundle.yml` puis est re-signé avec `jarsigner` (voir « Re-signer un App Bundle »).
+- Profil de paiement déjà lié au compte (compte bancaire « en attente de validation » le 18 déc. 2026).
+- Déclaration « Accès à tous les fichiers » enregistrée (gestionnaire de fichiers, sans vidéo).
+- Google Play exige `targetSdk 36` : passage à API 36 en 1.0.0 (11) ; le bundle 10 (API 35) reste inutilisé.
 
-Reste à faire :
-1. `bash store/cle-upload.sh` (clé d'importation, 4 secrets `KANAL_*`, build de `main`, téléchargement de `Filezz.aab`).
-2. Importer `Filezz.aab` dans le brouillon de production (trop lourd pour l'extension Chrome : glisser-déposer à la main).
-3. Après l'import : déclarations des autorisations sensibles (accès à tous les fichiers, visibilité des apps,
-   installation de paquets, service de premier plan `specialUse` + vidéo), acceptation des règles Android TV
-   (Paramètres avancés › Facteurs de forme › Android TV), produits `tip_small` / `tip_medium` / `tip_large`
-   (profil de paiement déjà lié au compte ; compte bancaire « en attente de validation » le 18 déc. 2026), puis envoi pour examen depuis « Vue d'ensemble de la publication ».
+Reste à faire : bundle 11 à la place du 10, déclarations QUERY_ALL_PACKAGES, REQUEST_INSTALL_PACKAGES et service de
+premier plan avec les vidéos de `play-videos.yml`, produits `tip_small` / `tip_medium` / `tip_large`, envoi pour examen.
+
+## Re-signer un App Bundle avec la clé d'importation
+
+```sh
+cp Filezz-debugsigned.aab Filezz.aab
+zip -d Filezz.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/MANIFEST.MF'
+jarsigner -keystore filezz-upload.p12 -storetype PKCS12 -sigalg SHA256withRSA -digestalg SHA-256 Filezz.aab upload
+jarsigner -verify Filezz.aab
+```
+
+Une fois les secrets `KANAL_*` en place (`bash store/cle-upload.sh`, ou à la main), `build.yml` produit directement
+`Filezz.aab` signé dans la Release de `main`.
