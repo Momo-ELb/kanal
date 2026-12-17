@@ -169,35 +169,56 @@ class StoreShotsTest {
         if (Device.isTv(ctx)) tv() else phone()
     }
 
+    private fun has(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
+    /** Onglet Fichiers, racine du stockage interne (pastille « Interne »), puis [path] dossier par dossier. */
+    private fun openFolder(vararg path: String) {
+        tap(tr("Fichiers"))
+        if (!has("Download") || !has("DCIM")) tap(tr("Interne"))
+        compose.waitForText("DCIM", timeout = 15_000)
+        path.forEach { tap(it) }
+    }
+
+    /** En cas d'échec, une capture de l'écran du moment aide à comprendre. */
+    private fun step(name: String, block: () -> Unit) = try { block() } catch (e: Throwable) { shot("err-$name", 300); throw e }
+
     private fun phone() {
         shot("1-home", 3_000)
 
-        tap(tr("Appareil photo"))
-        compose.waitForText("IMG_20260712_091230.jpg", timeout = 15_000)
-        shot("2-explorer", 3_000)
+        step("explorer") {
+            openFolder("DCIM", "Camera")
+            compose.waitForText("IMG_20260712_091230.jpg", timeout = 15_000)
+            shot("2-explorer", 3_000)
+        }
 
-        startServer()
-        shot("3-transfer")
+        step("transfer") {
+            startServer()
+            shot("3-transfer")
+        }
 
-        tap(tr("Accueil"))
-        tap(tr("Analyse"))
-        compose.waitForText(tr("Dossiers les plus lourds"), timeout = 90_000)
-        shot("4-analysis")
-        back()
+        step("analysis") {
+            tap(tr("Accueil"))
+            tap(tr("Analyse"))
+            compose.waitForText(tr("Dossiers les plus lourds"), timeout = 90_000)
+            shot("4-analysis")
+            back()
+        }
 
-        tap(tr("Connexions"))
-        compose.waitForText("Nextcloud", timeout = 15_000)
-        shot("5-connections")
-        back()
+        step("connections") {
+            tap(tr("Connexions"))
+            compose.waitForText("Nextcloud", timeout = 15_000)
+            shot("5-connections")
+            back()
+        }
 
-        TestEnv.shell("cmd uimode night yes")
-        Thread.sleep(3_000)
-        compose.waitForIdle()
-        tap(tr("Accueil"))
-        compose.waitForText(tr("Catégories"), timeout = 20_000)
-        tap(tr("Téléchargements"))
-        compose.waitForText("Video_0712.mp4", timeout = 15_000)
-        shot("6-dark", 2_500)
+        step("dark") {
+            TestEnv.shell("cmd uimode night yes")
+            Thread.sleep(3_000)
+            compose.waitForIdle()
+            openFolder("Download")
+            compose.waitForText("Video_0712.mp4", timeout = 15_000)
+            shot("6-dark", 2_500)
+        }
     }
 
     private fun tv() {
