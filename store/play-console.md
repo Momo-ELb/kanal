@@ -79,3 +79,26 @@ et accepter les exigences de qualité TV (navigation au D-pad, pas d'écran tact
 ## 6. Version
 
 `versionCode` 10 / `versionName` 1.0.0. Test interne d'abord (piste « Test interne »), puis production.
+
+## État de la Play Console (17 déc. 2026)
+
+App « Filezz – Explorateur fichiers » créée sur le compte « Mohamed Lb » (id d'app 4972414640960487130), gratuite.
+
+Fait :
+- Contenu de l'application : politique de confidentialité, annonces (non), accès (sans restriction), identifiant
+  publicitaire (non), applis gouvernementales / financières / santé (non), public cible 18+, classification
+  (PEGI 3, ESRB Everyone ; « achats numériques » = oui pour les dons), sécurité des données (aucune collecte, aucun partage).
+- Paramètres de la fiche : catégorie Outils, e-mail mohamed.elbejjati.dev@gmail.com.
+- Fiche par défaut fr-FR + 8 traductions (en-US, nl-NL, tr-TR, ru-RU, ar, pt-BR, es-ES, it-IT) : textes de
+  `store/listings/`, icône, bannière, 6 captures téléphone et 3 captures TV par langue, bannière TV ; tous les visuels
+  déclarés « créés ou modifiés avec l'IA » (choix de Mohamed).
+- Facteur de forme Android TV ajouté (captures importées) ; Production : 176 pays et régions.
+- Release de production en brouillon « 1.0.0 (10) » avec les notes de version dans les 9 langues.
+
+Reste à faire :
+1. Clé d'importation + 4 secrets `KANAL_*` (étape 1), puis relancer `build.yml` sur `main` → `Filezz.aab` dans la Release.
+2. Importer `Filezz.aab` dans le brouillon de production (trop lourd pour l'extension Chrome : glisser-déposer à la main).
+3. Après l'import : déclarations des autorisations sensibles (accès à tous les fichiers, visibilité des apps,
+   installation de paquets, service de premier plan `specialUse` + vidéo), acceptation des règles Android TV
+   (Paramètres avancés › Facteurs de forme › Android TV), produits `tip_small` / `tip_medium` / `tip_large`
+   (il faut le profil marchand Google Payments), puis envoi pour examen depuis « Vue d'ensemble de la publication ».

@@ -272,4 +272,5 @@ Lots suivants :
 - [x] Page « Soutenir Filezz » (Réglages) : dons facultatifs par Google Play Billing, consommés aussitôt, rien à
       débloquer ; hors Google Play, la page dit que les dons ne sont pas disponibles
 - [ ] Publication Google Play : clé de production, politique « Accès à tous les fichiers » (déclaration file manager),
-      déclaration du foreground service `specialUse`, fiche avec les visuels du canvas
+      déclaration du foreground service `specialUse`, fiche avec les visuels du canvas — état dans `store/play-console.md`
+      (« État de la Play Console »)
