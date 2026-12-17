@@ -181,7 +181,7 @@ class Lot32E2ETest {
         compose.onNodeWithText("Cible").performClick()
         compose.waitForText("Ce dossier est vide")
         compose.onNode(clickable("Coller ici")).performClick()
-        compose.waitUntil(20_000) { File(dir, "Cible/a.txt").exists() }
+        compose.waitUntil(20_000) { File(dir, "Cible/a.txt").length() == 16L }
         compose.waitForText("a.txt", timeout = 10_000)
         assertEquals("Bonjour de Kanal", File(dir, "Cible/a.txt").readText())
     }
@@ -204,6 +204,8 @@ class Lot32E2ETest {
         assertTrue("clé d'hôte retenue", prefs.remotes.single().hostKey.startsWith("SHA256:"))
 
         // Envoyer b.txt du téléphone dans Cible, sur le serveur SFTP.
+        back() // quitter l'écran Connexions
+        compose.waitForText("Catégories")
         openTestDir()
         copy("b.txt")
         compose.onNode(clickable("Accueil")).performClick()
@@ -337,7 +339,7 @@ class Lot32E2ETest {
         }
         compose.waitForText("« a.txt » vers « Cible »", timeout = 10_000)
         compose.onNode(dialogButton("Copier")).performClick()
-        compose.waitUntil(15_000) { File(dir, "Cible/a.txt").exists() }
+        compose.waitUntil(15_000) { File(dir, "Cible/a.txt").length() == 16L }
         assertEquals("Bonjour de Kanal", File(dir, "Cible/a.txt").readText())
         assertTrue("copier garde l'original", File(dir, "a.txt").exists())
         // Le volet droit se met à jour tout seul.
@@ -350,7 +352,7 @@ class Lot32E2ETest {
         compose.onNode(clickable("Vers l’autre volet")).performClick()
         compose.waitForText("« b.txt » vers « Cible »")
         compose.onNode(dialogButton("Déplacer")).performClick()
-        compose.waitUntil(15_000) { File(dir, "Cible/b.txt").exists() && !File(dir, "b.txt").exists() }
+        compose.waitUntil(15_000) { File(dir, "Cible/b.txt").length() == 9L && !File(dir, "b.txt").exists() }
         compose.waitUntil(10_000) { compose.onAllNodes(inPane(1, "b.txt")).fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(10_000) { compose.onAllNodes(inPane(0, "b.txt")).fetchSemanticsNodes().isEmpty() }
     }

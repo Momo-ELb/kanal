@@ -36,6 +36,12 @@ arrive avec ses tests (intégration + parcours E2E).
   - `SmbIntegrationTest` : vrai serveur Samba (`.github/scripts/samba.sh`, variable `KANAL_SMB_HOST`) : partages,
     mauvais mot de passe, serveur injoignable, envoi / réception d'un dossier aux noms accentués, renommer, copier,
     déplacer, supprimer sur le serveur. Ignoré si la variable n'est pas définie.
+  - `Lot32Test` (phase 3, lot 2) — `RemoteFsTest` : le même parcours (lister, envoyer un dossier aux noms accentués,
+    doublon « (2) », télécharger, renommer, copier, déplacer, créer, supprimer) contre le vrai serveur FTP de Kanal,
+    le vrai serveur SFTP de Kanal (clé d'hôte retenue, clé changée refusée) et un vrai WebDAV (rclone en CI,
+    variable `KANAL_DAV_URL`, ignoré sinon) ; mauvais mot de passe, serveur injoignable.
+    `KanalHttpTest` : sans clé rien n'est accessible, page + cookie, liste, envoi (accents, sans écraser),
+    téléchargement entier et par plage, dossier en ZIP, nouveau dossier, impossible de sortir du dossier partagé.
   - `Lot31Test` (phase 3, lot 1) — `TrashTest` : mettre à la corbeille, index qui survit au redémarrage, restaurer
     (dossier recréé, sans écraser), supprimer définitivement, vider, purge à 30 jours, une corbeille par volume,
     le nettoyage n'y touche pas. `BulkRenameTest` : jetons {nom} {n} {date} {heure} {dossier}, remplacer, conflits
@@ -56,7 +62,13 @@ arrive avec ses tests (intégration + parcours E2E).
   - `Lot31E2ETest` : corbeille (mettre puis restaurer, supprimer définitivement, vider), renommage en masse,
     épingler un dossier sur l'accueil, éditeur de texte (modifier, enregistrer), images (balayer), PDF, audio,
     extraire l'APK de Kanal depuis le gestionnaire d'apps.
-  - Rapport : artefact `tests-e2e` et pré-release `e2e-buildN`.
+  - `Lot32E2ETest` : connexion FTP (rapatrier un fichier) et SFTP (envoyer, clé retenue, mauvais mot de passe)
+    vers le serveur Kanal du téléphone, WebDAV vers rclone en `10.0.2.2:8081` (argument `davHost`),
+    onglets (ouvrir, basculer, fermer), double volet (glisser-déposer puis « Vers l'autre volet »),
+    page web (QR code, envoi et téléchargement par HTTP, activité à l'écran).
+  - `TvE2ETest` (job `e2e-tv`, émulateur Android TV 11) : lanceur leanback et bannière, navigation à gauche,
+    double volet par défaut, focus au D-pad, transfert avec QR code. Ignoré sur téléphone.
+  - Rapport : artefact `tests-e2e`, pré-releases `e2e-buildN` et `e2e-tv-buildN`.
 - Les tests trouvent les éléments par leur texte et leurs descriptions d'accessibilité : changer un libellé = mettre à jour le test.
 
 ## Architecture
@@ -72,6 +84,7 @@ be.kanal.files
 │   ├── Tools.kt             Analyzer (espace par type et par dossier), Duplicates, Junk (fichiers inutiles)
 │   ├── Archives.kt          ZIP (zip4j, AES-256), 7z / TAR.GZ (Commons Compress + xz), RAR 4 (junrar) : lister, extraire, créer
 │   ├── Smb.kt               SmbServer, SmbRepo (jcifs-ng, SMB 2 et 3), LanScanner (port 445 sur le /24)
+│   ├── Remote.kt            RemoteFs commun (SMB, FTP/FTPS Commons Net, SFTP MINA SSHD, WebDAV OkHttp), RemoteConn, Remotes
 │   ├── Trash.kt             TrashStore : `.KanalTrash` par volume + index.json, restauration, purge à 30 jours
 │   ├── BulkRename.kt        Règles de renommage en masse, aperçu, conflits, application en deux temps
 │   ├── TextDoc.kt           Lecture / écriture de texte (encodage, BOM, fins de ligne conservés)
@@ -81,20 +94,26 @@ be.kanal.files
 │   ├── TransferService.kt   Foreground service (type specialUse) : démarre FTP et SFTP, Wi-Fi lock, wake lock
 │   ├── KanalFtp.kt          Apache FtpServer 1.2 : un compte + anonymous en lecture seule, passive ports 50000-50040
 │   ├── KanalSftp.kt         Apache MINA SSHD 2.14 : sous-système SFTP seul, VirtualFileSystemFactory sur le dossier partagé
+│   ├── KanalHttp.kt         Page web (port 8080, clé dans l'adresse) : liste, envoi, téléchargement (plages), ZIP ;
+│   │                        page dans `resources/kanal-web/index.html`
 │   └── ServerState.kt       StateFlow partagé (clients connectés, activité), détection de l'IP locale
 ├── ui/
-│   ├── KanalRoot.kt         Onglets Accueil / Fichiers / Transfert, écrans plein écran (Overlay), écran d'autorisation
+│   ├── KanalRoot.kt         Accueil / Fichiers / Transfert (barre du bas, ou à gauche sur TV et grand écran), écrans
+│   │                        plein écran (Overlay), écran d'autorisation (commande adb si la TV n'a pas l'écran)
 │   ├── home/                Accueil : stockage, outils, catégories, accès rapide, réglages
-│   ├── explorer/            Explorateur : sources Folder / Cat / Archive / Smb, liste/grille, fil d'Ariane, tri, recherche,
-│   │                        sélection, presse-papiers (copier, extraire, envoyer, rapatrier), compresser, mot de passe
+│   ├── explorer/            Explorateur : sources Folder / Cat / Archive / Remote, liste/grille, fil d'Ariane, tri, recherche,
+│   │                        sélection, presse-papiers commun `KClipboard`, `FilesBus` (les autres onglets se relisent),
+│   │                        compresser, mot de passe. `Workspace.kt` : onglets et volets (`WorkspaceViewModel`, un
+│   │                        `ExplorerViewModel` par onglet), glisser-déposer entre volets (`DragDrop`), dialogue Copier/Déplacer
 │   ├── tools/               Analyse (anneau), Doublons, Nettoyage
-│   ├── network/             Réseau local : serveurs SMB, appareils trouvés, formulaire d'ajout
+│   ├── network/             Connexions : SMB, FTP, SFTP, WebDAV, appareils trouvés, formulaire d'ajout (type, port, dossier de départ)
 │   ├── trash/               Corbeille
 │   ├── rename/              Renommage en masse
 │   ├── viewer/              Visionneuses : images (zoom, diaporama), éditeur de texte, PDF (PdfRenderer), audio/vidéo (Media3)
 │   ├── apps/                Gestionnaire d'apps
 │   ├── transfer/            Transfert Wi-Fi (arrêté / actif) et réglages du serveur
-│   ├── components/          Composants partagés (tuiles, boutons, cartes, interrupteurs)
+│   ├── components/          Composants partagés (tuiles, boutons, cartes, interrupteurs), QR code (ZXing),
+│   │                        `FocusRingIndication` (anneau d'accent au focus : TV, clavier)
 │   └── theme/               Couleurs, typo, icônes
 ├── util/Util.kt             Formats français (tailles, dates), intents (ouvrir, partager), autorisations
 └── util/Media.kt            DeviceTrash, MediaScan (prévenir la galerie), TakenDates (EXIF / métadonnées vidéo)
@@ -133,11 +152,17 @@ Lot 1 — v0.3 :
 - [x] Gestionnaire d'apps : extraire l'APK (ou .apks) d'une app installée, partager, infos, désinstaller
 - [x] Renommage en masse (motifs, numérotation, dates EXIF), utile pour les photos de chantier
 
+Lot 2 — v0.4 :
+- [x] Onglets (menu « Nouvel onglet », barre d'onglets dès deux onglets) et double volet (automatique sur tablette,
+      paysage et TV ; réglable), glisser-déposer entre volets, « Vers l'autre volet », presse-papiers commun
+- [x] Connexions FTP (FTPS explicite), SFTP (clé d'hôte retenue puis vérifiée) et WebDAV (Nextcloud, HTTPS)
+      enregistrées, à côté des partages SMB ; copie d'un serveur à un autre via un dossier temporaire
+- [x] Page web d'envoi et de réception (port 8080, clé de 6 caractères, QR code, ZIP d'un dossier, reprise par plages)
+- [x] Android TV : lanceur leanback, bannière, navigation à gauche, double volet, anneau de focus, repli adb pour l'accès
+
 Lots suivants :
-- [ ] Cloud : Google Drive, OneDrive, Dropbox, WebDAV (Nextcloud) comme des volumes de l'explorateur
-- [ ] Double volet (tablette, paysage, ou deux fenêtres) avec glisser-déposer entre les volets, onglets
-- [ ] Client FTP / SFTP vers d'autres serveurs (NAS, VPS), connexions enregistrées
-- [ ] Serveur HTTP : page web pour envoyer et recevoir depuis n'importe quel navigateur, avec QR code
+- [ ] Cloud : Google Drive, OneDrive, Dropbox comme des volumes de l'explorateur (clés OAuth à créer par Mohamed)
+- [ ] Glisser-déposer depuis d'autres apps (fenêtres multiples, `dragAndDropTarget`)
 - [ ] Coffre chiffré (AES, déverrouillage biométrique)
 - [ ] Clé SSH pour le SFTP, démarrage auto sur un Wi-Fi choisi, envoi au PC par « Partager vers Kanal »
 - [ ] Traductions néerlandais, anglais et turc (passer les textes dans `strings.xml`)

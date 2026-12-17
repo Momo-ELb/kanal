@@ -7,6 +7,8 @@ Depuis la 0.2 : analyse du stockage, doublons, nettoyage, archives (ZIP, 7z, TAR
 et partages **SMB** du réseau local (PC Windows, Mac, NAS).
 Depuis la 0.3 : corbeille (30 jours), renommage en masse, favoris sur l'accueil, visionneuses intégrées
 (photos, texte avec éditeur, PDF, audio et vidéo) et gestionnaire d'apps (extraire un APK).
+Depuis la 0.4 : onglets et double volet avec glisser-déposer, connexions **FTP / SFTP / WebDAV** (NAS, VPS, Nextcloud),
+page web d'envoi avec QR code (n'importe quel navigateur) et version **Android TV**.
 
 - Écrans de référence (Claude Design) : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 - Feuille de route des phases 2 et 3 : `CLAUDE.md`
@@ -30,13 +32,35 @@ Les deux sont signées avec la même clé : une nouvelle version s'installe par-
 
 Le PC et le téléphone doivent être sur le même réseau Wi-Fi (ou le PC connecté au point d'accès du téléphone).
 
-## Ouvrir un partage SMB (PC, NAS)
+## Envoyer depuis un navigateur (page web + QR code)
 
-1. Accueil › **Réseau** : Kanal cherche les appareils qui partagent des dossiers sur le Wi-Fi.
-2. **Ajouter** sur l'appareil trouvé (ou **Ajouter un serveur à la main** avec son adresse IP),
-   puis l'utilisateur et le mot de passe du PC ou du NAS. **Tester**, puis **Enregistrer**.
-3. Touche le serveur pour parcourir ses partages. Copier, puis **Coller ici** dans un partage ou dans un dossier
-   du téléphone : les fichiers passent dans les deux sens.
+Avec le serveur démarré, la carte **Page web** de l'onglet Transfert affiche un QR code et une adresse
+(ex. `192.168.1.42:8080/?k=7Q4M2X`). Scanne-le avec un autre téléphone ou ouvre l'adresse sur le PC :
+la page liste le dossier partagé, permet de télécharger (un fichier ou un dossier en ZIP) et d'envoyer des fichiers
+par glisser-déposer. La clé de six caractères change à chaque démarrage ; sans elle, rien n'est accessible.
+
+## Connexions : SMB, FTP, SFTP, WebDAV
+
+1. Accueil › **Connexions** : Kanal cherche aussi les appareils qui partagent des dossiers (SMB) sur le Wi-Fi.
+2. **Ajouter une connexion**, choisis le type (SMB, FTP, SFTP ou WebDAV), l'adresse, l'utilisateur, le mot de passe
+   et, si besoin, le dossier de départ. **Tester**, puis **Enregistrer**.
+   - SFTP : la clé du serveur est retenue à la première connexion ; si elle change, Kanal refuse de se connecter.
+   - Nextcloud : adresse `https://ton-cloud/remote.php/dav/files/ton-identifiant`, avec un mot de passe d'application.
+3. Touche la connexion pour la parcourir. Copier, puis **Coller ici** : les fichiers passent dans les deux sens,
+   et même d'un serveur à un autre.
+
+## Onglets et double volet
+
+Menu **⋮ › Nouvel onglet** pour garder plusieurs dossiers ouverts. Sur tablette, en paysage et sur TV,
+les deux volets s'affichent côte à côte (réglable sur l'accueil : **Réglages › Double volet**) : appui long sur
+un fichier puis glisser vers l'autre volet, ou **Plus › Vers l'autre volet**, puis **Copier** ou **Déplacer**.
+
+## Android TV
+
+Le même APK s'installe sur Android TV / Google TV (il apparaît dans le lanceur TV) : navigation à gauche,
+double volet, déplacement à la télécommande. Pour envoyer des fichiers sur la TV, démarre le serveur
+et scanne le QR code avec ton téléphone. Si la TV n'a pas d'écran « Accès à tous les fichiers », Kanal affiche
+la commande `adb` à taper depuis un PC.
 
 ## Compiler en local
 
@@ -49,5 +73,6 @@ Android Studio Ladybug ou plus récent, JDK 17 :
 ## Bibliothèques
 
 Jetpack Compose, Coil 3, Apache FtpServer 1.2, Apache MINA SSHD 2.14, BouncyCastle,
-zip4j, Apache Commons Compress + XZ for Java, junrar, jcifs-ng, AndroidX Media3, ExifInterface.
+zip4j, Apache Commons Compress + XZ for Java, junrar, jcifs-ng, Apache Commons Net, OkHttp, ZXing,
+AndroidX Media3, ExifInterface.
 Polices Inter, Space Grotesk et JetBrains Mono (licence SIL OFL, voir `licenses/`).

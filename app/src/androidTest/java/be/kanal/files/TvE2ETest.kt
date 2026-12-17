@@ -2,6 +2,7 @@ package be.kanal.files
 
 import android.view.KeyEvent
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -90,7 +91,8 @@ class TvE2ETest {
             compose.onAllNodes(hasTestTag("pane-0")).fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodes(hasTestTag("pane-1")).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithContentDescription("Nouvel onglet", useUnmergedTree = true).assertExists()
+        // Une barre d'onglets par volet, chacune avec son « + ».
+        assertTrue(compose.onAllNodes(hasContentDescription("Nouvel onglet")).fetchSemanticsNodes().size == 2)
     }
 
     @Test fun deplacementAuDpad() {
@@ -112,7 +114,10 @@ class TvE2ETest {
         compose.onNode(hasText("Transfert") and hasClickAction()).performClick()
         compose.waitForText("Serveur arrêté")
         compose.onNode(hasText("Démarrer le serveur") and hasClickAction()).performClick()
-        compose.waitUntil(30_000) { ServerState.ui.value.running && ServerState.ui.value.httpKey != null }
+        // Émulateur TV 32 bits, lent : la première clé d'hôte SFTP peut prendre du temps à générer.
+        runCatching { compose.waitUntil(120_000) { ServerState.ui.value.let { it.running && it.httpKey != null || it.error != null && !it.starting } } }
+        val st = ServerState.ui.value
+        assertTrue("serveur : $st", st.running && st.httpKey != null)
         compose.waitForText("Page web")
         compose.onNodeWithContentDescription("QR code de la page web").assertExists()
     }

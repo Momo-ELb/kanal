@@ -210,6 +210,8 @@ class Lot31E2ETest {
         compose.waitForText("Modifié", substring = true)
         compose.onNode(clickable("Enregistrer")).performClick()
         compose.waitUntil(5_000) { File(dir, "a.txt").readText().let { it.contains("Note : ") && it.contains("Bonjour de Kanal") } }
+        // L'éditeur ne se croit « enregistré » qu'après le retour de l'écriture : sinon Retour demande confirmation.
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Modifié", substring = true)).fetchSemanticsNodes().isEmpty() }
         back()
         compose.waitForText("b.txt")
     }
