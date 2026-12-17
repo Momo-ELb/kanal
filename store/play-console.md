@@ -22,7 +22,7 @@ Textes prêts dans `store/listings/<langue>/` : `title.txt` (≤ 30), `short_des
 `full_description.txt` (≤ 4000). Langue par défaut : fr-FR ; traductions : en-US, nl-NL, tr-TR, ru-RU, ar, pt-BR,
 es-ES, it-IT. Catégorie : Outils. Adresse e-mail : mohamed.elbejjati.dev@gmail.com.
 
-Visuels (release `store-art`) : icône 512 × 512, bannière 1024 × 500 par langue, 6 captures téléphone 1080 × 1920 par
+Visuels (archive `Filezz-Google-Play-1.0.zip`, à refaire avec le workflow « Captures Google Play ») : icône 512 × 512, bannière 1024 × 500 par langue, 6 captures téléphone 1080 × 1920 par
 langue, 3 captures TV 1920 × 1080 par langue, bannière TV 1280 × 720.
 
 Politique de confidentialité (page publique, 9 langues) : https://claude.ai/artifact/QnxWt4vtfvxo9NhtzqdpW2
