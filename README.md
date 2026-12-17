@@ -16,9 +16,14 @@ Depuis la 0.8 : l'app s'appelle **Filezz** (anciennement Kanal) : c'est une nouv
 à installer à côté de Kanal puis désinstaller Kanal ; la corbeille et le coffre sont repris automatiquement.
 Depuis la 0.7 : **coffre chiffré** (mot de passe ou empreinte) et **sauvegarde automatique** des photos vers un NAS,
 un PC ou un autre appareil Filezz, dès qu'il répond.
+Depuis la 1.0 : **9 langues** (français, anglais, néerlandais, turc, russe, arabe, portugais du Brésil, espagnol,
+italien ; Réglages › Langue), page **Soutenir Filezz** (dons facultatifs par Google Play) et préparation de la fiche
+Google Play (`store/` : textes en 9 langues, déclarations, captures).
 
 - Écrans de référence (Claude Design) : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 - Feuille de route des phases 2 et 3 : `CLAUDE.md`
+- Politique de confidentialité : https://claude.ai/artifact/QnxWt4vtfvxo9NhtzqdpW2
+- Mise en production Google Play : `store/play-console.md`
 
 ## Installer l'APK
 
