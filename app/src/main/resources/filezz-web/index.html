@@ -89,25 +89,25 @@ body.dragging .drop span, body.dragging .drop svg { color: #fff; }
 <body>
 <header>
   <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#E7EDFF"/><path d="M9 15.5a3 3 0 0 1 3-3h7l3 3h12a3 3 0 0 1 3 3V30a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3z" fill="#2B59FF"/><path d="M15 21.5a3 3 0 0 1 3-3h6l3 3h9a3 3 0 0 1 3 3V35a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3z" fill="#F26B1D" stroke="#E7EDFF" stroke-width="2"/><path d="M24 32.5v-6m0 0-2.4 2.4M24 26.5l2.4 2.4M31 26.5v6m0 0-2.4-2.4M31 32.5l2.4-2.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
-  <div class="title"><b>Filezz</b><span id="device">Connexion…</span></div>
+  <div class="title"><b>Filezz</b><span id="device" data-t>Connexion…</span></div>
   <div class="spacer"></div>
-  <a class="btn hide-sm" id="zip" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Dossier en ZIP</a>
-  <button class="btn" id="mkdir" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nouveau dossier</button>
-  <button class="btn primary" id="pick" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V9m0 0-4 4m4-4 4 4M5 5h14"/></svg>Envoyer des fichiers</button>
+  <a class="btn hide-sm" id="zip" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg><span data-t>Dossier en ZIP</span></a>
+  <button class="btn" id="mkdir" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span data-t>Nouveau dossier</span></button>
+  <button class="btn primary" id="pick" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V9m0 0-4 4m4-4 4 4M5 5h14"/></svg><span data-t>Envoyer des fichiers</span></button>
   <input id="files" type="file" multiple hidden>
 </header>
 <main>
   <section>
-    <nav class="crumbs" id="crumbs" aria-label="Emplacement"></nav>
-    <div class="card"><table aria-label="Fichiers"><thead><tr><th>Nom</th><th class="num">Taille</th><th class="date">Modifié</th><th></th></tr></thead><tbody id="list"></tbody></table><div class="empty" id="empty" hidden>Ce dossier est vide</div></div>
+    <nav class="crumbs" id="crumbs" aria-label="Emplacement" data-ta></nav>
+    <div class="card"><table aria-label="Fichiers" data-ta><thead><tr><th data-t>Nom</th><th class="num" data-t>Taille</th><th class="date" data-t>Modifié</th><th></th></tr></thead><tbody id="list"></tbody></table><div class="empty" id="empty" hidden>Ce dossier est vide</div></div>
   </section>
   <aside>
-    <div class="drop" id="drop" role="button" tabindex="0" aria-label="Choisir des fichiers à envoyer">
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="Choisir des fichiers à envoyer" data-ta>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V9m0 0-4 4m4-4 4 4M5 5h14"/></svg>
-      <b>Dépose tes fichiers ici</b><span id="dest">Ils arrivent dans le dossier ouvert</span>
+      <b data-t>Dépose tes fichiers ici</b><span id="dest" data-t>Ils arrivent dans le dossier ouvert</span>
     </div>
     <div class="card queue" id="queue" hidden></div>
-    <p class="note">La page ne marche que sur ce Wi-Fi, et seulement avec la clé de l’adresse. Arrête le serveur dans Filezz pour la fermer.</p>
+    <p class="note" data-t>La page ne marche que sur ce Wi-Fi, et seulement avec la clé de l’adresse. Arrête le serveur dans Filezz pour la fermer.</p>
   </aside>
 </main>
 <div class="toast" id="toast"></div>
@@ -117,6 +117,19 @@ body.dragging .drop span, body.dragging .drop svg { color: #fff; }
   var key = new URLSearchParams(location.search).get("k") || "";
   var path = decodeURIComponent((location.hash || "").replace(/^#\/?/, ""));
   var $ = function (id) { return document.getElementById(id); };
+  // --- Langue : celle du navigateur (la page s'ouvre sur un PC), français par défaut --------------
+  var L = {"en":{"Connexion…":"Connecting…","Dossier en ZIP":"Folder as ZIP","Nouveau dossier":"New folder","Envoyer des fichiers":"Send files","Nom":"Name","Taille":"Size","Modifié":"Modified","Ce dossier est vide":"This folder is empty","Choisir des fichiers à envoyer":"Choose files to send","Dépose tes fichiers ici":"Drop your files here","Ils arrivent dans le dossier ouvert":"They arrive in the open folder","La page ne marche que sur ce Wi-Fi, et seulement avec la clé de l’adresse. Arrête le serveur dans Filezz pour la fermer.":"This page only works on this Wi-Fi, and only with the key in the address. Stop the server in Filezz to close it.","Emplacement":"Location","Fichiers":"Files","Erreur : ":"Error: ","Ils arrivent dans « {0} » sur l’appareil":"They arrive in “{0}” on the device","Dossier partagé":"Shared folder","{0} élément":"{0} item","{0} éléments":"{0} items","Télécharger en ZIP":"Download as ZIP","En attente":"Waiting","Envoyé sous « {0} »":"Saved as “{0}”","Envoyé":"Sent","Erreur {0}":"Error {0}","Connexion perdue":"Connection lost","Nom du nouveau dossier":"Name of the new folder","Dossier « {0} » créé":"Folder “{0}” created","{0} libres":"{0} free","o":"B","Ko":"KB","Mo":"MB","Go":"GB","To":"TB","Télécharger":"Download"},"nl":{"Connexion…":"Verbinden…","Dossier en ZIP":"Map als ZIP","Nouveau dossier":"Nieuwe map","Envoyer des fichiers":"Bestanden verzenden","Nom":"Naam","Taille":"Grootte","Modifié":"Gewijzigd","Ce dossier est vide":"Deze map is leeg","Choisir des fichiers à envoyer":"Kies bestanden om te verzenden","Dépose tes fichiers ici":"Zet je bestanden hier neer","Ils arrivent dans le dossier ouvert":"Ze komen in de geopende map","La page ne marche que sur ce Wi-Fi, et seulement avec la clé de l’adresse. Arrête le serveur dans Filezz pour la fermer.":"Deze pagina werkt alleen op deze wifi en alleen met de sleutel in het adres. Stop de server in Filezz om haar te sluiten.","Emplacement":"Locatie","Fichiers":"Bestanden","Erreur : ":"Fout: ","Ils arrivent dans « {0} » sur l’appareil":"Ze komen in “{0}” op het apparaat","Dossier partagé":"Gedeelde map","{0} élément":"{0} item","{0} éléments":"{0} items","Télécharger en ZIP":"Downloaden als ZIP","En attente":"In afwachting","Envoyé sous « {0} »":"Opgeslagen als “{0}”","Envoyé":"Verzonden","Erreur {0}":"Fout {0}","Connexion perdue":"Verbinding verbroken","Nom du nouveau dossier":"Naam van de nieuwe map","Dossier « {0} » créé":"Map “{0}” gemaakt","{0} libres":"{0} vrij","o":"B","Ko":"KB","Mo":"MB","Go":"GB","To":"TB","Télécharger":"Downloaden"},"tr":{"Connexion…":"Bağlanılıyor…","Dossier en ZIP":"Klasörü ZIP olarak","Nouveau dossier":"Yeni klasör","Envoyer des fichiers":"Dosya gönder","Nom":"Ad","Taille":"Boyut","Modifié":"Değiştirilme","Ce dossier est vide":"Bu klasör boş","Choisir des fichiers à envoyer":"Gönderilecek dosyaları seç","Dépose tes fichiers ici":"Dosyalarını buraya bırak","Ils arrivent dans le dossier ouvert":"Açık klasöre gelirler","La page ne marche que sur ce Wi-Fi, et seulement avec la clé de l’adresse. Arrête le serveur dans Filezz pour la fermer.":"Bu sayfa yalnızca bu Wi-Fi’da ve yalnızca adresteki anahtarla çalışır. Kapatmak için Filezz’de sunucuyu durdur.","Emplacement":"Konum","Fichiers":"Dosyalar","Erreur : ":"Hata: ","Ils arrivent dans « {0} » sur l’appareil":"Cihazda “{0}” içine gelirler","Dossier partagé":"Paylaşılan klasör","{0} élément":"{0} öğe","{0} éléments":"{0} öğe","Télécharger en ZIP":"ZIP olarak indir","En attente":"Bekliyor","Envoyé sous « {0} »":"“{0}” olarak kaydedildi","Envoyé":"Gönderildi","Erreur {0}":"Hata {0}","Connexion perdue":"Bağlantı kesildi","Nom du nouveau dossier":"Yeni klasörün adı","Dossier « {0} » créé":"“{0}” klasörü oluşturuldu","{0} libres":"{0} boş","o":"B","Ko":"KB","Mo":"MB","Go":"GB","To":"TB","Télécharger":"İndir"},"ru":{"Connexion…":"Подключение…","Dossier en ZIP":"Папка в ZIP","Nouveau dossier":"Новая папка","Envoyer des fichiers":"Отправить файлы","Nom":"Имя","Taille":"Размер","Modifié":"Изменён","Ce dossier est vide":"Эта папка пуста","Choisir des fichiers à envoyer":"Выберите файлы для отправки","Dépose tes fichiers ici":"Перетащите файлы сюда","Ils arrivent dans le dossier ouvert":"Они попадут в открытую папку","La page ne marche que sur ce Wi-Fi, et seulement avec la clé de l’adresse. Arrête le serveur dans Filezz pour la fermer.":"Страница работает только в этой сети Wi-Fi и только с ключом из адреса. Остановите сервер в Filezz, чтобы закрыть её.","Emplacement":"Расположение","Fichiers":"Файлы","Erreur : ":"Ошибка: ","Ils arrivent dans « {0} » sur l’appareil":"Они попадут в «{0}» на устройстве","Dossier partagé":"Общая папка","{0} élément":"{0} элемент","{0} éléments":"Элементов: {0}","Télécharger en ZIP":"Скачать в ZIP","En attente":"Ожидание","Envoyé sous « {0} »":"Сохранено как «{0}»","Envoyé":"Отправлено","Erreur {0}":"Ошибка {0}","Connexion perdue":"Соединение потеряно","Nom du nouveau dossier":"Имя новой папки","Dossier « {0} » créé":"Папка «{0}» создана","{0} libres":"Свободно {0}","o":"Б","Ko":"КБ","Mo":"МБ","Go":"ГБ","To":"ТБ","Télécharger":"Скачать"},"ar":{"Connexion…":"جارٍ الاتصال…","Dossier en ZIP":"المجلد بصيغة ZIP","Nouveau dossier":"مجلد جديد","Envoyer des fichiers":"إرسال ملفات","Nom":"الاسم","Taille":"الحجم","Modifié":"آخر تعديل","Ce dossier est vide":"هذا المجلد فارغ","Choisir des fichiers à envoyer":"اختر ملفات لإرسالها","Dépose tes fichiers ici":"أفلت ملفاتك هنا","Ils arrivent dans le dossier ouvert":"تصل إلى المجلد المفتوح","La page ne marche que sur ce Wi-Fi, et seulement avec la clé de l’adresse. Arrête le serveur dans Filezz pour la fermer.":"لا تعمل هذه الصفحة إلا على شبكة Wi-Fi هذه ومع المفتاح الموجود في العنوان. أوقف الخادم في Filezz لإغلاقها.","Emplacement":"الموقع","Fichiers":"الملفات","Erreur : ":"خطأ: ","Ils arrivent dans « {0} » sur l’appareil":"تصل إلى «{0}» على الجهاز","Dossier partagé":"المجلد المشترك","{0} élément":"{0} عنصر","{0} éléments":"{0} عناصر","Télécharger en ZIP":"تنزيل بصيغة ZIP","En attente":"قيد الانتظار","Envoyé sous « {0} »":"حُفظ باسم «{0}»","Envoyé":"تم الإرسال","Erreur {0}":"خطأ {0}","Connexion perdue":"انقطع الاتصال","Nom du nouveau dossier":"اسم المجلد الجديد","Dossier « {0} » créé":"تم إنشاء المجلد «{0}»","{0} libres":"{0} متاح","o":"بايت","Ko":"ك.ب","Mo":"م.ب","Go":"غ.ب","To":"ت.ب","Télécharger":"تنزيل"},"pt":{"Connexion…":"Conectando…","Dossier en ZIP":"Pasta em ZIP","Nouveau dossier":"Nova pasta","Envoyer des fichiers":"Enviar arquivos","Nom":"Nome","Taille":"Tamanho","Modifié":"Modificado","Ce dossier est vide":"Esta pasta está vazia","Choisir des fichiers à envoyer":"Escolher arquivos para enviar","Dépose tes fichiers ici":"Solte seus arquivos aqui","Ils arrivent dans le dossier ouvert":"Eles chegam na pasta aberta","La page ne marche que sur ce Wi-Fi, et seulement avec la clé de l’adresse. Arrête le serveur dans Filezz pour la fermer.":"Esta página só funciona neste Wi-Fi e só com a chave do endereço. Pare o servidor no Filezz para fechá-la.","Emplacement":"Local","Fichiers":"Arquivos","Erreur : ":"Erro: ","Ils arrivent dans « {0} » sur l’appareil":"Eles chegam em “{0}” no dispositivo","Dossier partagé":"Pasta compartilhada","{0} élément":"{0} item","{0} éléments":"{0} itens","Télécharger en ZIP":"Baixar em ZIP","En attente":"Aguardando","Envoyé sous « {0} »":"Salvo como “{0}”","Envoyé":"Enviado","Erreur {0}":"Erro {0}","Connexion perdue":"Conexão perdida","Nom du nouveau dossier":"Nome da nova pasta","Dossier « {0} » créé":"Pasta “{0}” criada","{0} libres":"{0} livres","o":"B","Ko":"KB","Mo":"MB","Go":"GB","To":"TB","Télécharger":"Baixar"},"es":{"Connexion…":"Conectando…","Dossier en ZIP":"Carpeta en ZIP","Nouveau dossier":"Nueva carpeta","Envoyer des fichiers":"Enviar archivos","Nom":"Nombre","Taille":"Tamaño","Modifié":"Modificado","Ce dossier est vide":"Esta carpeta está vacía","Choisir des fichiers à envoyer":"Elegir archivos para enviar","Dépose tes fichiers ici":"Suelta tus archivos aquí","Ils arrivent dans le dossier ouvert":"Llegan a la carpeta abierta","La page ne marche que sur ce Wi-Fi, et seulement avec la clé de l’adresse. Arrête le serveur dans Filezz pour la fermer.":"Esta página solo funciona en esta wifi y solo con la clave de la dirección. Detén el servidor en Filezz para cerrarla.","Emplacement":"Ubicación","Fichiers":"Archivos","Erreur : ":"Error: ","Ils arrivent dans « {0} » sur l’appareil":"Llegan a «{0}» en el dispositivo","Dossier partagé":"Carpeta compartida","{0} élément":"{0} elemento","{0} éléments":"{0} elementos","Télécharger en ZIP":"Descargar en ZIP","En attente":"En espera","Envoyé sous « {0} »":"Guardado como «{0}»","Envoyé":"Enviado","Erreur {0}":"Error {0}","Connexion perdue":"Conexión perdida","Nom du nouveau dossier":"Nombre de la nueva carpeta","Dossier « {0} » créé":"Carpeta «{0}» creada","{0} libres":"{0} libres","o":"B","Ko":"KB","Mo":"MB","Go":"GB","To":"TB","Télécharger":"Descargar"},"it":{"Connexion…":"Connessione…","Dossier en ZIP":"Cartella in ZIP","Nouveau dossier":"Nuova cartella","Envoyer des fichiers":"Invia file","Nom":"Nome","Taille":"Dimensione","Modifié":"Modificato","Ce dossier est vide":"Questa cartella è vuota","Choisir des fichiers à envoyer":"Scegli i file da inviare","Dépose tes fichiers ici":"Rilascia qui i tuoi file","Ils arrivent dans le dossier ouvert":"Arrivano nella cartella aperta","La page ne marche que sur ce Wi-Fi, et seulement avec la clé de l’adresse. Arrête le serveur dans Filezz pour la fermer.":"Questa pagina funziona solo su questo Wi-Fi e solo con la chiave dell’indirizzo. Arresta il server in Filezz per chiuderla.","Emplacement":"Posizione","Fichiers":"File","Erreur : ":"Errore: ","Ils arrivent dans « {0} » sur l’appareil":"Arrivano in «{0}» sul dispositivo","Dossier partagé":"Cartella condivisa","{0} élément":"{0} elemento","{0} éléments":"{0} elementi","Télécharger en ZIP":"Scarica in ZIP","En attente":"In attesa","Envoyé sous « {0} »":"Salvato come «{0}»","Envoyé":"Inviato","Erreur {0}":"Errore {0}","Connexion perdue":"Connessione persa","Nom du nouveau dossier":"Nome della nuova cartella","Dossier « {0} » créé":"Cartella «{0}» creata","{0} libres":"{0} liberi","o":"B","Ko":"KB","Mo":"MB","Go":"GB","To":"TB","Télécharger":"Scarica"}};
+  var LANG = (navigator.languages || [navigator.language || "fr"]).map(function (x) { return String(x).slice(0, 2).toLowerCase(); })
+    .filter(function (x) { return x === "fr" || L[x]; })[0] || "en";
+  var LOCALE = { fr: "fr-BE", pt: "pt-BR", es: "es-ES" }[LANG] || LANG, DEC = (1.5).toLocaleString(LOCALE).charAt(1);
+  function T(s) {
+    var t = (L[LANG] && L[LANG][s]) || s, a = arguments;
+    return t.replace(/\{(\d)\}/g, function (m, n) { return a[+n + 1]; });
+  }
+  document.documentElement.lang = LANG;
+  if (LANG === "ar") document.documentElement.dir = "rtl";
+  Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (e) { e.textContent = T(e.textContent); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ta]"), function (e) { e.setAttribute("aria-label", T(e.getAttribute("aria-label"))); });
   var ICON = {
     dir: ['#E7EDFF', '#2B59FF', '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z" fill="currentColor"/>'],
     img: ['#E7EDFF', '#2B59FF', '<path d="M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 16l5-5 4 4 2-2 5 5" fill="none" stroke="currentColor" stroke-width="1.8"/>'],
@@ -140,14 +153,14 @@ body.dragging .drop span, body.dragging .drop svg { color: #fff; }
     return '<span class="ico" style="background:' + c[0] + ';color:' + c[1] + '"><svg viewBox="0 0 24 24">' + c[2] + '</svg></span>';
   }
   function size(n) {
-    if (n < 1024) return n + " o";
-    var u = ["Ko", "Mo", "Go", "To"], i = -1;
+    if (n < 1024) return n + " " + T("o");
+    var u = [T("Ko"), T("Mo"), T("Go"), T("To")], i = -1;
     do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
-    return (n >= 100 ? n.toFixed(0) : n.toFixed(1)).replace(".", ",") + " " + u[i];
+    return (n >= 100 ? n.toFixed(0) : n.toFixed(1)).replace(".", DEC) + " " + u[i];
   }
   function date(ms) {
     var d = new Date(ms);
-    return d.toLocaleDateString("fr-BE", { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+    return d.toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function api(p, params) {
@@ -161,16 +174,16 @@ body.dragging .drop span, body.dragging .drop svg { color: #fff; }
   function load() {
     fetch(api("list", { path: path }), { credentials: "same-origin" }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; });
-    }).then(render).catch(function (e) { toast("Erreur : " + e.message); if (path) { path = ""; location.hash = ""; } });
+    }).then(render).catch(function (e) { toast(T("Erreur : ") + e.message); if (path) { path = ""; location.hash = ""; } });
   }
 
   function render(j) {
-    $("device").textContent = j.device + " · " + size(j.free) + " libres";
+    $("device").textContent = j.device + " · " + T("{0} libres", size(j.free));
     document.title = (j.path ? j.name + " · " : "") + "Filezz";
-    $("dest").textContent = "Ils arrivent dans « " + j.name + " » sur l’appareil";
+    $("dest").textContent = T("Ils arrivent dans « {0} » sur l’appareil", j.name);
     $("zip").href = api("zip", { path: path });
     var parts = path ? path.split("/") : [];
-    var c = '<a href="#" class="' + (parts.length ? "" : "here") + '">Dossier partagé</a>';
+    var c = '<a href="#" class="' + (parts.length ? "" : "here") + '">' + T("Dossier partagé") + '</a>';
     var acc = "";
     parts.forEach(function (p, i) {
       acc = join(acc, p);
@@ -180,11 +193,11 @@ body.dragging .drop span, body.dragging .drop svg { color: #fff; }
     var rows = j.items.map(function (it) {
       var p = join(path, it.name), k = kind(it.name, it.dir);
       if (it.dir) {
-        return '<tr><td><div class="name">' + icon(k) + '<a class="dir" href="#/' + encodeURIComponent(p).replace(/%2F/g, "/") + '">' + esc(it.name) + '</a></div></td><td class="num">—</td><td class="date">' + it.count + ' élément' + (it.count > 1 ? "s" : "") +
-          '</td><td style="text-align:right"><a class="dl" href="' + api("zip", { path: p }) + '" title="Télécharger en ZIP"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>ZIP</a></td></tr>';
+        return '<tr><td><div class="name">' + icon(k) + '<a class="dir" href="#/' + encodeURIComponent(p).replace(/%2F/g, "/") + '">' + esc(it.name) + '</a></div></td><td class="num">—</td><td class="date">' + T(it.count > 1 ? "{0} éléments" : "{0} élément", it.count) +
+          '</td><td style="text-align:right"><a class="dl" href="' + api("zip", { path: p }) + '" title="' + T("Télécharger en ZIP") + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>ZIP</a></td></tr>';
       }
       return '<tr><td><div class="name">' + icon(k) + '<a href="' + api("file", { path: p }) + '" target="_blank" rel="noopener">' + esc(it.name) + '</a></div></td><td class="num">' + size(it.size) + '</td><td class="date">' + date(it.modified) +
-        '</td><td style="text-align:right"><a class="dl" href="' + api("file", { path: p, dl: "1" }) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg><span class="hide-sm">Télécharger</span></a></td></tr>';
+        '</td><td style="text-align:right"><a class="dl" href="' + api("file", { path: p, dl: "1" }) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg><span class="hide-sm">' + T("Télécharger") + '</span></a></td></tr>';
     });
     $("list").innerHTML = rows.join("");
     $("empty").hidden = j.items.length > 0;
@@ -196,7 +209,7 @@ body.dragging .drop span, body.dragging .drop svg { color: #fff; }
     Array.prototype.forEach.call(list, function (f) {
       var el = document.createElement("div");
       el.className = "job";
-      el.innerHTML = '<div class="grow"><div class="row"><b></b><span>En attente</span></div><div class="bar"><i></i></div></div>';
+      el.innerHTML = '<div class="grow"><div class="row"><b></b><span>' + T("En attente") + '</span></div><div class="bar"><i></i></div></div>';
       el.querySelector("b").textContent = f.name;
       $("queue").prepend(el);
       $("queue").hidden = false;
@@ -222,15 +235,15 @@ body.dragging .drop span, body.dragging .drop svg { color: #fff; }
       bar.style.width = "100%";
       if (ok) {
         var n = JSON.parse(xhr.responseText).name;
-        st.textContent = n !== f.name ? "Envoyé sous « " + n + " »" : "Envoyé";
+        st.textContent = n !== f.name ? T("Envoyé sous « {0} »", n) : T("Envoyé");
       } else {
-        var msg = "Erreur " + xhr.status;
+        var msg = T("Erreur {0}", xhr.status);
         try { msg = JSON.parse(xhr.responseText).error || msg; } catch (e) {}
         st.textContent = msg;
       }
       finish(job);
     };
-    xhr.onerror = function () { job.el.classList.add("err"); st.textContent = "Connexion perdue"; finish(job); };
+    xhr.onerror = function () { job.el.classList.add("err"); st.textContent = T("Connexion perdue"); finish(job); };
     xhr.send(f);
   }
   function finish(job) { busy = false; if (job.dir === path) load(); next(); }
@@ -240,10 +253,10 @@ body.dragging .drop span, body.dragging .drop svg { color: #fff; }
   $("drop").onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("files").click(); } };
   $("files").onchange = function () { addFiles(this.files); this.value = ""; };
   $("mkdir").onclick = function () {
-    var name = prompt("Nom du nouveau dossier");
+    var name = prompt(T("Nom du nouveau dossier"));
     if (!name) return;
     fetch(api("mkdir", { path: path, name: name }), { method: "POST", credentials: "same-origin" }).then(function (r) {
-      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); toast("Dossier « " + j.name + " » créé"); load(); });
+      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); toast(T("Dossier « {0} » créé", j.name)); load(); });
     }).catch(function (e) { toast(e.message); });
   };
   var depth = 0;
