@@ -42,12 +42,12 @@ import java.io.File
  * Captures de la fiche Google Play, une langue par passage (workflow `store-shots.yml`, argument `shots`) :
  * 1) `StoreShotsSetup` enregistre la langue et prépare des fichiers de démonstration (sans ouvrir l'app),
  * 2) `StoreShotsTest`, lancé dans un nouveau processus, ouvre Filezz dans cette langue et prend les captures
- *    dans `/sdcard/0-FilezzShots/<langue>/`. Ignorés par les tests E2E ordinaires.
+ *    dans `/sdcard/.FilezzShots/<langue>/` (dossier caché : il ne paraît pas sur les captures). Ignorés par les tests E2E ordinaires.
  */
 private val args get() = InstrumentationRegistry.getArguments()
 private val shotsLang: String? get() = args.getString("shots")
 private val ctx get() = InstrumentationRegistry.getInstrumentation().targetContext
-private val shotsRoot get() = File(Environment.getExternalStorageDirectory(), "0-FilezzShots")
+private val shotsRoot get() = File(Environment.getExternalStorageDirectory(), ".FilezzShots")
 
 @RunWith(AndroidJUnit4::class)
 class StoreShotsSetup {
@@ -140,13 +140,21 @@ class StoreShotsTest {
     }
 
     private fun shot(name: String, settle: Long = 1_500) {
+        TestEnv.shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
         compose.waitForIdle()
         Thread.sleep(settle)
         val bmp = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun tap(text: String) = compose.onAllNodes(hasText(text) and hasClickAction()).onFirst().performClick()
+    /** Touche le premier élément cliquable qui porte ce texte, après l'avoir fait défiler à l'écran si besoin. */
+    private fun tap(text: String) {
+        compose.waitUntil(15_000) { compose.onAllNodes(hasText(text) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        val node = compose.onAllNodes(hasText(text) and hasClickAction()).onFirst()
+        runCatching { node.performScrollTo() }
+        node.performClick()
+        compose.waitForIdle()
+    }
 
     private fun back() = compose.onAllNodes(hasContentDescription(tr("Retour"))).onFirst().performClick()
 
