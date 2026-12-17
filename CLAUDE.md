@@ -206,7 +206,7 @@ Lot 3 — v0.5 : connexion directe téléphone ↔ TV (Kanal Link)
 
 Lot 4 — v0.6 : recevoir par Quick Share
 - [x] Kanal (sur la TV, ou tout appareil où on l'active) apparaît dans le Quick Share des téléphones Android du même
-      Wi-Fi, sans rien installer sur le téléphone (visibilité « Tout le monde » chez l'expéditeur)
+      Wi-Fi, sans rien installer sur le téléphone (Kanal s'annonce « visible par tout le monde » : pas de mode Contacts)
 - [x] Demande avec nom, fichiers, taille et code à comparer ; Accepter / Refuser (dialogue, ou notification)
 - [x] Fichiers, texte et liens ; arrivée dans Download/Quick Share, bannière « Ouvrir », annulation des deux côtés
 - [ ] Pas encore : envoyer depuis Kanal vers Quick Share, Wi-Fi Direct (sans box), mode « Contacts » (comptes Google)

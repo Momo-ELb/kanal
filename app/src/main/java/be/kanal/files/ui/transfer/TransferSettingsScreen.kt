@@ -137,7 +137,7 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
                 KDivider(Modifier.padding(horizontal = 16.dp))
                 SettingRow("Page web", "Envoyer et recevoir depuis un navigateur, protégée par une clé", web, { web = it })
                 KDivider(Modifier.padding(horizontal = 16.dp))
-                SettingRow("Quick Share", "Recevoir depuis le partage des téléphones Android (visibilité « Tout le monde »)", qs, { qs = it })
+                SettingRow("Quick Share", "Recevoir depuis le partage des téléphones Android du même Wi-Fi", qs, { qs = it })
             }
             KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), padding = 16.dp) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -77,7 +77,8 @@ Sur la TV, **Quick Share** est activé d'office (ailleurs : Transfert, carte « 
 la TV apparaît dans **Partager › Quick Share** de n'importe quel téléphone Android du même Wi-Fi, sans installer Kanal
 dessus. La TV affiche « X veut t'envoyer… » avec un code à 4 chiffres (le même que sur le téléphone) : **Accepter**
 (touche OK de la télécommande) ou **Refuser**. Les fichiers arrivent dans `Download/Quick Share`.
-Si la TV n'apparaît pas, règle la visibilité Quick Share du téléphone sur « Tout le monde » pendant l'envoi.
+Si la TV n'apparaît pas : le téléphone doit être sur le même Wi-Fi (pas en données mobiles) et le routeur ne doit pas
+isoler les appareils entre eux (option « isolation des clients » des réseaux invités).
 
 Protocole refait d'après la documentation du projet NearDrop (fichiers .proto de Google, licence Apache 2.0).
 

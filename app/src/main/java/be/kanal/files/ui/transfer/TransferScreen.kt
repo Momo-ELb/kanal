@@ -166,7 +166,7 @@ private fun QuickShareCard() {
         }
         Text(
             "Sur un téléphone Android du même Wi-Fi : Partager › Quick Share, puis choisis ${name?.let { "« $it »" } ?: "cet appareil"}. " +
-                "Si rien n’apparaît, règle sa visibilité Quick Share sur « Tout le monde ». Les fichiers arrivent dans Download/Quick Share.",
+                "Si rien n’apparaît : le téléphone doit être sur ce Wi-Fi (pas en données mobiles) et le routeur ne doit pas isoler les appareils. Les fichiers arrivent dans Download/Quick Share.",
             style = KType.small, color = k.ink2, modifier = Modifier.padding(top = 10.dp),
         )
     }
