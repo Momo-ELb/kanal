@@ -94,6 +94,8 @@ class WorkspaceViewModel(private val app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<WorkspaceUi>
 
     init {
+        // Nouvelle ouverture de l'app : le presse-papiers d'une session précédente ne vaut plus.
+        KClipboard.clip.value = null
         val first = create(null)
         _ui = MutableStateFlow(WorkspaceUi(listOf(PaneTabs(listOf(first), first), PaneTabs(emptyList(), 0))))
         ui = _ui.asStateFlow()
@@ -319,7 +321,7 @@ private fun TabStrip(ws: WorkspaceViewModel, pane: Int, p: PaneTabs, focused: Bo
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        p.tabs.forEach { id ->
+        p.tabs.forEach { id -> key(id) {
             val vm = ws.tab(id)
             val tui by vm.ui.collectAsStateWithLifecycle()
             val on = id == p.active
@@ -330,39 +332,52 @@ private fun TabStrip(ws: WorkspaceViewModel, pane: Int, p: PaneTabs, focused: Bo
                     .widthIn(max = 200.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (on) k.surface else k.surface2)
-                    .border(1.dp, if (on && focused) k.accent else if (on) k.border else k.surface2, RoundedCornerShape(12.dp))
-                    .clearAndSetSemantics {
-                        contentDescription = "Onglet $title"
-                        role = Role.Tab
-                        selected = on
-                        onClick(label = "Afficher l’onglet $title") { ws.select(pane, id); true }
-                    }
-                    .clickable { ws.select(pane, id) }
-                    .padding(start = 10.dp, end = if (p.tabs.size > 1) 2.dp else 12.dp),
+                    .border(1.dp, if (on && focused) k.accent else if (on) k.border else k.surface2, RoundedCornerShape(12.dp)),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(
-                    when (tui.source) {
-                        is Source.Remote -> KIcons.Server
-                        is Source.Archive -> KIcons.Archive
-                        is Source.Cat -> KIcons.Layers
-                        else -> KIcons.Folder
-                    },
-                    null, tint = if (on) k.accent else k.ink3, modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    title, style = if (on) KType.smallStrong else KType.small, color = if (on) k.ink else k.ink2,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                )
+                Row(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .fillMaxHeight()
+                        .clearAndSetSemantics {
+                            contentDescription = "Onglet $title"
+                            role = Role.Tab
+                            selected = on
+                            onClick(label = "Afficher l’onglet $title") { ws.select(pane, id); true }
+                        }
+                        .clickable { ws.select(pane, id) }
+                        .padding(start = 10.dp, end = if (p.tabs.size > 1) 4.dp else 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        when (tui.source) {
+                            is Source.Remote -> KIcons.Server
+                            is Source.Archive -> KIcons.Archive
+                            is Source.Cat -> KIcons.Layers
+                            else -> KIcons.Folder
+                        },
+                        null, tint = if (on) k.accent else k.ink3, modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        title, style = if (on) KType.smallStrong else KType.small, color = if (on) k.ink else k.ink2,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (p.tabs.size > 1) {
                     Box(
-                        Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).clickable { ws.closeTab(pane, id) },
+                        Modifier.padding(end = 3.dp).size(28.dp).clip(RoundedCornerShape(8.dp))
+                            .clearAndSetSemantics {
+                                contentDescription = "Fermer l’onglet $title"
+                                role = Role.Button
+                                onClick { ws.closeTab(pane, id); true }
+                            }
+                            .clickable { ws.closeTab(pane, id) },
                         contentAlignment = Alignment.Center,
                     ) { Icon(KIcons.Close, null, tint = k.ink3, modifier = Modifier.size(14.dp)) }
                 }
             }
-        }
+        } }
         Box(
             Modifier.size(34.dp).clip(RoundedCornerShape(12.dp))
                 .clearAndSetSemantics {

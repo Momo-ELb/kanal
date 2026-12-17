@@ -122,8 +122,8 @@ class TransferE2ETest {
 
         // L'écran Transfert affiche l'activité
         compose.waitForText("depuis-pc.bin")
-        compose.waitForText("Reçu du PC", substring = true)
-        compose.waitForText("Envoyé au PC", substring = true)
+        compose.waitForText("Reçu de ", substring = true)
+        compose.waitForText("Envoyé à ", substring = true)
     }
 
     @Test fun sftpDepuisLePc() {

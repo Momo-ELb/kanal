@@ -392,7 +392,7 @@ private fun Running(state: be.kanal.files.server.ServerUi, prefs: Prefs, onStop:
                 Column(Modifier.weight(1f)) {
                     Text(e.name, style = KType.labelStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${if (e.incoming) "Reçu" else "Envoyé"} · ${e.address} · ${Fmt.size(e.size)} · ${Fmt.ago(e.at, now)}",
+                        "${if (e.incoming) "Reçu de ${e.address}" else "Envoyé à ${e.address}"} · ${Fmt.size(e.size)} · ${Fmt.ago(e.at, now)}",
                         style = KType.meta, color = k.ink3, maxLines = 1,
                     )
                 }

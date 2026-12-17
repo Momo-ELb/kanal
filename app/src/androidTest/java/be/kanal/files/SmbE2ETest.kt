@@ -91,10 +91,10 @@ class SmbE2ETest {
         // 2) Accueil → Réseau → ajouter le serveur à la main
         compose.onNode(clickable("Accueil")).performClick()
         compose.waitForText("Catégories")
-        compose.onNode(clickable("Réseau")).performScrollTo().performClick()
-        compose.waitForText("Réseau local")
-        compose.onNode(clickable("Ajouter un serveur à la main")).performScrollTo().performClick()
-        compose.waitForText("Ajouter un serveur")
+        compose.onNode(clickable("Connexions")).performScrollTo().performClick()
+        compose.waitForText("Trouvés sur le Wi-Fi")
+        compose.onNode(clickable("Ajouter une connexion")).performScrollTo().performClick()
+        compose.waitForText("Tester")
         compose.onNode(field("Adresse")).performTextInput(host!!)
         compose.onNode(field("Nom affiché")).performTextInput("Samba CI")
         compose.onNode(field("Utilisateur")).performTextInput("kanal")
@@ -136,28 +136,28 @@ class SmbE2ETest {
         // 5) Retirer le serveur
         compose.onNode(clickable("Accueil")).performClick()
         compose.waitForText("Catégories")
-        compose.onNode(clickable("Réseau")).performScrollTo().performClick()
+        compose.onNode(clickable("Connexions")).performScrollTo().performClick()
         compose.waitForText("Samba CI")
         compose.onNode(hasContentDescription("Modifier Samba CI")).performClick()
-        compose.waitForText("Modifier le serveur")
-        compose.onNode(clickable("Retirer ce serveur")).performScrollTo().performClick()
+        compose.waitForText("Modifier la connexion")
+        compose.onNode(clickable("Retirer cette connexion")).performScrollTo().performClick()
         compose.waitUntil(10_000) { prefs.smbServers.isEmpty() }
-        compose.waitForText("Réseau local") // formulaire fermé, retour à la liste
+        compose.waitForText("Trouvés sur le Wi-Fi") // formulaire fermé, retour à la liste
         back()
         compose.waitForText("Catégories")
     }
 
     @Test fun mauvaisMotDePasseAfficheUneErreur() {
-        compose.onNode(clickable("Réseau")).performScrollTo().performClick()
-        compose.waitForText("Réseau local")
-        compose.onNode(clickable("Ajouter un serveur à la main")).performScrollTo().performClick()
+        compose.onNode(clickable("Connexions")).performScrollTo().performClick()
+        compose.waitForText("Trouvés sur le Wi-Fi")
+        compose.onNode(clickable("Ajouter une connexion")).performScrollTo().performClick()
         compose.onNode(field("Adresse")).performTextInput(host!!)
         compose.onNode(field("Utilisateur")).performTextInput("kanal")
         compose.onNode(field("Mot de passe")).performTextInput("faux")
         compose.onNode(clickable("Tester")).performClick()
         compose.waitForText("Utilisateur ou mot de passe refusé", timeout = 30_000)
         back() // ferme le formulaire
-        compose.waitForText("Réseau local")
+        compose.waitForText("Trouvés sur le Wi-Fi")
         assertEquals(0, prefs.smbServers.size)
     }
 }

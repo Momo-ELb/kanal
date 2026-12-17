@@ -843,24 +843,31 @@ private class MenuAction(val icon: androidx.compose.ui.graphics.vector.ImageVect
 private fun SelectionBar(modifier: Modifier, actions: List<BarItem>, more: List<MenuAction>) {
     val k = K.c
     var open by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth().background(k.surface)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(k.border))
-        Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-        ) {
-            actions.forEach { a -> BarAction(a.icon, a.label, if (a.danger) k.dangerInk else k.ink, a.onClick) }
-            if (more.isNotEmpty()) {
-                Box {
-                    BarAction(KIcons.More, "Plus", k.ink) { open = true }
-                    DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = k.surface) {
-                        more.forEach { m ->
-                            DropdownMenuItem(
-                                text = { Text(m.label, style = KType.label) },
-                                leadingIcon = { Icon(m.icon, null, modifier = Modifier.size(20.dp)) },
-                                enabled = m.enabled,
-                                onClick = { open = false; m.onClick() },
-                            )
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        // Volet étroit (double volet sur téléphone) : ce qui ne tient pas passe dans « Plus ».
+        val slots = ((maxWidth - 16.dp) / 64.dp).toInt().coerceAtLeast(2)
+        val fits = actions.size + (if (more.isNotEmpty()) 1 else 0) <= slots
+        val shown = if (fits) actions else actions.take((slots - 1).coerceAtLeast(1))
+        val menu = actions.drop(shown.size).map { MenuAction(it.icon, it.label, true, it.onClick) } + more
+        Column(Modifier.fillMaxWidth().background(k.surface)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(k.border))
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+            ) {
+                shown.forEach { a -> BarAction(a.icon, a.label, if (a.danger) k.dangerInk else k.ink, a.onClick) }
+                if (menu.isNotEmpty()) {
+                    Box {
+                        BarAction(KIcons.More, "Plus", k.ink) { open = true }
+                        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = k.surface) {
+                            menu.forEach { m ->
+                                DropdownMenuItem(
+                                    text = { Text(m.label, style = KType.label) },
+                                    leadingIcon = { Icon(m.icon, null, modifier = Modifier.size(20.dp)) },
+                                    enabled = m.enabled,
+                                    onClick = { open = false; m.onClick() },
+                                )
+                            }
                         }
                     }
                 }
