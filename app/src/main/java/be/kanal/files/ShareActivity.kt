@@ -75,7 +75,7 @@ class ShareActivity : ComponentActivity() {
                                     val r = withContext(Dispatchers.IO) { runCatching { LinkSender.sendUris(this@ShareActivity, conn, items) { send.progress = it } } }
                                     send.progress = null
                                     r.onSuccess { n ->
-                                        Toast.makeText(this@ShareActivity, "${if (n > 1) "$n fichiers envoyés" else "1 fichier envoyé"} à « ${conn.label} »", Toast.LENGTH_SHORT).show()
+                                        be.kanal.files.util.Intents.toast(this@ShareActivity, "${if (n > 1) "$n fichiers envoyés" else "1 fichier envoyé"} à « ${conn.label} »")
                                         finish()
                                     }.onFailure { e ->
                                         if (e !is kotlinx.coroutines.CancellationException) { send.error = Remotes.describe(e); target = null }

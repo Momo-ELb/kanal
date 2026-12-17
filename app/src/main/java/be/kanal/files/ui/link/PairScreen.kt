@@ -84,7 +84,7 @@ fun PairScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         LinkHub.paired.collect { c ->
             justPaired = c
-            Toast.makeText(context, "« ${c.name} » appairé", Toast.LENGTH_SHORT).show()
+            be.kanal.files.util.Intents.toast(context, "« ${c.name} » appairé")
         }
     }
     // Compte à rebours ; un code expiré est remplacé tout seul.

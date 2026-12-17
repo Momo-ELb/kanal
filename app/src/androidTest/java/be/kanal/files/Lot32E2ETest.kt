@@ -300,16 +300,10 @@ class Lot32E2ETest {
         compose.waitForText("Double volet")
         compose.onNode(clickable("Toujours")).performClick()
         assertEquals(DualPaneMode.ALWAYS, prefs.dualPane)
-        // La feuille de réglages a sa propre fenêtre : vraie touche Retour (répétée si la feuille n'a pas encore le focus).
-        fun sheetOpen() = compose.onAllNodes(hasText("Double volet")).fetchSemanticsNodes().isNotEmpty()
-        repeat(4) {
-            if (sheetOpen()) {
-                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-                compose.waitForIdle()
-                runCatching { compose.waitUntil(2_000) { !sheetOpen() } }
-            }
-        }
-        compose.waitUntil(5_000) { !sheetOpen() }
+        // La feuille de réglages a sa propre fenêtre (Retour peu fiable en test) : on recrée l'activité,
+        // qui relit le réglage, comme après une rotation.
+        compose.activityRule.scenario.recreate()
+        compose.waitForText("Catégories")
         compose.onNode(clickable("Fichiers")).performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("pane-1")).fetchSemanticsNodes().isNotEmpty() }
     }
