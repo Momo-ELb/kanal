@@ -738,9 +738,9 @@ object Remotes {
         return when {
             "SSLHandshakeException" in names || "CertPathValidatorException" in names || "certificate" in text ->
                 tr("Certificat du serveur refusé (connexion chiffrée)")
-            "UnknownHostException" in names || tr("unknown host") in text || tr("unable to resolve") in text -> tr("Adresse introuvable")
+            "UnknownHostException" in names || "unknown host" in text || "unable to resolve" in text -> tr("Adresse introuvable")
             "SocketTimeoutException" in names || "ConnectException" in names || "NoRouteToHostException" in names ||
-                tr("failed to connect") in text || tr("timed out") in text || tr("connection refused") in text -> tr("Serveur injoignable")
+                "failed to connect" in text || "timed out" in text || "connection refused" in text -> tr("Serveur injoignable")
             else -> SmbRepo.describe(t)
         }
     }

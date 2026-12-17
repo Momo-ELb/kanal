@@ -45,7 +45,7 @@ object Categories {
         ).joinToString(" OR ", "(", ")")
         Category.APK -> "($DATA LIKE '%.apk' OR $DATA LIKE '%.apks' OR $DATA LIKE '%.xapk')"
         Category.ARCHIVES -> listOf("zip", "rar", "7z", "tar", "gz", "tgz")
-            .joinToString(" OR ", "(", ")") { tr("%1\$s LIKE '%%.%2\$s'", DATA, it) }
+            .joinToString(" OR ", "(", ")") { "$DATA LIKE '%.$it'" }
     }
 
     fun list(context: Context, cat: Category, limit: Int = 2000): List<FileItem> {

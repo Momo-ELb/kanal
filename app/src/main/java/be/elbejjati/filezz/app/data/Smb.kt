@@ -128,10 +128,10 @@ object SmbRepo {
         val names = chain.map { it::class.java.simpleName }
         val text = chain.mapNotNull { it.message }.joinToString(" ").lowercase()
         return when {
-            "SmbAuthException" in names || tr("logon failure") in text || tr("access is denied") in text -> tr("Utilisateur ou mot de passe refusé")
-            "UnknownHostException" in names || tr("unknown host") in text -> tr("Adresse introuvable")
+            "SmbAuthException" in names || "logon failure" in text || "access is denied" in text -> tr("Utilisateur ou mot de passe refusé")
+            "UnknownHostException" in names || "unknown host" in text -> tr("Adresse introuvable")
             "SocketTimeoutException" in names || "ConnectException" in names || "NoRouteToHostException" in names ||
-                tr("failed to connect") in text || tr("timed out") in text -> tr("Serveur injoignable")
+                "failed to connect" in text || "timed out" in text -> tr("Serveur injoignable")
             else -> chain.lastOrNull()?.message?.take(120) ?: tr("Connexion impossible")
         }
     }

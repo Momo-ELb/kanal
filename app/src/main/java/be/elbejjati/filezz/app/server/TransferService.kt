@@ -166,7 +166,7 @@ class TransferService : Service() {
             "iPad" in u -> "iPad"
             "Android" in u -> "Android"
             "Windows" in u -> "Windows"
-            tr("Mac OS") in u -> "Mac"
+            "Mac OS" in u -> "Mac"
             "Linux" in u -> "Linux"
             else -> null
         }

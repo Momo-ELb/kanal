@@ -118,8 +118,8 @@ object QsCrypto {
 
     fun deriveKeys(derivedSecret: ByteArray, clientInit: ByteArray, serverInit: ByteArray, server: Boolean): Keys {
         val info = clientInit + serverInit
-        val auth = hkdf(derivedSecret, tr("UKEY2 v1 auth").toByteArray(), info, 32)
-        val next = hkdf(derivedSecret, tr("UKEY2 v1 next").toByteArray(), info, 32)
+        val auth = hkdf(derivedSecret, "UKEY2 v1 auth".toByteArray(), info, 32)
+        val next = hkdf(derivedSecret, "UKEY2 v1 next".toByteArray(), info, 32)
         val d2dClient = hkdf(next, D2D_SALT, "client".toByteArray(), 32)
         val d2dServer = hkdf(next, D2D_SALT, "server".toByteArray(), 32)
         val clientEnc = hkdf(d2dClient, SECURE_MESSAGE_SALT, "ENC:2".toByteArray(), 32)
