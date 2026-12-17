@@ -162,7 +162,7 @@ class Lot35E2ETest {
         compose.waitForText("Crée ton coffre")
         type("Mot de passe du coffre", PW)
         type("Confirme le mot de passe", PW)
-        compose.onNode(clickable("Créer le coffre")).performScrollTo().performClick()
+        compose.onNode(clickable("Créer le coffre")).performClick()
         compose.waitUntil(30_000) { !File(dir, "a.txt").exists() }
         compose.waitForText("a.txt", timeout = 10_000)
         compose.waitForText("chiffré", substring = true)
@@ -242,6 +242,8 @@ class Lot35E2ETest {
         compose.onNode(hasSetTextAction()).performTextInput("nas")
         compose.onNode(dialogButton("Créer")).performClick()
         compose.waitForText("Sauvegarder dans « nas »", timeout = 15_000)
+        // Le bouton n'est actif qu'une fois le nouveau dossier relu.
+        compose.waitForText("Aucun sous-dossier", timeout = 15_000)
         compose.onNode(clickable("Sauvegarder dans « nas »")).performClick()
         compose.waitForText("NAS-E2E · FTP")
         val device = LinkHub.deviceName(ctx).replace('/', '-').trim()
