@@ -254,7 +254,7 @@ class Lot35E2ETest {
         compose.waitForText("Catégories")
         openTestDir()
         compose.onNodeWithContentDescription("Options pour photos").performClick()
-        compose.onNode(clickable("Sauvegarder automatiquement")).performScrollTo().performClick()
+        compose.onNode(clickable("Sauvegarder automatiquement")).performClick()
         compose.waitForText("Sauvegarde automatique")
         compose.waitUntil(5_000) { photos.absolutePath in prefs.backup.sources }
 
