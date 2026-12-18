@@ -103,8 +103,14 @@ Fait :
 - Déclaration « Accès à tous les fichiers » enregistrée (gestionnaire de fichiers, sans vidéo).
 - Google Play exige `targetSdk 36` : passage à API 36 en 1.0.0 (11) ; le bundle 10 (API 35) reste inutilisé.
 
-Reste à faire : bundle 11 à la place du 10, déclarations QUERY_ALL_PACKAGES, REQUEST_INSTALL_PACKAGES et service de
-premier plan avec les vidéos de `play-videos.yml`, produits `tip_small` / `tip_medium` / `tip_large`, envoi pour examen.
+- 18 déc. 2026 : bundle 1.0.0 (11) (API 36) dans la release de production (le 10 retiré), déclarations
+  QUERY_ALL_PACKAGES, REQUEST_INSTALL_PACKAGES et service de premier plan avec les vidéos de la pré-release
+  `play-videos-3`, produits `tip_small` (0,99 €), `tip_medium` (2,99 €), `tip_large` (4,99 €) actifs (option d'achat
+  « don » ; prix de base hors TVA 0,82 / 2,48 / 4,16 € pour 0,99 / 2,99 / 4,99 € TTC dans la zone euro, 0,10 € de moins
+  au Luxembourg), 12 modifications envoyées pour examen (publication gérée désactivée : en ligne dès l'accord).
+
+Reste à faire : attendre l'examen de Google ; ensuite, mettre les secrets `KANAL_*` (clé `filezz-upload.p12`) pour que
+`build.yml` signe lui-même les prochaines versions, et envoyer le fichier de mapping R8 (avertissement de désobscurcissement).
 
 ## Re-signer un App Bundle avec la clé d'importation
 
