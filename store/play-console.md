@@ -118,17 +118,16 @@ Version de maintenance (AGP 9.5.3, Compose 2026.12, compileSdk 37.2, bibliothèq
 aucun changement fonctionnel. Notes de version dans les 9 langues : `store/listings/<langue>/changelogs/12.txt`
 (≤ 500 caractères ; le nom du fichier est le `versionCode`).
 
-Décision de Mohamed (19/12) : les mises à jour partent **depuis GitHub** avec le workflow « Envoi sur Google Play »
-(`play-upload.yml`, guide `store/play-upload.md`). Il lui faut deux choses, une fois :
-1. les secrets `KANAL_*` (clé d'importation `filezz-upload.p12`) : `bash store/cle-upload.sh` sur l'ordinateur où se
-   trouve la clé ; `build.yml` publie alors `Filezz.aab` signé et `Filezz-mapping.txt` dans la Release de `main` ;
-2. le secret `PLAY_SERVICE_ACCOUNT_JSON` (compte de service invité dans la Play Console, voir le guide).
-Ensuite : Actions › Envoi sur Google Play › `validate_only` pour un essai à blanc, puis en production. Si la 1.0.0 (11)
-est encore « en cours d'examen », attendre son accord avant d'envoyer la 1.0.1 (une nouvelle version relance l'examen).
-
-Solution de repli sans secrets : pré-release `aab-N` du workflow « App Bundle Google Play (à signer) »
-(`Filezz-debugsigned.aab` + `Filezz-mapping.txt`), re-signature ci-dessous, puis dépôt à la main dans
-Production › Créer une version (bundle, fichier de désobscurcissement, notes des 9 langues).
+Décision de Mohamed (19/12) : les mises à jour se déposent dans la Play Console **avec l'extension Chrome de Claude**
+sur son ordinateur (pas de compte de service). Ce qu'il faut avoir sous la main :
+1. Le bundle signé avec la clé d'importation. Sans les secrets `KANAL_*`, prendre `Filezz-debugsigned.aab` et
+   `Filezz-mapping.txt` dans la pré-release `aab-N` la plus récente (workflow « App Bundle Google Play (à signer) »)
+   et re-signer le bundle avec `filezz-upload.p12` (commandes ci-dessous). Avec les secrets (`bash store/cle-upload.sh`
+   une fois), `Filezz.aab` signé et `Filezz-mapping.txt` sont directement dans la Release de `main`.
+2. Play Console › Production › Créer une version : déposer le bundle (12), « Fichier de désobscurcissement » ›
+   `Filezz-mapping.txt`, coller les notes de version des 9 langues, Enregistrer › Vérifier › Lancer le déploiement.
+3. Si la 1.0.0 (11) est encore « en cours d'examen », attendre son accord (une nouvelle version relance l'examen).
+   Déclarations et fiche inchangées.
 
 ## Re-signer un App Bundle avec la clé d'importation
 
