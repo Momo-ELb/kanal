@@ -35,8 +35,10 @@ Kotlin 2.4, Gradle 9.6, Compose BOM 2026.12. Règle du projet : toujours la dern
 
 - CodeQL (`java-kotlin` sur la compilation réelle, `javascript-typescript` pour la page web embarquée, `actions` pour les
   workflows), requêtes `security-extended`, sur `main`, sur chaque PR et chaque lundi. Résultats : Security › Code scanning.
-- Scan des dépendances : `gradle/actions/dependency-submission` envoie le graphe Gradle (alertes Dependabot) ;
-  `dependency-review-action` bloque une PR qui ajoute une dépendance avec une vulnérabilité haute ou critique.
+- Scan des dépendances : `gradle/actions/dependency-submission` résout le graphe de la release, puis
+  `.github/scripts/osv_check.py` vérifie chaque dépendance contre la base OSV (bloquant ; exceptions justifiées dans
+  `.github/osv-ignore.txt`). Le graphe est aussi envoyé à GitHub (alertes Dependabot, `dependency-review-action` sur
+  les PR), ce qui ne marche qu'une fois le graphe de dépendances activé dans les réglages du dépôt.
 - `dependabot.yml` : PR groupées chaque lundi (Gradle et GitHub Actions) ; `build.yml` y rejoue les tests JVM.
 - Côté GitHub (réglages du dépôt, à activer par Mohamed) : alertes Dependabot, secret scanning et push protection.
 

@@ -2,8 +2,8 @@ name: Sécurité
 
 # Tests de sécurité automatisés (règle du projet « Android apps ») :
 #   - CodeQL : analyse statique du code Kotlin/Java, de la page web embarquée (JavaScript) et des workflows ;
-#   - Scan des dépendances : le graphe Gradle est envoyé à GitHub (alertes Dependabot sur main) et, sur chaque PR,
-#     « dependency review » refuse une dépendance avec une vulnérabilité connue de gravité haute ou critique.
+#   - Scan des dépendances : chaque dépendance résolue est vérifiée contre la base OSV (bloquant) ; le graphe Gradle
+#     est aussi envoyé à GitHub (alertes Dependabot, « dependency review » sur les PR) une fois le graphe activé.
 # Résultats : onglet Security › Code scanning / Dependabot du dépôt.
 
 on:
@@ -90,21 +90,34 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # Résout toutes les dépendances Gradle (y compris transitives) et les envoie au graphe de dépendances
-      # de GitHub : Dependabot alerte ensuite dès qu'une vulnérabilité est publiée pour l'une d'elles.
+      # Résout toutes les dépendances de la release (y compris transitives) : le graphe est écrit dans
+      # dependency-graph-reports/ et envoyé au graphe de dépendances de GitHub quand il est activé sur le dépôt
+      # (Settings › Security › Dependency graph ; Dependabot alerte alors dès qu'une vulnérabilité est publiée).
+      # Tant qu'il ne l'est pas, l'envoi échoue en 403 sans bloquer : la vérification OSV ci-dessous suffit.
       - name: Graphe des dépendances Gradle
         uses: gradle/actions/dependency-submission@v4
         with:
-          dependency-resolution-task: ":app:dependencies"
-          additional-arguments: "--configuration releaseRuntimeClasspath"
+          dependency-graph: generate-and-submit
+          dependency-graph-continue-on-failure: true
+          dependency-graph-include-configurations: ".*ReleaseRuntimeClasspath"
 
-      # Sur une PR : compare avec main et échoue si une dépendance ajoutée ou mise à jour a une vulnérabilité
-      # connue (gravité haute ou critique) ou une licence incompatible avec une app publiée.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Chaque dépendance résolue est vérifiée contre la base OSV (https://osv.dev, sans clé ni réglage) :
+      # échec dès une vulnérabilité connue, sauf identifiants justifiés dans .github/osv-ignore.txt.
+      - name: Vérification OSV
+        run: python3 .github/scripts/osv_check.py dependency-graph-reports/*.json
+
+      # Sur une PR : compare avec main dans la GitHub Advisory Database et échoue si une dépendance ajoutée ou
+      # mise à jour a une vulnérabilité haute ou critique. Ne fonctionne qu'avec le graphe de dépendances activé.
       - name: Revue des dépendances (PR)
         if: github.event_name == 'pull_request'
+        continue-on-error: true
         uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
           retry-on-snapshot-warnings: true
-          retry-on-snapshot-warnings-timeout: 300
+          retry-on-snapshot-warnings-timeout: 120

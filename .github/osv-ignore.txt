@@ -1,0 +1,2 @@
+# Identifiants OSV / GHSA / CVE à ignorer dans osv_check.py, un par ligne, avec la raison.
+# Exemple : GHSA-xxxx-xxxx-xxxx  # faux positif : la classe vulnérable n'est pas embarquée (R8)
