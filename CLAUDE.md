@@ -28,6 +28,9 @@ Kotlin 2.4, Gradle 9.6, Compose BOM 2026.12. Règle du projet : toujours la dern
 - Couleurs et styles : `ui/theme/Theme.kt` (`K.c`, `KType`). Thème sombre automatique.
 - Chaque lot de fonctions = un APK : bump `versionCode` / `versionName` dans `app/build.gradle.kts`, push sur `main`,
   GitHub Actions compile et publie `Filezz.apk` + `Filezz-debug.apk` dans les Releases.
+- Google Play : `play-upload.yml` (Actions › Envoi sur Google Play, à la main) dépose `Filezz.aab` + `Filezz-mapping.txt`
+  de la dernière Release de `main` avec `fastlane supply` (secret `PLAY_SERVICE_ACCOUNT_JSON`), notes de version dans
+  `store/listings/<langue>/changelogs/<versionCode>.txt` (9 langues, ≤ 500 caractères). Guide : `store/play-upload.md`.
 - Signature : `app/debug.keystore` (dans le dépôt) pour que les builds s'installent l'un sur l'autre.
   Clé de production : secrets `KANAL_KEYSTORE_B64`, `KANAL_STORE_PASSWORD`, `KANAL_KEY_ALIAS`, `KANAL_KEY_PASSWORD`.
 
