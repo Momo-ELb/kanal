@@ -66,9 +66,11 @@ jobs:
               - app/src/sharedTest
 
       # CodeQL observe la compilation réelle du code Kotlin (le mode automatique ne sait pas compiler une app Android).
+      # Sans --no-build-cache, un second run du même code sort compileDebugKotlin du cache Gradle restauré par
+      # setup-gradle : rien n'est compilé, et CodeQL échoue avec « could not process any code written in Java/Kotlin ».
       - name: Compiler l'app (debug)
         if: matrix.build-mode == 'manual'
-        run: ./gradlew :app:compileDebugKotlin --no-daemon --stacktrace
+        run: ./gradlew :app:compileDebugKotlin --no-build-cache --no-daemon --stacktrace
 
       - name: Analyser
         uses: github/codeql-action/analyze@v4
