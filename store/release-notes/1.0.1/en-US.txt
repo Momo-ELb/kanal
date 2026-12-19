@@ -1,0 +1,1 @@
+Maintenance update: up-to-date build tools and libraries, compatibility with the latest Android versions, automatic security checks on every release. Nothing changes in how the app works.

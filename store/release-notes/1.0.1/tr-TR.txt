@@ -1,0 +1,1 @@
+Teknik güncelleme: derleme araçları ve kütüphaneler güncellendi, en yeni Android sürümleriyle uyumluluk, her sürümde otomatik güvenlik denetimleri. Uygulamanın kullanımında bir değişiklik yok.

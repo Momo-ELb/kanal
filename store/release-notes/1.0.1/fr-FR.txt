@@ -1,0 +1,1 @@
+Mise à jour technique : outils de compilation et bibliothèques à jour, compatibilité avec les dernières versions d'Android, vérifications de sécurité automatiques à chaque version. Aucun changement dans l'utilisation de l'app.

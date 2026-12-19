@@ -1,0 +1,1 @@
+Technische update: bijgewerkte bouwtools en bibliotheken, compatibel met de nieuwste Android-versies, automatische beveiligingscontroles bij elke versie. Er verandert niets aan hoe de app werkt.

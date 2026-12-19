@@ -112,6 +112,25 @@ Fait :
 Reste à faire : attendre l'examen de Google ; ensuite, mettre les secrets `KANAL_*` (clé `filezz-upload.p12`) pour que
 `build.yml` signe lui-même les prochaines versions, et envoyer le fichier de mapping R8 (avertissement de désobscurcissement).
 
+## Mise à jour 1.0.1 (12) — 19 déc. 2026
+
+Version de maintenance (AGP 9.5.3, Compose 2026.12, compileSdk 37.2, bibliothèques à jour, tests de sécurité en CI),
+aucun changement fonctionnel. Notes de version dans les 9 langues : `store/release-notes/1.0.1/<langue>.txt` (≤ 500 caractères).
+
+Étapes dans la Play Console, par Mohamed :
+1. Si la 1.0.0 (11) est encore « en cours d'examen », attendre son accord (envoyer une nouvelle version pendant
+   l'examen le relance) ; si elle est en ligne, passer à la suite.
+2. Prendre `Filezz-debugsigned.aab` et `Filezz-mapping.txt` dans la pré-release `aab-N` la plus récente du workflow
+   « App Bundle Google Play (à signer) », re-signer le bundle avec `filezz-upload.p12` (ci-dessous).
+3. Production › Créer une version : déposer `Filezz.aab` (12), puis « Fichier de désobscurcissement » › `Filezz-mapping.txt`,
+   coller les notes de version des 9 langues, Enregistrer › Vérifier › Lancer le déploiement.
+4. Les déclarations (accès à tous les fichiers, QUERY_ALL_PACKAGES, REQUEST_INSTALL_PACKAGES, service de premier plan)
+   et la fiche ne changent pas.
+
+Pour que la CI signe elle-même les prochaines versions (plus de re-signature à la main) : `bash store/cle-upload.sh`
+une fois, sur l'ordinateur où se trouve `filezz-upload.p12` ; `build.yml` publiera alors `Filezz.aab` signé dans la
+Release de `main`.
+
 ## Re-signer un App Bundle avec la clé d'importation
 
 ```sh
