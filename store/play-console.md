@@ -140,3 +140,14 @@ jarsigner -verify Filezz.aab
 
 Une fois les secrets `KANAL_*` en place (`bash store/cle-upload.sh`, ou à la main), `build.yml` produit directement
 `Filezz.aab` signé dans la Release de `main`.
+
+## État au 19 déc. 2026 (soir)
+
+1.0.1 (12) envoyée pour examen le 19/12/2026 (bundle de `aab-3` re-signé avec `filezz-upload.p12`, notes de version des
+9 langues ; le mapping R8 est déjà dans le bundle, la Console n'en demande pas d'autre). L'examen de la 1.0.0 (11) a été
+relancé avec elle (choix de Mohamed). Les secrets `KANAL_*` se créent avec `secrets-github.sh` (fourni dans la conversation)
+ou `bash store/cle-upload.sh` ; ensuite `Filezz.aab` signé sort directement de `build.yml`.
+
+Bundle plus gros que la limite de l'extension Chrome (3,8 Mo) : le pousser sur une branche technique (`play-upload`,
+`[skip ci]`), puis dans la page de la Console le récupérer par `fetch()` sur raw.githubusercontent.com et le poser sur le
+champ fichier `.aab` avec un `DataTransfer` (la CSP de la Console autorise raw.githubusercontent.com, pas les Releases).
