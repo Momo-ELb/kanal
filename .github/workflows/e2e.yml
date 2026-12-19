@@ -33,7 +33,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
       # Serveur Samba sur le runner : l'émulateur le voit à l'adresse 10.0.2.2.
       - name: Serveur Samba de test
@@ -45,7 +45,7 @@ jobs:
 
       # Interface réelle + stockage réel + serveurs FTP/SFTP + clients FTP/SFTP + partage SMB, sur Android 14.
       - name: Tests E2E sur émulateur Android 14
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis
@@ -108,10 +108,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
       - name: Tests E2E sur émulateur Android TV
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 30
           target: android-tv

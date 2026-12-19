@@ -48,7 +48,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         if: matrix.build-mode == 'manual'
 
       - name: Initialiser CodeQL
@@ -95,7 +95,7 @@ jobs:
       # (Settings › Security › Dependency graph ; Dependabot alerte alors dès qu'une vulnérabilité est publiée).
       # Tant qu'il ne l'est pas, l'envoi échoue en 403 sans bloquer : la vérification OSV ci-dessous suffit.
       - name: Graphe des dépendances Gradle
-        uses: gradle/actions/dependency-submission@v4
+        uses: gradle/actions/dependency-submission@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           dependency-graph: generate-and-submit
           dependency-graph-continue-on-failure: true
