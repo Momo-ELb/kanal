@@ -290,7 +290,7 @@ object Archives {
                         params.setCompressionLevel(when (level) {
                             Compression.FAST -> ZipLevel.FASTEST
                             Compression.NORMAL -> ZipLevel.NORMAL
-                            Compression.MAX -> ZipLevel.ULTRA
+                            Compression.MAX -> ZipLevel.MAXIMUM
                         })
                         if (!password.isNullOrEmpty()) {
                             params.setEncryptFiles(true)

@@ -1,0 +1,33 @@
+# Mises à jour automatiques des dépendances (règle du projet : tests de sécurité entre chaque version).
+# Dependabot ouvre une PR groupée par semaine ; build.yml y rejoue les tests JVM et la compilation.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Brussels
+    open-pull-requests-limit: 5
+    groups:
+      androidx:
+        patterns: ["androidx.*", "com.android.*", "org.jetbrains.kotlin*", "org.jetbrains.kotlinx*"]
+      serveurs:
+        patterns: ["org.apache.*", "org.bouncycastle*", "commons-net*", "eu.agno3.jcifs*", "com.squareup.okhttp3*"]
+      autres:
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Europe/Brussels
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"

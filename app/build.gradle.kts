@@ -1,20 +1,22 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.protobuf)
 }
 
 android {
     namespace = "be.elbejjati.filezz.app"
-    compileSdk = 36
+    // Compose 1.13 (BOM 2026.12) et androidx.core 1.20 exigent de compiler contre l'API 37.1 au moins.
+    // targetSdk reste 36 : le comportement à l'exécution ne change pas.
+    compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "be.elbejjati.filezz.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.0.0"
+        versionCode = 12
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -86,9 +88,10 @@ android {
         }
     }
     // Client Quick Share de test, partagé par les tests JVM et E2E.
+    // (Kotlin intégré d'AGP 9 : les dossiers Kotlin supplémentaires se déclarent dans `kotlin`, pas `java`.)
     sourceSets {
-        getByName("test").java.srcDir("src/sharedTest/java")
-        getByName("androidTest").java.srcDir("src/sharedTest/java")
+        named("test") { kotlin.directories += "src/sharedTest/java" }
+        named("androidTest") { kotlin.directories += "src/sharedTest/java" }
     }
     testOptions {
         // Tests JVM : les classes Android non simulées renvoient des valeurs par défaut au lieu de planter.

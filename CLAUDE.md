@@ -1,7 +1,9 @@
 # Filezz — explorateur de fichiers et transfert Wi-Fi
 
 App Android de Mohamed (dépôt GitHub `Momo-ELb/kanal`), écrite en Kotlin + Jetpack Compose.
-Package `be.elbejjati.filezz.app`, minSdk 26, targetSdk 36 (exigé par Google Play ; AGP 8.13, Kotlin 2.2, Gradle 8.14). Les écrans de référence sont sur le canvas Claude Design
+Package `be.elbejjati.filezz.app`, minSdk 26, targetSdk 36 (exigé par Google Play), compileSdk 37.2 (exigé par Compose 1.13).
+AGP 9.5 (Kotlin intégré : pas de plugin `org.jetbrains.kotlin.android`, la version de Kotlin est celle du plugin Compose),
+Kotlin 2.4, Gradle 9.6, Compose BOM 2026.12. Règle du projet : toujours la dernière AGP stable. Les écrans de référence sont sur le canvas Claude Design
 « Filezz — explorateur de fichiers et transfert Wi-Fi » : https://claude.ai/artifact/2qgURnK5tN55mEA7AxCvxG
 
 ## Règles du projet
@@ -28,6 +30,17 @@ Package `be.elbejjati.filezz.app`, minSdk 26, targetSdk 36 (exigé par Google Pl
   GitHub Actions compile et publie `Filezz.apk` + `Filezz-debug.apk` dans les Releases.
 - Signature : `app/debug.keystore` (dans le dépôt) pour que les builds s'installent l'un sur l'autre.
   Clé de production : secrets `KANAL_KEYSTORE_B64`, `KANAL_STORE_PASSWORD`, `KANAL_KEY_ALIAS`, `KANAL_KEY_PASSWORD`.
+
+## Sécurité (workflow `security.yml`, règle du projet : tests de sécurité entre chaque version)
+
+- CodeQL (`java-kotlin` sur la compilation réelle, `javascript-typescript` pour la page web embarquée, `actions` pour les
+  workflows), requêtes `security-extended`, sur `main`, sur chaque PR et chaque lundi. Résultats : Security › Code scanning.
+- Scan des dépendances : `gradle/actions/dependency-submission` résout le graphe de la release, puis
+  `.github/scripts/osv_check.py` vérifie chaque dépendance contre la base OSV (bloquant ; exceptions justifiées dans
+  `.github/osv-ignore.txt`). Le graphe est aussi envoyé à GitHub (alertes Dependabot, `dependency-review-action` sur
+  les PR), ce qui ne marche qu'une fois le graphe de dépendances activé dans les réglages du dépôt.
+- `dependabot.yml` : PR groupées chaque lundi (Gradle et GitHub Actions) ; `build.yml` y rejoue les tests JVM.
+- Côté GitHub (réglages du dépôt, à activer par Mohamed) : alertes Dependabot, secret scanning et push protection.
 
 ## Tests (obligatoires à la fin de chaque phase et de chaque lot)
 
