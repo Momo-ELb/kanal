@@ -1,0 +1,5 @@
+• Daha güvenli aktarım: web sayfası, FTP sunucusu ve eşleştirme, Wi-Fi ağındaki izinsiz erişime karşı daha iyi korunuyor.
+• Çöp kutusu ve bağlantılar, bozuk bir dosyada bile daha sağlam.
+• Daha erişilebilir: ekran okuyucu düğmeleri ve anahtarları açıkça söylüyor.
+• Özel ayarların artık Google yedeğine eklenmiyor.
+• Telefonunun dili ne olursa olsun 9 dilin hepsi her zaman kullanılabilir.
