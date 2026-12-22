@@ -3,3 +3,4 @@
 • Daha erişilebilir: ekran okuyucu düğmeleri ve anahtarları açıkça söylüyor.
 • Özel ayarların artık Google yedeğine eklenmiyor.
 • Telefonunun dili ne olursa olsun 9 dilin hepsi her zaman kullanılabilir.
+• NAS bağlantısı (SMB) artık “i” harfi içeren kullanıcı adlarıyla da çalışıyor.

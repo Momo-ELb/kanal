@@ -2,6 +2,7 @@
 
 package be.elbejjati.filezz.app.ui.home
 
+import be.elbejjati.filezz.app.util.ltr
 import be.elbejjati.filezz.app.util.tr
 import be.elbejjati.filezz.app.util.trn
 
@@ -381,7 +382,7 @@ private fun VolumeHeader(v: Volume, icon: ImageVector, primary: Boolean, onClick
         Column(Modifier.weight(1f)) {
             Text(v.label, style = KType.bodyStrong, color = k.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (primary) v.root.absolutePath else tr("%1\$s libres sur %2\$s", Fmt.size(v.free), Fmt.size(v.total)),
+                if (primary) ltr(v.root.absolutePath) else tr("%1\$s libres sur %2\$s", Fmt.size(v.free), Fmt.size(v.total)),
                 style = KType.meta, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

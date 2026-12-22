@@ -2,6 +2,7 @@
 
 package be.elbejjati.filezz.app.ui.explorer
 
+import be.elbejjati.filezz.app.util.ltr
 import be.elbejjati.filezz.app.util.tr
 import be.elbejjati.filezz.app.util.trn
 
@@ -299,7 +300,7 @@ fun DetailsDialog(item: FileItem, onDismiss: () -> Unit) {
                 if (item.isDir) Detail(tr("Contenu"), Fmt.count(item.childCount))
                 if (item.modified > 0) Detail(tr("Modifié"), Fmt.dateTime(item.modified))
                 Detail(tr("Emplacement"), when (item.origin) {
-                    be.elbejjati.filezz.app.data.Origin.LOCAL -> item.file.parent ?: "/"
+                    be.elbejjati.filezz.app.data.Origin.LOCAL -> ltr(item.file.parent ?: "/")
                     be.elbejjati.filezz.app.data.Origin.ARCHIVE -> tr("Dans l’archive : /") + item.ref.substringBeforeLast('/', "")
                     be.elbejjati.filezz.app.data.Origin.REMOTE -> tr("Sur le serveur : /") + item.ref.substringBeforeLast('/', "")
                 })
