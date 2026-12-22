@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import be.elbejjati.filezz.app.backup.Backups
 import be.elbejjati.filezz.app.data.BackupConfig
 import be.elbejjati.filezz.app.data.ConnType
 import be.elbejjati.filezz.app.data.DualPaneMode
@@ -55,13 +56,15 @@ import java.net.Socket
  * 1) `StoreShotsSetup` enregistre la langue et prépare des fichiers de démonstration (sans ouvrir l'app) ; les photos
  *    (`store/art/photos`) et les gros fichiers sont posés par `store-shots.sh`,
  * 2) `StoreShotsTest`, lancé dans un nouveau processus, ouvre Filezz dans cette langue et prend les captures
- *    dans `Android/data/be.elbejjati.filezz.app/files/shots/<langue>/`. Ignorés par les tests E2E ordinaires.
+ *    dans `files/shots/<langue>/` de l'app. Ignorés par les tests E2E ordinaires.
  */
 private val args get() = InstrumentationRegistry.getArguments()
 private val shotsLang: String? get() = args.getString("shots")
 private val ctx get() = InstrumentationRegistry.getInstrumentation().targetContext
-/** Dans l'espace de l'app (Android/data) : ni l'explorateur ni l'analyse ne le montrent sur les captures. */
-private val shotsRoot get() = ctx.getExternalFilesDir("shots")!!
+/** Dans l'espace privé de l'app : ni l'explorateur ni l'analyse ne le montrent ; `store-shots.sh` le relit par `run-as`. */
+private val shotsRoot get() = File(ctx.filesDir, "shots").apply { mkdirs() }
+/** Première photo dans l'ordre des noms (la liste ne compose que ce qui est à l'écran). */
+private const val FIRST_PHOTO = "IMG_20261112_190020.jpg"
 private const val VAULT_PW = "Coffre-2026"
 
 /** Noms de démonstration dans la langue de la capture : la TV appairée, puis les papiers du coffre. */
@@ -118,6 +121,7 @@ class StoreShotsSetup {
             smbServers = listOf(SmbServer(label = "NAS", host = nas, user = "filezz", password = "filezz-smb"))
             // Sauvegarde vers Nextcloud, pas encore activée : la capture l'active et attend « À jour ».
             runCatching { Remotes.create(cloud).use { it.delete("Photos", true) } }
+            listOf("Documents", "Notes", "Agenda").forEach { d -> runCatching { Remotes.create(cloud).use { it.mkdir(d) } } }
             File(ctx.filesDir, "backup").deleteRecursively()
             val camera = File(Environment.getExternalStorageDirectory(), "DCIM/Camera")
             backup = BackupConfig(connId = cloud.id, remoteDir = "Photos", sources = listOf(camera.absolutePath))
@@ -283,12 +287,14 @@ class StoreShotsTest {
             tap(tr("Sauvegarde"))
             compose.waitForText("Nextcloud", timeout = 15_000, substring = true)
             compose.onAllNodes(hasContentDescription(tr("Sauvegarde automatique")) and isToggleable()).onFirst().performClick()
-            // La tâche périodique part aussitôt ; sinon on la lance à la main.
+            // La tâche périodique part aussitôt. On l'attend, puis on repart de zéro pour montrer une vraie première passe.
             runCatching { compose.waitForText(tr("À jour"), timeout = 25_000) }
-            if (!has(tr("À jour"))) {
-                tap(tr("Sauvegarder maintenant"))
-                compose.waitForText(tr("À jour"), timeout = 60_000)
-            }
+            compose.waitUntil(60_000) { !Backups.state.value.active }
+            File(ctx.filesDir, "backup").deleteRecursively()
+            Prefs(ctx).remotes.first { it.type == ConnType.WEBDAV }.let { c -> runCatching { Remotes.create(c).use { it.delete("Photos", true) } } }
+            tap(tr("Sauvegarder maintenant"))
+            compose.waitUntil(60_000) { Backups.state.value.let { !it.active && (it.last?.sent ?: 0) > 0 } }
+            compose.waitForText(tr("À jour"), timeout = 15_000)
             shot("8-backup")
             back()
         }
@@ -308,10 +314,10 @@ class StoreShotsTest {
 
         step("explorer") {
             openFolder("DCIM", "Camera")
-            compose.waitForText("IMG_20261213_101502.jpg", timeout = 15_000)
+            compose.waitForText(FIRST_PHOTO, timeout = 15_000)
             view(tr("Grille"))
             shot("2-explorer", 4_000)
-            val picks = listOf("IMG_20261112_190020.jpg", "IMG_20261119_103312.jpg", "IMG_20261122_181937.jpg")
+            val picks = listOf(FIRST_PHOTO, "IMG_20261119_103312.jpg", "IMG_20261122_181937.jpg")
             compose.onAllNodes(hasText(picks[0])).onFirst().performTouchInput { longClick() }
             compose.waitForIdle()
             picks.drop(1).forEach { compose.onAllNodes(hasText(it)).onFirst().performClick() }
@@ -357,7 +363,7 @@ class StoreShotsTest {
             compose.waitForText("DCIM", timeout = 15_000)
             tap("DCIM")
             tap("Camera")
-            compose.waitForText("IMG_20261213_101502.jpg", timeout = 30_000)
+            compose.waitForText(FIRST_PHOTO, timeout = 30_000)
             view(tr("Grille"))
             val right = compose.onAllNodes(hasText("Download") and hasClickAction()).onLast()
             runCatching { right.performScrollTo() }
