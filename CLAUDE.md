@@ -45,7 +45,7 @@ Kotlin 2.4, Gradle 9.6, Compose BOM 2026.12. Règle du projet : toujours la dern
   les PR), ce qui ne marche qu'une fois le graphe de dépendances activé dans les réglages du dépôt.
 - Secrets : job « Scan des secrets » de `security.yml`, gitleaks sur tout l'historique et toutes les branches (bloquant ;
   les `*-mapping.txt` générés par R8 sont écartés).
-- SonarQube (`sonarqube.yml`, sur `main` et chaque PR) : SonarQube Community jetable sur le runner, sans compte ni jeton à
+- SonarQube (`sonarqube.yml`, sur chaque PR) : SonarQube Community jetable sur le runner, sans compte ni jeton à
   garder, avec Android Lint et la couverture des tests JVM. `.github/scripts/sonar_report.py` échoue sur tout bug ou
   vulnérabilité absent de `.github/sonar-accept.txt` (« règle fichier # raison »), et sous 50 % de couverture hors écrans.
   Rapport dans le résumé du run et l'artefact `sonarqube`. En local, avec Docker :
@@ -54,7 +54,10 @@ Kotlin 2.4, Gradle 9.6, Compose BOM 2026.12. Règle du projet : toujours la dern
 - Règles à garder dans le code : un nom venu d'un serveur, d'une clé USB ou d'un index passe par `FileOps.isPlainName` avant
   de devenir un chemin ; rien de privé dans la sauvegarde Google (`res/xml/data_extraction_rules.xml`, `backup_rules.xml`) ;
   la page web ne sert jamais un document actif (HTML, SVG, XML) dans l'onglet ; le FTP ne parle qu'à l'appareil connecté.
-- `dependabot.yml` : PR groupées chaque lundi (Gradle et GitHub Actions) ; `build.yml` y rejoue les tests JVM.
+- `dependabot.yml` : PR groupées chaque lundi (Gradle et GitHub Actions) ; `sonarqube.yml` y rejoue les tests JVM.
+- Chaque contrôle une seule fois, sur la PR (build, sécurité, SonarQube). Après la fusion, `main` ne refait que le build qui
+  publie, la sécurité (référence de Code scanning) et les tests E2E, qui ne tournent pas sur les PR. Ne fusionner que
+  quand la PR est verte.
 - Côté GitHub (réglages du dépôt, à activer par Mohamed) : alertes Dependabot, secret scanning et push protection.
 
 ## Tests (obligatoires à la fin de chaque phase et de chaque lot)
@@ -62,7 +65,8 @@ Kotlin 2.4, Gradle 9.6, Compose BOM 2026.12. Règle du projet : toujours la dern
 Aucune phase n'est livrée tant que les deux niveaux de tests ne passent pas, et chaque nouvelle fonction
 arrive avec ses tests (intégration + parcours E2E).
 
-- **Intégration (JVM)** — `app/src/test/`, lancés par `build.yml` avant la compilation (`./gradlew testDebugUnitTest`).
+- **Intégration (JVM)** — `app/src/test/`, lancés par `sonarqube.yml` sur les PR et par `build.yml` avant la compilation
+  sur `main` (`./gradlew testDebugUnitTest`).
   S'ils échouent, aucun APK n'est publié.
   - `FileOpsTest` : lister, trier, copier/déplacer récursif avec progression, doublons numérotés, renommer, supprimer, rechercher.
   - `ServersIntegrationTest` : vrais serveurs Filezz + vrais clients (Commons Net, MINA SSHD) : envoi/réception,
