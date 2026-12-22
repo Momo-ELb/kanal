@@ -10,6 +10,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,6 +54,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -504,7 +507,11 @@ private fun AddressRow(tag: String, address: String, onCopy: () -> Unit) {
         Box(Modifier.width(48.dp).height(26.dp).clip(RoundedCornerShape(8.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
             Text(tag, style = KType.meta.copy(fontWeight = KType.labelStrong.fontWeight), color = k.accentInk)
         }
-        Text(ltr(address), style = KType.mono, color = k.ink, modifier = Modifier.weight(1f), maxLines = 1)
+        // Adresse entière, clé comprise : la taille baisse plutôt que de couper après « ? ».
+        BasicText(
+            ltr(address), Modifier.weight(1f), style = KType.mono.copy(color = k.ink), softWrap = false, maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = KType.mono.fontSize, stepSize = 0.5.sp),
+        )
         KIconButton(KIcons.Copy, tr("Copier l’adresse %1\$s", tag), onCopy, iconSize = 20.dp)
     }
 }
