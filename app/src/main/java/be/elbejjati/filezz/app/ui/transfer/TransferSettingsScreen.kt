@@ -1,5 +1,6 @@
 package be.elbejjati.filezz.app.ui.transfer
 
+import be.elbejjati.filezz.app.util.ltr
 import be.elbejjati.filezz.app.util.tr
 
 import androidx.activity.compose.BackHandler
@@ -191,7 +192,7 @@ fun TransferSettingsScreen(onBack: () -> Unit) {
                             text = {
                                 Column {
                                     Text(v.label, style = KType.labelStrong, color = k.ink)
-                                    Text(v.root.absolutePath, style = KType.meta, color = k.ink3)
+                                    Text(ltr(v.root.absolutePath), style = KType.meta, color = k.ink3)
                                 }
                             },
                             leadingIcon = { Icon(if (v.removable) KIcons.Sd else KIcons.Phone, null, modifier = Modifier.size(20.dp)) },

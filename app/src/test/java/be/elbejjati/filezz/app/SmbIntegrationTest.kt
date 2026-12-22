@@ -13,6 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.Locale
 import kotlin.random.Random
 
 /**
@@ -53,6 +54,19 @@ class SmbIntegrationTest {
         assertTrue(r.isFailure)
         assertEquals("Utilisateur ou mot de passe refusé", SmbRepo.describe(r.exceptionOrNull()!!))
         SmbRepo.forget(bad.id)
+    }
+
+    @Test fun `identifiant avec un i accepte sur un telephone en turc`() {
+        val before = Locale.getDefault()
+        val turkish = server.copy(id = "tr")
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            assertTrue(SmbRepo.test(turkish).getOrThrow() >= 1)
+            assertTrue(SmbRepo.isDir(turkish, dir))
+        } finally {
+            Locale.setDefault(before)
+            SmbRepo.forget(turkish.id)
+        }
     }
 
     @Test fun `serveur injoignable`() {

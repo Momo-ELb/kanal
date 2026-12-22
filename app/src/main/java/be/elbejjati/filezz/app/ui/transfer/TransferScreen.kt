@@ -1,5 +1,6 @@
 package be.elbejjati.filezz.app.ui.transfer
 
+import be.elbejjati.filezz.app.util.ltr
 import be.elbejjati.filezz.app.util.tr
 
 import android.Manifest
@@ -503,7 +504,7 @@ private fun AddressRow(tag: String, address: String, onCopy: () -> Unit) {
         Box(Modifier.width(48.dp).height(26.dp).clip(RoundedCornerShape(8.dp)).background(k.accentSoft), contentAlignment = Alignment.Center) {
             Text(tag, style = KType.meta.copy(fontWeight = KType.labelStrong.fontWeight), color = k.accentInk)
         }
-        Text(address, style = KType.mono, color = k.ink, modifier = Modifier.weight(1f), maxLines = 1)
+        Text(ltr(address), style = KType.mono, color = k.ink, modifier = Modifier.weight(1f), maxLines = 1)
         KIconButton(KIcons.Copy, tr("Copier l’adresse %1\$s", tag), onCopy, iconSize = 20.dp)
     }
 }
