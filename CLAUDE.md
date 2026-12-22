@@ -19,6 +19,7 @@ Kotlin 2.4, Gradle 9.6, Compose BOM 2026.12. Règle du projet : toujours la dern
   français du code est la clé, toujours écrit `tr("…", args)` avec `%1\$s`, `%2\$s`… (et `%%` pour « % »), pluriels par
   `trn(n, un, plusieurs)`. Traductions dans `app/src/main/resources/i18n/<langue>.json` (ce qui manque retombe sur
   l'anglais puis le français). Un texte ajouté ou changé = l'ajouter aux 8 fichiers JSON (`I18nTest` échoue sinon).
+  Une adresse ou un chemin affiché passe par `ltr(…)`, sinon l'arabe le remet dans le désordre.
   Registre : tutoiement en nl, tr, es, it ; « вы » en russe ; « você » en portugais. Choix de la langue : Réglages ›
   Langue (`AppLanguage`, l'app redémarre). Textes système (nom, canaux de notification) dans `res/values-*/strings.xml`.
 - Icône : piste E « Duo de dossiers » (dossier bleu `#2B59FF` derrière, dossier orange `#F26B1D` devant, fond `#E7EDFF`),
@@ -160,7 +161,7 @@ arrive avec ses tests (intégration + parcours E2E).
     (« Fichiers », D-pad, « Accueil »), Quick Share accepté avec la touche OK. Ignoré sur téléphone.
   - Rapport : artefact `tests-e2e`, pré-releases `e2e-buildN` et `e2e-tv-buildN`.
 - **Hors E2E** (ignorés sans leur argument d'instrumentation) : `StoreShotsTest` (captures de la fiche, `store-shots.yml`,
-  branche `store-shots`) et `PlayVideosTest` (vidéos des déclarations Play, `play-videos.yml`, branche `play-videos`,
+  branche `store-shots` ou à la main ; affiches ensuite avec `store/art/gen.py`) et `PlayVideosTest` (vidéos des déclarations Play, `play-videos.yml`, branche `play-videos`,
   UiAutomator pour l'installeur et le volet des notifications). `play-bundle.yml` (branche `play-bundle`) compile l'App
   Bundle signé avec la clé de debug, à re-signer avec la clé d'importation tant que les secrets `KANAL_*` manquent.
 - Les tests trouvent les éléments par leur texte et leurs descriptions d'accessibilité : changer un libellé = mettre à jour le test.
