@@ -151,3 +151,18 @@ ou `bash store/cle-upload.sh` ; ensuite `Filezz.aab` signé sort directement de 
 Bundle plus gros que la limite de l'extension Chrome (3,8 Mo) : le pousser sur une branche technique (`play-upload`,
 `[skip ci]`), puis dans la page de la Console le récupérer par `fetch()` sur raw.githubusercontent.com et le poser sur le
 champ fichier `.aab` avec un `DataTransfer` (la CSP de la Console autorise raw.githubusercontent.com, pas les Releases).
+
+## Mise à jour 1.0.2 (13) — 22 déc. 2026
+
+Sécurité, stockage et accessibilité (#7), plus trois bugs vus en refaisant les captures (#10) : connexion SMB en turc, adresses
+en arabe, adresse de la page web coupée. Notes de version `changelogs/13.txt`.
+
+- Les secrets `KANAL_*` sont en place : `Filezz.aab` signé sort de `build.yml` dans la Release de `main` (certificat
+  `E8:74:A3:04…8E:13:4D`, celui que Google attend). Plus besoin de `play-bundle.yml` ni de `jarsigner`. Les APK des Releases
+  sont signés avec cette clé : ils ne s'installent pas par-dessus ceux d'avant la v1.0.2-build102.
+- Fiche : nouvelle bannière, 8 affiches téléphone et 4 affiches TV dans chacune des 9 langues (`store/art/`, fichiers sur la
+  branche `play-upload`). Nouvelles images non signalées comme créées avec l'IA (choix de Mohamed).
+- La 1.0.1 (12) n'avait pas encore été approuvée : l'envoi de la 1.0.2 relance l'examen (choix de Mohamed).
+
+Envoi des images dans la Console : le champ du panneau « Bibliothèque de composants » n'accepte qu'un fichier à la fois et
+l'ajoute à l'emplacement ouvert ; retirer d'abord les anciennes. « Enregistrer comme brouillon », puis « Langue suivante ».

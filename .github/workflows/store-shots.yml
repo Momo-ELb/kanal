@@ -43,7 +43,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          disk-size: 4096M
+          disk-size: 24576M
           ram-size: 2048M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
