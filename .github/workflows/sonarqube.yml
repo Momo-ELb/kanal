@@ -4,11 +4,9 @@ name: SonarQube
 # l'analyse (ni compte, ni jeton à garder, rien n'est envoyé ailleurs), avec Android Lint et la couverture des tests JVM.
 # Bloquant : tout bug ou vulnérabilité absent de .github/sonar-accept.txt, ou une couverture sous le minimum.
 # Rapport : résumé du run et artefact « sonarqube ». En local : voir CLAUDE.md, « Sécurité ».
+# Sur chaque PR, pas une seconde fois après la fusion : le code est le même.
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["store/**", "**/*.md"]
   pull_request:
     branches: [main]
     paths-ignore: ["store/**", "**/*.md"]
@@ -16,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: sonarqube-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   sonarqube:
@@ -71,3 +73,4 @@ jobs:
             sonarqube.md
             app/build/reports/lint-results-debug.html
             app/build/reports/coverage/test/debug/
+            app/build/reports/tests/testDebugUnitTest/

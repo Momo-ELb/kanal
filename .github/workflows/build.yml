@@ -2,11 +2,19 @@ name: Build APK
 
 on:
   push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 # Nécessaire pour publier l'APK dans les Releases du dépôt.
 permissions:
   contents: write
+
+# Un nouveau commit sur une PR annule le contrôle du précédent ; un build de main va toujours au bout (il publie).
+concurrency:
+  group: build-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -32,14 +40,17 @@ jobs:
         if: env.KANAL_KEYSTORE_B64 != ''
         run: echo "$KANAL_KEYSTORE_B64" | base64 -d > app/release.keystore
 
+      # Sur une PR, les tests JVM et leurs serveurs tournent dans sonarqube.yml (avec la couverture), pas ici.
       # Vrai serveur Samba pour SmbIntegrationTest (partage « partage », utilisateur « filezz »).
       - name: Serveur Samba de test
+        if: github.event_name != 'pull_request'
         run: |
           .github/scripts/samba.sh
           echo "KANAL_SMB_HOST=127.0.0.1" >> "$GITHUB_ENV"
 
       # Vrai serveur WebDAV pour RemoteFsTest (rclone, utilisateur « filezz »).
       - name: Serveur WebDAV de test
+        if: github.event_name != 'pull_request'
         run: |
           .github/scripts/webdav.sh
           echo "KANAL_DAV_URL=http://127.0.0.1:8081" >> "$GITHUB_ENV"
@@ -47,10 +58,11 @@ jobs:
       # Tests unitaires et d'intégration JVM : couche fichiers, archives, analyse, doublons, nettoyage,
       # vrais serveurs FTP/SFTP avec de vrais clients, vrai serveur SMB. S'ils échouent, aucun APK n'est publié.
       - name: Tests d'intégration (JVM)
+        if: github.event_name != 'pull_request'
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Rapport des tests JVM
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: tests-jvm
