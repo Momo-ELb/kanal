@@ -54,6 +54,8 @@ demo network -e wifi show -e level 4 -e fully true
 demo network -e mobile hide
 demo notifications -e visible false
 adb shell cmd uimode night no
+# Nom de l'appareil montré par « Appairer un appareil » (sinon « AOSP TV on x86 »).
+if [[ "$OUT" == *tv* ]]; then adb shell settings put global device_name "TV"; fi
 
 for l in fr en nl tr ru ar pt es it; do
   echo "== $l"
