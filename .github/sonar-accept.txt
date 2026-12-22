@@ -1,0 +1,9 @@
+# Points SonarQube examinés et acceptés : « règle fichier # raison » (lu par .github/scripts/sonar_report.py).
+# Tout autre bug, vulnérabilité ou point de sécurité fait échouer le workflow « SonarQube ».
+
+kotlin:S5324 QuickShareHub.kt # Les fichiers reçus vont dans Téléchargements/Quick Share, choisi par la personne et accepté à l'écran.
+kotlin:S5324 Storage.kt # Un explorateur de fichiers lit et écrit le stockage partagé : c'est sa fonction.
+kotlin:S5332 Remote.kt # Client FTP demandé par la personne ; SFTP et FTPS sont proposés à côté.
+kotlin:S5542 QsCrypto.kt # AES-CBC imposé par le protocole Quick Share ; le HMAC est vérifié avant tout déchiffrement.
+kotlin:S6474 projet # Dépendances contrôlées par le scan OSV ; pas de verification-metadata.xml, à refaire à chaque PR Dependabot.
+xml:S5332 AndroidManifest.xml # HTTP permis pour le WebDAV et Filezz Link du réseau local (network_security_config.xml).

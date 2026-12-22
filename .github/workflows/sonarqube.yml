@@ -1,0 +1,73 @@
+name: SonarQube
+
+# Qualité et sécurité du code (règle du projet « Android apps ») : SonarQube Community, lancé sur le runner le temps de
+# l'analyse (ni compte, ni jeton à garder, rien n'est envoyé ailleurs), avec Android Lint et la couverture des tests JVM.
+# Bloquant : tout bug ou vulnérabilité absent de .github/sonar-accept.txt, ou une couverture sous le minimum.
+# Rapport : résumé du run et artefact « sonarqube ». En local : voir CLAUDE.md, « Sécurité ».
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["store/**", "**/*.md"]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["store/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonarqube:
+    name: Analyse SonarQube
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SONAR_HOST_URL: http://127.0.0.1:9000
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # SonarQube date chaque ligne avec l'historique git
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+
+      # Les mêmes vrais serveurs que build.yml, pour que la couverture compte le SMB et le WebDAV.
+      - name: Serveurs de test (Samba, WebDAV)
+        run: |
+          .github/scripts/samba.sh
+          .github/scripts/webdav.sh
+          echo "KANAL_SMB_HOST=127.0.0.1" >> "$GITHUB_ENV"
+          echo "KANAL_DAV_URL=http://127.0.0.1:8081" >> "$GITHUB_ENV"
+
+      - name: Tests JVM avec couverture, Android Lint
+        run: ./gradlew createDebugUnitTestCoverageReport lintDebug --stacktrace
+
+      - name: Démarrer SonarQube
+        run: |
+          token=$(.github/scripts/sonar_server.sh)
+          echo "::add-mask::$token"
+          echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Analyser
+        run: ./gradlew sonar -Dsonar.qualitygate.wait=true --stacktrace
+
+      - name: Rapport et verdict
+        run: python3 .github/scripts/sonar_report.py sonarqube.md
+
+      - name: Résumé du run
+        if: always()
+        run: if [ -f sonarqube.md ]; then cat sonarqube.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sonarqube
+          path: |
+            sonarqube.md
+            app/build/reports/lint-results-debug.html
+            app/build/reports/coverage/test/debug/
