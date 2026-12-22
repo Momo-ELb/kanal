@@ -1,0 +1,5 @@
+• Safer transfers: the web page, FTP server and pairing are better protected against unauthorized access on your Wi-Fi.
+• Sturdier trash and connections, even with a damaged file.
+• More accessible: buttons and switches are clearly announced by screen readers.
+• Your private settings are no longer included in Google backup.
+• All 9 languages are always available, whatever your phone's language.

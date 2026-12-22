@@ -1,0 +1,5 @@
+• Transferts mieux protégés : page web, serveur FTP et appairage résistent mieux aux accès non autorisés sur le Wi-Fi.
+• Corbeille et connexions plus solides, même avec un fichier abîmé.
+• Plus accessible : boutons et interrupteurs annoncés clairement par le lecteur d'écran.
+• Tes réglages privés ne partent plus dans la sauvegarde Google.
+• Les 9 langues sont toujours disponibles, quelle que soit celle du téléphone.

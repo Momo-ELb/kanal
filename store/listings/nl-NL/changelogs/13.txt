@@ -1,0 +1,5 @@
+• Veiligere overdracht: de webpagina, de FTP-server en het koppelen zijn beter beschermd tegen onbevoegde toegang op je wifi.
+• Prullenbak en verbindingen zijn robuuster, ook bij een beschadigd bestand.
+• Toegankelijker: knoppen en schakelaars worden duidelijk voorgelezen door de schermlezer.
+• Je privé-instellingen gaan niet meer mee in de Google-back-up.
+• Alle 9 talen zijn altijd beschikbaar, ongeacht de taal van je telefoon.
