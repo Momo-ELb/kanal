@@ -118,7 +118,8 @@ class StoreShotsSetup {
                 cloud,
                 RemoteConn(type = ConnType.FTP, label = "Raspberry Pi", host = if (alias) "192.168.1.25" else "127.0.0.1", port = 2121, user = "filezz", password = "Kx7p-2Qam"),
             )
-            smbServers = listOf(SmbServer(label = "NAS", host = nas, user = "filezz", password = "filezz-smb"))
+            // En majuscules : en turc, jcifs-ng met « filezz » en « FİLEZZ » et le serveur refuse (Samba ignore la casse).
+            smbServers = listOf(SmbServer(label = "NAS", host = nas, user = "FILEZZ", password = "filezz-smb"))
             // Sauvegarde vers Nextcloud, pas encore activée : la capture l'active et attend « À jour ».
             runCatching { Remotes.create(cloud).use { it.delete("Photos", true) } }
             listOf("Documents", "Notes", "Agenda").forEach { d -> runCatching { Remotes.create(cloud).use { it.mkdir(d) } } }
