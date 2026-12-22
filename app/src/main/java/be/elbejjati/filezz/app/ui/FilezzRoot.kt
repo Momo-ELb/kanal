@@ -1,5 +1,6 @@
 package be.elbejjati.filezz.app.ui
 
+import androidx.compose.runtime.mutableIntStateOf
 import be.elbejjati.filezz.app.util.tr
 import be.elbejjati.filezz.app.util.trn
 
@@ -141,7 +142,7 @@ fun FilezzRoot(requestedTab: MutableState<String?>) {
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
     // Contenu des écrans plein écran (chemins : survit à une rotation)
     var viewPaths by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var viewIndex by rememberSaveable { mutableStateOf(0) }
+    var viewIndex by rememberSaveable { mutableIntStateOf(0) }
     var renamePaths by rememberSaveable { mutableStateOf(listOf<String>()) }
     var linkConn by rememberSaveable { mutableStateOf("") }
     // Coffre : éléments choisis dans l'explorateur ; visionneuse ouverte depuis le coffre (Retour y ramène).

@@ -56,7 +56,8 @@ data class SmbServer(
 
         fun listFromJson(json: String?): List<SmbServer> = runCatching {
             val a = JSONArray(json ?: "[]")
-            (0 until a.length()).map { fromJson(a.getJSONObject(it)) }
+            // Une entrée illisible est ignorée, sans faire perdre les autres connexions.
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { fromJson(it) } }
         }.getOrDefault(emptyList())
     }
 }

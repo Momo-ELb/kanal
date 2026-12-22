@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -256,7 +258,8 @@ private fun Stopped(
     Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(112.dp).clip(CircleShape).background(k.surface).border(1.dp, k.border, CircleShape)
-                .clickable(enabled = !starting && any, role = Role.Button, onClickLabel = tr("Démarrer le serveur"), onClick = onStart),
+                .clickable(enabled = !starting && any, role = Role.Button, onClickLabel = tr("Démarrer le serveur"), onClick = onStart)
+                .semantics { contentDescription = tr("Démarrer le serveur") },
             contentAlignment = Alignment.Center,
         ) {
             if (starting) CircularProgressIndicator(color = k.accent, strokeWidth = 3.dp, modifier = Modifier.size(40.dp))
@@ -309,7 +312,7 @@ private fun ProtocolCard(icon: ImageVector, name: String, desc: String, on: Bool
                 Icon(icon, null, tint = k.accent, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.weight(1f))
-            KSwitch(on, onChange)
+            KSwitch(on, onChange, modifier = Modifier.semantics { contentDescription = name })
         }
         Text(name, style = KType.section, color = k.ink, modifier = Modifier.padding(top = 12.dp))
         Text(desc, style = KType.small, color = k.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)

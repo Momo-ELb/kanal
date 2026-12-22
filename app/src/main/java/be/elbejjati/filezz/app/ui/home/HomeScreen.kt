@@ -7,6 +7,7 @@ import be.elbejjati.filezz.app.util.trn
 
 import android.app.Application
 import android.os.Environment
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -338,6 +339,7 @@ fun HomeScreen(
                             Box(
                                 Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp))
                                     .background(if (on) k.surface else k.surface2)
+                                    .semantics { selected = on }
                                     .clickable(role = Role.RadioButton, onClickLabel = tr("Double volet : %1\$s", m.label)) { onDualPane(m) },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -508,6 +510,7 @@ private fun LanguageRow() {
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                                 .background(if (on) k.accentSoft else androidx.compose.ui.graphics.Color.Transparent)
+                                .semantics { selected = on }
                                 .clickable(role = Role.RadioButton) {
                                     open = false
                                     if (!on) be.elbejjati.filezz.app.util.AppLanguage.change(context, code)

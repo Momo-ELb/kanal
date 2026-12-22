@@ -115,6 +115,12 @@ object FileOps {
         if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length()
     }
 
+    /**
+     * Vrai si [name] désigne un élément d'un dossier, et rien d'autre : pas de « .. », de « / » ni de caractère nul.
+     * À vérifier pour tout nom venu d'ailleurs (serveur, index sur une clé USB) avant d'en faire un chemin.
+     */
+    fun isPlainName(name: String): Boolean = name.isNotBlank() && name != "." && name != ".." && name.none { it == '/' || it == '\u0000' }
+
     /** "nom (2).ext" si "nom.ext" existe déjà dans [dir]. */
     fun uniqueTarget(dir: File, name: String): File {
         var target = File(dir, name)

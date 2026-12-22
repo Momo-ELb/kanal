@@ -163,7 +163,10 @@ class FilezzHttp(
 
     private fun authorized(r: Req): Boolean {
         val given = r.query["k"] ?: r.cookies["filezz_k"] ?: return false
-        return MessageDigest.isEqual(given.toByteArray(), key.toByteArray())
+        val ok = MessageDigest.isEqual(given.toByteArray(), key.toByteArray())
+        // Essayer toutes les clés une à une devient impraticable ; sans effet pour qui a la bonne.
+        if (!ok) Thread.sleep(WRONG_KEY_DELAY_MS)
+        return ok
     }
 
     /** L'appareil appairé qui présente son jeton, ou null. */
@@ -174,13 +177,17 @@ class FilezzHttp(
         return h.registry.find(auth.substring(7).trim())
     }
 
+    /** Taille annoncée du corps ; négative ou illisible, la requête est refusée. */
+    private fun bodyLength(r: Req): Long =
+        r.header("content-length")?.toLongOrNull()?.takeIf { it >= 0 } ?: throw HttpError(411, tr("Taille manquante"))
+
     private fun readJson(r: Req): JSONObject {
-        val length = r.header("content-length")?.toIntOrNull() ?: throw HttpError(411, tr("Taille manquante"))
+        val length = bodyLength(r)
         if (length > 8192) throw HttpError(400, tr("Requête trop grande"))
-        val buf = ByteArray(length)
+        val buf = ByteArray(length.toInt())
         var off = 0
-        while (off < length) {
-            val n = r.body.read(buf, off, length - off)
+        while (off < buf.size) {
+            val n = r.body.read(buf, off, buf.size - off)
             if (n < 0) break
             off += n
         }
@@ -377,12 +384,16 @@ class FilezzHttp(
         val len = f.length()
         val type = URLConnection.guessContentTypeFromName(f.name) ?: "application/octet-stream"
         val range = r.header("range")?.let { parseRange(it, len) }
-        val attachment = r.query["dl"] == "1"
+        // Un document qui peut contenir un script (HTML, SVG…) est toujours téléchargé : ouvert dans le navigateur, il
+        // aurait la clé d'accès et pourrait lire, modifier ou supprimer tout le dossier partagé.
+        val active = f.extension.lowercase(Locale.ROOT) in ACTIVE_EXTENSIONS || type.contains("html") || type.endsWith("xml")
+        val attachment = active || r.query["dl"] == "1"
         val headers = mutableListOf(
             "Accept-Ranges" to "bytes",
             "Last-Modified" to httpDate.format(Date(f.lastModified())),
             "Content-Disposition" to contentDisposition(f.name, attachment),
         )
+        if (active) headers += "Content-Security-Policy" to "sandbox; default-src 'none'"
         if (range != null) {
             val (start, end) = range
             headers += "Content-Range" to "bytes $start-$end/$len"
@@ -404,10 +415,10 @@ class FilezzHttp(
         val (a, b) = m.destructured
         if (len == 0L) return null
         return when {
-            a.isEmpty() && b.isNotEmpty() -> { val n = b.toLong().coerceAtMost(len); (len - n) to (len - 1) }
+            a.isEmpty() && b.isNotEmpty() -> { val n = (b.toLongOrNull() ?: len).coerceAtMost(len); (len - n) to (len - 1) }
             a.isNotEmpty() -> {
-                val start = a.toLong()
-                val end = if (b.isEmpty()) len - 1 else b.toLong().coerceAtMost(len - 1)
+                val start = a.toLongOrNull() ?: Long.MAX_VALUE
+                val end = if (b.isEmpty()) len - 1 else (b.toLongOrNull() ?: Long.MAX_VALUE).coerceAtMost(len - 1)
                 if (start > end || start >= len) throw HttpError(416, tr("Plage refusée"))
                 start to end
             }
@@ -447,7 +458,7 @@ class FilezzHttp(
         val dir = resolve(r.query["path"] ?: "")
         if (!dir.isDirectory) throw HttpError(404, tr("Dossier introuvable"))
         val name = safeName(r.query["name"] ?: throw HttpError(400, tr("Nom manquant")))
-        val length = r.header("content-length")?.toLongOrNull() ?: throw HttpError(411, tr("Taille manquante"))
+        val length = bodyLength(r)
         if (length > dir.usableSpace) throw HttpError(507, tr("Pas assez de place sur le téléphone"))
         val target = unique(dir, name)
         val part = File(dir, ".${target.name}.filezz-part")
@@ -496,6 +507,7 @@ class FilezzHttp(
         sb.append("Connection: close\r\n")
         sb.append("X-Content-Type-Options: nosniff\r\n")
         sb.append("Referrer-Policy: no-referrer\r\n")
+        sb.append("X-Frame-Options: DENY\r\n")
         extra.forEach { (k, v) -> sb.append("$k: $v\r\n") }
         sb.append("\r\n")
         out.write(sb.toString().toByteArray(Charsets.UTF_8))
@@ -520,6 +532,12 @@ div{background:#fff;border:1px solid #E3E6EC;border-radius:24px;padding:32px;max
 <body><div><h1>Clé d’accès manquante</h1><p>Ouvre l’adresse complète affichée dans Filezz (Transfert › Page web), ou scanne son QR code.</p></div></body></html>"""
 
     companion object {
+        /** Attente imposée après une clé d'accès fausse. */
+        const val WRONG_KEY_DELAY_MS = 300L
+
+        /** Types que le navigateur exécuterait dans l'origine de la page. */
+        private val ACTIVE_EXTENSIONS = setOf("html", "htm", "xhtml", "xht", "shtml", "mht", "mhtml", "svg", "svgz", "xml", "xsl", "xslt")
+
         /** La page embarquée (ressource Java `filezz-web/index.html`). */
         fun defaultPage(): ByteArray =
             FilezzHttp::class.java.getResourceAsStream("/filezz-web/index.html")?.use { it.readBytes() }

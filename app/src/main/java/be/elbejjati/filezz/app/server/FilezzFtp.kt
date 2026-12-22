@@ -37,6 +37,11 @@ class FilezzFtp(private val cfg: ServerConfig) {
         listenerFactory.setIdleTimeout(600)
         val data = DataConnectionConfigurationFactory()
         data.setPassivePorts(PASSIVE_PORTS)
+        // Mode actif (PORT) seulement vers le client lui-même : pas de rebond FTP vers une autre machine du réseau.
+        data.setActiveEnabled(true)
+        data.setActiveIpCheck(true)
+        // Mode passif : seul l'appareil connecté peut venir chercher ses données, pas un autre arrivé avant lui.
+        data.setPassiveIpCheck(true)
         listenerFactory.setDataConnectionConfiguration(data.createDataConnectionConfiguration())
         factory.addListener("default", listenerFactory.createListener())
 

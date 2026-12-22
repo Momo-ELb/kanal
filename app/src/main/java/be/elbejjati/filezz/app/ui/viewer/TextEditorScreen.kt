@@ -1,5 +1,7 @@
 package be.elbejjati.filezz.app.ui.viewer
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import be.elbejjati.filezz.app.util.tr
 
 import android.widget.Toast
@@ -120,8 +122,8 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     val undo = remember(file.path) { ArrayDeque<TextFieldValue>() }
     val redo = remember(file.path) { ArrayDeque<TextFieldValue>() }
-    var lastPush by remember { mutableStateOf(0L) }
-    var historyTick by remember { mutableStateOf(0) } // force la mise à jour des boutons annuler / rétablir
+    var lastPush by remember { mutableLongStateOf(0L) }
+    var historyTick by remember { mutableIntStateOf(0) } // force la mise à jour des boutons annuler / rétablir
     val dirty = value.text != saved
 
     fun change(next: TextFieldValue) {
