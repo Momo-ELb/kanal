@@ -1,5 +1,6 @@
 package be.elbejjati.filezz.app.ui.components
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.withStyle
 import android.graphics.drawable.Drawable
 import android.util.LruCache
@@ -191,8 +192,12 @@ fun KCard(
     )
 }
 
+/**
+ * Interrupteur. Dans une ligne qui bascule d'un appui (`Modifier.toggleable`), passer [onCheckedChange] = null : le lecteur
+ * d'écran annonce alors la ligne entière, avec son nom et son état, au lieu d'un interrupteur sans nom.
+ */
 @Composable
-fun KSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+fun KSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true, modifier: Modifier = Modifier) {
     val k = K.c
     Switch(
         checked = checked,
@@ -223,7 +228,7 @@ fun SettingRow(title: String, description: String?, checked: Boolean, onChange: 
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }
+            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -232,7 +237,7 @@ fun SettingRow(title: String, description: String?, checked: Boolean, onChange: 
             Text(title, style = KType.bodyStrong, color = k.ink)
             if (description != null) Text(description, style = KType.small, color = k.ink3)
         }
-        KSwitch(checked, onChange, enabled)
+        KSwitch(checked, null, enabled)
     }
 }
 

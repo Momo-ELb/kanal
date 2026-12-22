@@ -4,6 +4,9 @@ import be.elbejjati.filezz.app.util.tr
 import be.elbejjati.filezz.app.util.trn
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.semantics.selected as isSelected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -135,14 +138,14 @@ fun BulkRenameScreen(files: List<File>, onBack: () -> Unit, onDone: () -> Unit) 
                             Box(Modifier.weight(1f)) { SmallField(tr("Chiffres"), digits) { digits = it.filter(Char::isDigit).take(1) } }
                         }
                         Row(
-                            Modifier.padding(top = 12.dp).fillMaxWidth().clickable(role = Role.Switch) { exif = !exif },
+                            Modifier.padding(top = 12.dp).fillMaxWidth().toggleable(exif, role = Role.Switch) { exif = it },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(tr("Date de prise de vue"), style = KType.labelStrong, color = k.ink)
                                 Text(tr("Lue dans les photos (EXIF), sinon date du fichier"), style = KType.meta, color = k.ink3)
                             }
-                            KSwitch(exif, { exif = it })
+                            KSwitch(exif, null)
                         }
                     } else {
                         TextField2(tr("Rechercher"), find) { find = it }
@@ -213,6 +216,7 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
             val on = value == selected
             Box(
                 Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(if (on) k.surface else androidx.compose.ui.graphics.Color.Transparent)
+                    .semantics { isSelected = on }
                     .clickable(role = Role.RadioButton) { onSelect(value) },
                 contentAlignment = Alignment.Center,
             ) { Text(label, style = if (on) KType.labelStrong else KType.label, color = if (on) k.ink else k.ink2) }

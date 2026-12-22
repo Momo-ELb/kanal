@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 et moins : même règle que data_extraction_rules.xml. Seul le passage direct d'un téléphone à l'autre
+     emporte les réglages ; sans cette condition, rien n'est sauvegardé. -->
+<full-backup-content>
+    <include domain="sharedpref" path="filezz.xml" requireFlags="deviceToDeviceTransfer" />
+    <include domain="file" path="." requireFlags="deviceToDeviceTransfer" />
+</full-backup-content>

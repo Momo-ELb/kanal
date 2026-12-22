@@ -5,6 +5,9 @@ package be.elbejjati.filezz.app.ui.explorer
 import be.elbejjati.filezz.app.util.tr
 import be.elbejjati.filezz.app.util.trn
 
+import androidx.compose.ui.semantics.selected as isSelected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -255,14 +258,14 @@ fun DeleteDialog(items: List<FileItem>, remote: Boolean = false, canTrash: Boole
                 if (canTrash) {
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(k.surface2)
-                            .clickable(role = Role.Switch) { permanent = !permanent }.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            .toggleable(permanent, role = Role.Switch) { permanent = it }.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(tr("Supprimer définitivement"), style = KType.labelStrong, color = k.ink)
                             Text(tr("Sans passer par la corbeille"), style = KType.meta, color = k.ink3)
                         }
-                        be.elbejjati.filezz.app.ui.components.KSwitch(permanent, { permanent = it })
+                        be.elbejjati.filezz.app.ui.components.KSwitch(permanent, null)
                     }
                 }
             }
@@ -355,12 +358,15 @@ fun CompressSheet(
             )
             Choice(tr("Format"), ArchiveFormat.entries.filter { it.canCreate }, format, { it.label }) { format = it }
             Choice(tr("Compression"), Compression.entries, level, { it.label }) { level = it }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.toggleable(protect && format.canEncrypt, enabled = format.canEncrypt, role = Role.Switch) { protect = it },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
                     Text(tr("Protéger par mot de passe"), style = KType.bodyStrong, color = if (format.canEncrypt) k.ink else k.ink3)
                     Text(if (format.canEncrypt) tr("Chiffrement AES-256") else tr("Pas de mot de passe en %1\$s", format.label), style = KType.small, color = k.ink3)
                 }
-                be.elbejjati.filezz.app.ui.components.KSwitch(protect && format.canEncrypt, { protect = it }, enabled = format.canEncrypt)
+                be.elbejjati.filezz.app.ui.components.KSwitch(protect && format.canEncrypt, null, enabled = format.canEncrypt)
             }
             if (protect && format.canEncrypt) {
                 OutlinedTextField(
@@ -398,6 +404,7 @@ private fun <T> Choice(label: String, options: List<T>, selected: T, text: (T) -
                 Box(
                     Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (on) k.surface else Color.Transparent)
+                        .semantics { isSelected = on }
                         .clickable(role = Role.RadioButton) { onSelect(o) },
                     contentAlignment = Alignment.Center,
                 ) {

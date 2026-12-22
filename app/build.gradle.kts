@@ -49,6 +49,8 @@ android {
 
     buildTypes {
         debug {
+            // Couverture des tests JVM (rapport XML lu par SonarQube).
+            enableUnitTestCoverage = true
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
@@ -96,7 +98,13 @@ android {
     testOptions {
         // Tests JVM : les classes Android non simulées renvoient des valeurs par défaut au lieu de planter.
         unitTests.isReturnDefaultValues = true
+        // Robolectric : manifeste fusionné, ressources et écrans réels dans les tests JVM.
+        unitTests.isIncludeAndroidResources = true
         animationsDisabled = true
+    }
+    bundle {
+        // La langue se choisit dans Filezz : Google Play doit livrer toutes les langues, pas seulement celle du téléphone.
+        language.enableSplit = false
     }
     lint {
         abortOnError = false
@@ -106,6 +114,13 @@ android {
 
 // Affiche chaque test dans les logs de la CI, avec la trace complète en cas d'échec.
 tasks.withType<Test>().configureEach {
+    // SSHD se charge par ServiceLoader : une seule copie pour les tests simples et ceux de Robolectric.
+    systemProperty("org.robolectric.packagesToNotAcquire", "org.apache.sshd.")
+    // Couverture : les classes chargées par Robolectric n'ont pas d'emplacement connu de JaCoCo.
+    extensions.findByType<JacocoTaskExtension>()?.apply {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
     testLogging {
         events("passed", "skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
@@ -162,6 +177,10 @@ dependencies {
     testImplementation(libs.junit)
     // Le vrai org.json (l'android.jar des tests JVM n'en a que des bouchons)
     testImplementation(libs.org.json)
+    // Écrans Compose, préférences et manifeste fusionné sans émulateur
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 
     // Tests E2E sur émulateur (interface Compose + serveurs + clients FTP/SFTP)
     androidTestImplementation(platform(libs.androidx.compose.bom))

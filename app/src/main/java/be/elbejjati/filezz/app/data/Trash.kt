@@ -1,8 +1,10 @@
 package be.elbejjati.filezz.app.data
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 /** Un élément de la corbeille Filezz. [trashDir] est le dossier `.FilezzTrash` du volume qui le contient. */
@@ -26,15 +28,25 @@ data class TrashEntry(
         .put("deletedAt", deletedAt).put("size", size).put("isDir", isDir)
 
     companion object {
-        fun fromJson(o: JSONObject, dir: File) = TrashEntry(
-            id = o.getString("id"),
-            name = o.getString("name"),
-            originalPath = o.getString("path"),
-            deletedAt = o.optLong("deletedAt"),
-            size = o.optLong("size"),
-            isDir = o.optBoolean("isDir"),
-            trashDir = dir,
-        )
+        /**
+         * L'index est sur le stockage partagé (et sur les clés USB) : n'importe qui peut l'écrire. Une entrée dont
+         * l'identifiant ou le nom désigne autre chose qu'un élément de la corbeille est refusée (null), sinon la purge
+         * du démarrage supprimerait un dossier du téléphone (« ../../DCIM »).
+         */
+        fun fromJson(o: JSONObject, dir: File): TrashEntry? {
+            val id = o.optString("id")
+            val name = o.optString("name")
+            if (!FileOps.isPlainName(id) || id.startsWith(TrashStore.INDEX) || !FileOps.isPlainName(name)) return null
+            return TrashEntry(
+                id = id,
+                name = name,
+                originalPath = o.optString("path"),
+                deletedAt = o.optLong("deletedAt"),
+                size = o.optLong("size"),
+                isDir = o.optBoolean("isDir"),
+                trashDir = dir,
+            )
+        }
     }
 }
 
@@ -49,7 +61,7 @@ class TrashStore(
 ) {
     companion object {
         const val DIR = ".FilezzTrash"
-        private const val INDEX = "index.json"
+        internal const val INDEX = "index.json"
         const val RETENTION_MS = 30L * 24 * 60 * 60 * 1000
 
         fun isInsideTrash(file: File): Boolean = file.absolutePath.split('/').contains(DIR)
@@ -72,10 +84,16 @@ class TrashStore(
     private fun readIndex(dir: File): MutableList<TrashEntry> {
         val f = File(dir, INDEX)
         if (!f.isFile) return mutableListOf()
-        return runCatching {
-            val a = JSONObject(f.readText()).optJSONArray("items") ?: JSONArray()
-            (0 until a.length()).map { TrashEntry.fromJson(a.getJSONObject(it), dir) }.toMutableList()
-        }.getOrDefault(mutableListOf())
+        val a = try {
+            JSONObject(f.readText()).optJSONArray("items") ?: JSONArray()
+        } catch (_: JSONException) {
+            // Index illisible : gardé de côté, sinon la prochaine écriture effacerait la seule trace des noms d'origine.
+            f.renameTo(File(dir, "$INDEX.bad"))
+            return mutableListOf()
+        } catch (_: IOException) {
+            return mutableListOf()
+        }
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { TrashEntry.fromJson(it, dir) } }.toMutableList()
     }
 
     private fun writeIndex(dir: File, entries: List<TrashEntry>) {

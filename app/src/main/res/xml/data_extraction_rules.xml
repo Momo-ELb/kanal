@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 et plus. Les données privées de Filezz contiennent les mots de passe des serveurs enregistrés, la clé
+     privée du serveur SFTP et les appareils appairés : rien ne part dans la sauvegarde Google. Le passage direct d'un
+     ancien téléphone à un nouveau (câble ou Wi-Fi) garde les réglages et les connexions. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <!-- Clé du coffre protégée par l'empreinte : liée à la puce de l'ancien téléphone, inutile ailleurs. -->
+        <exclude domain="sharedpref" path="filezz-vault.xml" />
+    </device-transfer>
+</data-extraction-rules>

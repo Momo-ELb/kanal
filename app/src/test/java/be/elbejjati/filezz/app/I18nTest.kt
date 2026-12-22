@@ -106,4 +106,10 @@ class I18nTest {
         assertEquals("un", trn(21, "un", "plusieurs"))
         assertEquals("plusieurs", trn(11, "un", "plusieurs"))
     }
+
+    @Test fun `Google Play livre toutes les langues, pas seulement celle du telephone`() {
+        // La langue se choisit dans Filezz : avec un bundle découpé par langue, les textes système (canaux de
+        // notification, « Envoyer avec Filezz ») manqueraient dans une langue que le téléphone n'utilise pas.
+        assertTrue(File("build.gradle.kts").readText().contains("language.enableSplit = false"))
+    }
 }

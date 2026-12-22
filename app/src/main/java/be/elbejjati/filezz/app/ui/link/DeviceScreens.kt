@@ -2,6 +2,8 @@
 
 package be.elbejjati.filezz.app.ui.link
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.res.stringResource
 import be.elbejjati.filezz.app.util.tr
 import be.elbejjati.filezz.app.util.trn
 
@@ -222,7 +224,7 @@ fun LinkDeviceScreen(connId: String, onBack: () -> Unit, onBrowse: (String) -> U
             send.result?.let { Text(it, style = KType.labelStrong, color = k.okInk, modifier = Modifier.padding(top = 12.dp)) }
             send.error?.let { Text(tr("Envoi impossible : %1\$s", it), style = KType.label, color = k.dangerInk, modifier = Modifier.padding(top = 12.dp)) }
             Text(
-                tr("Pour envoyer depuis une autre app (galerie, WhatsApp…), utilise « Partager » puis « %1\$s ».", context.getString(be.elbejjati.filezz.app.R.string.share_to_filezz)),
+                tr("Pour envoyer depuis une autre app (galerie, WhatsApp…), utilise « Partager » puis « %1\$s ».", stringResource(be.elbejjati.filezz.app.R.string.share_to_filezz)),
                 style = KType.small, color = k.ink3, modifier = Modifier.padding(top = 16.dp, bottom = 24.dp),
             )
         }
@@ -264,7 +266,7 @@ fun RemoteScreen(connId: String, onBack: () -> Unit) {
         return
     }
     var error by remember { mutableStateOf<String?>(null) }
-    var sent by remember { mutableStateOf(0) }
+    var sent by remember { mutableIntStateOf(0) }
     // Les touches partent dans l'ordre, une à la fois.
     val keys = remember { Channel<String>(64) }
     LaunchedEffect(conn.id) {

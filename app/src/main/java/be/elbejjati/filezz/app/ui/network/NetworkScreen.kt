@@ -4,6 +4,7 @@ import be.elbejjati.filezz.app.util.tr
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -589,14 +590,14 @@ private fun SwitchCard(title: String, subtitle: String, on: Boolean, onChange: (
     val k = K.c
     KCard(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Switch) { onChange(!on) }.padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = KType.labelStrong, color = k.ink)
                 Text(subtitle, style = KType.meta, color = k.ink3)
             }
-            KSwitch(on, onChange)
+            KSwitch(on, null)
         }
     }
 }

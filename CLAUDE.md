@@ -43,6 +43,17 @@ Kotlin 2.4, Gradle 9.6, Compose BOM 2026.12. Règle du projet : toujours la dern
   `.github/scripts/osv_check.py` vérifie chaque dépendance contre la base OSV (bloquant ; exceptions justifiées dans
   `.github/osv-ignore.txt`). Le graphe est aussi envoyé à GitHub (alertes Dependabot, `dependency-review-action` sur
   les PR), ce qui ne marche qu'une fois le graphe de dépendances activé dans les réglages du dépôt.
+- Secrets : job « Scan des secrets » de `security.yml`, gitleaks sur tout l'historique et toutes les branches (bloquant ;
+  les `*-mapping.txt` générés par R8 sont écartés).
+- SonarQube (`sonarqube.yml`, sur `main` et chaque PR) : SonarQube Community jetable sur le runner, sans compte ni jeton à
+  garder, avec Android Lint et la couverture des tests JVM. `.github/scripts/sonar_report.py` échoue sur tout bug ou
+  vulnérabilité absent de `.github/sonar-accept.txt` (« règle fichier # raison »), et sous 50 % de couverture hors écrans.
+  Rapport dans le résumé du run et l'artefact `sonarqube`. En local, avec Docker :
+  `export SONAR_HOST_URL=http://127.0.0.1:9000 SONAR_TOKEN=$(.github/scripts/sonar_server.sh)`, puis
+  `./gradlew createDebugUnitTestCoverageReport lintDebug`, `./gradlew sonar` et `python3 .github/scripts/sonar_report.py rapport.md`.
+- Règles à garder dans le code : un nom venu d'un serveur, d'une clé USB ou d'un index passe par `FileOps.isPlainName` avant
+  de devenir un chemin ; rien de privé dans la sauvegarde Google (`res/xml/data_extraction_rules.xml`, `backup_rules.xml`) ;
+  la page web ne sert jamais un document actif (HTML, SVG, XML) dans l'onglet ; le FTP ne parle qu'à l'appareil connecté.
 - `dependabot.yml` : PR groupées chaque lundi (Gradle et GitHub Actions) ; `build.yml` y rejoue les tests JVM.
 - Côté GitHub (réglages du dépôt, à activer par Mohamed) : alertes Dependabot, secret scanning et push protection.
 
@@ -95,8 +106,17 @@ arrive avec ses tests (intégration + parcours E2E).
     `BackupRunnerTest` : vrais serveurs FTP et SFTP de Filezz : première passe, rien de nouveau, nouveau fichier, index
     relu après redémarrage, jamais d'écrasement (« (2) »), déjà présent noté sans renvoi, envoi coupé effacé puis
     renvoyé, injoignable et mot de passe refusé sans rien noter, dossiers créés en cascade, historique borné.
+  - `SecurityTest.kt` : attaques jouées contre le vrai code. `HttpAttackTest` (page web : chemins, en-têtes, tailles, plages,
+    HTML et SVG piégés, clé devinée), `ServerAttackTest` (FTP et SFTP : rebond PORT, vol de téléchargement, mots de passe en
+    série, ni shell ni tunnel), `PairingAttackTest` (codes en série), `HostileFilesTest` (archives, serveur, XML et index de
+    corbeille piégés).
+  - `ManifestSecurityTest` (Robolectric) : autorisations exactes, composants ouverts aux autres apps, sauvegarde Google,
+    dossiers du FileProvider. Une bibliothèque qui ajoute une autorisation le fait échouer : l'accepter ici, ou la retirer.
+  - `StorageTest.kt` : Filezz n'a pas de base SQL ; préférences et index JSON abîmés, tronqués ou d'une ancienne version.
+  - `UxTest.kt` : `ContrastTest` (WCAG AA, thèmes clair et sombre) et `ScreensUxTest` (10 écrans sous Robolectric, en français,
+    en arabe et en grand texte : tout bouton a un nom, 48 dp au toucher, état des interrupteurs annoncé, rien resté en français).
   - `I18nTest` : chaque `tr("…")` du code traduit dans les 8 langues, mêmes clés partout, mêmes modèles `%N$s` et `%%`,
-    formats de date valides, retours en anglais puis en français, codes de langue, arabe de droite à gauche, pluriels.
+    formats de date valides, langues non découpées dans le bundle Google Play, retours en anglais puis en français, codes de langue, arabe de droite à gauche, pluriels.
   - `SupportTest` : identifiants des dons (ceux de la Play Console), ordre petit → grand, inconnus et doublons écartés,
     prêt / indisponible (hors Google Play, sans produit, erreur), achat annulé, erreur puis nouvel essai, en attente, merci.
 - **E2E (émulateur Android 14)** — `app/src/androidTest/`, lancés par `e2e.yml` (`./gradlew connectedDebugAndroidTest`).

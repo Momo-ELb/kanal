@@ -88,7 +88,7 @@ class LinkRegistry(private val file: File) {
 
 /**
  * Session d'appairage de l'hôte : un code à 6 chiffres affiché à l'écran, valable [validMs] (renouvelé tant
- * que l'écran d'appairage est ouvert), 5 essais au plus avant un nouveau code.
+ * que l'écran d'appairage est ouvert), 5 essais au plus avant un nouveau code, puis une pause de [LOCKOUT_MS].
  */
 class LinkPairing(
     private val registry: LinkRegistry,
@@ -113,8 +113,16 @@ class LinkPairing(
 
     private fun fresh() = Session(newCode(), clock() + validMs, maxTries)
 
+    /** Codes épuisés depuis l'ouverture de l'écran, et fin de la pause imposée à partir du deuxième. */
+    private var spentCodes = 0
+    private var lockedUntil = 0L
+
     /** Ouvre l'appairage (écran « Appairer un appareil »). */
-    @Synchronized fun start(): Session = fresh().also { _session.value = it }
+    @Synchronized fun start(): Session {
+        spentCodes = 0
+        lockedUntil = 0L
+        return fresh().also { _session.value = it }
+    }
 
     @Synchronized fun stop() { _session.value = null }
 
@@ -128,11 +136,14 @@ class LinkPairing(
     @Synchronized fun pair(code: String, id: String, name: String, kind: String): Result {
         val s = current() ?: return Result.NotPairing
         if (id.isBlank()) return Result.NotPairing
+        // Sans cette pause, un appareil du Wi-Fi essaierait des milliers de codes par seconde.
+        if (clock() < lockedUntil) return Result.TooManyTries
         val ok = MessageDigest.isEqual(code.trim().toByteArray(), s.code.toByteArray())
         if (!ok) {
             val left = s.triesLeft - 1
             if (left <= 0) {
                 _session.value = fresh()
+                if (++spentCodes >= 2) lockedUntil = clock() + LOCKOUT_MS
                 return Result.TooManyTries
             }
             _session.value = s.copy(triesLeft = left)
@@ -145,6 +156,11 @@ class LinkPairing(
         // Un appairage réussi ferme la session : le code ne sert qu'une fois.
         _session.value = null
         return Result.Ok(token, client)
+    }
+
+    companion object {
+        /** Pause après chaque code épuisé (à partir du deuxième) : 5 essais par demi-minute au plus. */
+        const val LOCKOUT_MS = 30_000L
     }
 }
 

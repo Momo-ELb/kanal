@@ -113,7 +113,8 @@ data class RemoteConn(
 
         fun listFromJson(json: String?): List<RemoteConn> = runCatching {
             val a = JSONArray(json ?: "[]")
-            (0 until a.length()).mapNotNull { fromJson(a.getJSONObject(it)) }
+            // Une entrée illisible est ignorée, sans faire perdre les autres connexions.
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { fromJson(it) } }
         }.getOrDefault(emptyList())
     }
 }
@@ -226,7 +227,11 @@ abstract class StreamRemoteFs : RemoteFs {
         ctx.ensureActive()
         if (isDir) {
             target.mkdirs()
-            for (e in list(path)) downloadTree(e.path, e.isDir, File(target, e.name), onBytes)
+            for (e in list(path)) {
+                // Le nom vient du serveur : « ../x » écrirait ailleurs que dans le dossier choisi.
+                if (!FileOps.isPlainName(e.name)) throw IOException(tr("Nom de fichier refusé"))
+                downloadTree(e.path, e.isDir, File(target, e.name), onBytes)
+            }
             return
         }
         target.parentFile?.mkdirs()

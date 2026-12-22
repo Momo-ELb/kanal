@@ -4,6 +4,7 @@ name: Sécurité
 #   - CodeQL : analyse statique du code Kotlin/Java, de la page web embarquée (JavaScript) et des workflows ;
 #   - Scan des dépendances : chaque dépendance résolue est vérifiée contre la base OSV (bloquant) ; le graphe Gradle
 #     est aussi envoyé à GitHub (alertes Dependabot, « dependency review » sur les PR) une fois le graphe activé.
+#   - Secrets : gitleaks relit tout l'historique git, toutes branches comprises (bloquant).
 # Résultats : onglet Security › Code scanning / Dependabot du dépôt.
 
 on:
@@ -76,6 +77,23 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
+
+  secrets:
+    name: Scan des secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # tout l'historique : un secret retiré depuis reste lisible dans un ancien commit
+
+      # gitleaks 8.30.1, épinglé par empreinte. Les mappings R8 (des centaines de milliers de lignes générées, sans
+      # secret possible) sont écartés : sans cela le scan dépasse dix minutes. --redact : rien en clair dans les logs.
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --redact --no-banner --log-opts="--all -- . :(exclude)*-mapping.txt"
 
   dependances:
     name: Scan des dépendances
