@@ -1,11 +1,41 @@
 #!/usr/bin/env bash
 # Captures de la fiche Google Play dans les 9 langues, sur l'émulateur déjà démarré (téléphone ou TV).
+# Avant : photos de store/art/photos, gros fichiers et adresses 192.168.1.x (si l'image de l'émulateur accepte root).
 # Pour chaque langue : StoreShotsSetup enregistre la langue, puis StoreShotsTest (nouveau processus) prend les captures.
 set -u
 OUT="${1:-shots}"
 RUNNER="be.elbejjati.filezz.app.test/androidx.test.runner.AndroidJUnitRunner"
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
+# Root (images google_apis et TV) : facultatif, sans lui les captures gardent les adresses et le stockage de l'émulateur.
+adb root || true
+sleep 5
+adb wait-for-device
+echo "adb : $(adb shell id -u)"
+if [ "$(adb shell id -u | tr -d '\r')" = 0 ]; then
+  # Le NAS (Samba, WebDAV) du runner en 192.168.1.10 ; le PC, le Raspberry Pi et la TV sont Filezz lui-même.
+  adb shell iptables -t nat -A OUTPUT -d 192.168.1.10 -j DNAT --to-destination 10.0.2.2 || true
+  for ip in 20 25 30; do adb shell ip addr add "192.168.1.$ip/32" dev lo || true; done
+  # Espace occupé plausible : blocs réservés sans rien écrire.
+  if [[ "$OUT" == *phone* ]]; then
+    big() { adb shell "mkdir -p /data/media/0/$(dirname "$1") && fallocate -l $2 /data/media/0/$1 && chown -R media_rw:media_rw /data/media/0/$(dirname "$1") && touch -d $3 /data/media/0/$1" || true; }
+    big Movies/Film_2026.mkv 3900000000 2026-11-21T20:14:00
+    big Movies/GoPro_0815.mp4 2400000000 2026-08-15T17:02:00
+    big Movies/Drone_0622.mp4 1300000000 2026-06-22T11:40:00
+    big Music/Live_2025.flac 940000000 2026-03-04T09:00:00
+    big Documents/Archive_2024.7z 1100000000 2026-01-09T18:30:00
+    big Pictures/RAW/Album_ete.tif 760000000 2026-08-30T21:12:00
+  fi
+fi
+adb shell mkdir -p /sdcard/DCIM/Camera
+for f in store/art/photos/IMG_*.jpg; do
+  n=$(basename "$f"); adb push "$f" "/sdcard/DCIM/Camera/$n" > /dev/null
+  adb shell touch -d "${n:4:4}-${n:8:2}-${n:10:2}T${n:13:2}:${n:15:2}:${n:17:2}" "/sdcard/DCIM/Camera/$n" || true
+done
+adb shell content call --uri content://media --method scan_volume --arg external_primary || true
+adb shell ls -la /sdcard/DCIM/Camera | head -5
+adb shell df -h /sdcard | tail -1
 
 # Émulateur lent : on cache les boîtes « … ne répond pas » et on laisse le système se calmer.
 adb shell settings put global hide_error_dialogs 1
