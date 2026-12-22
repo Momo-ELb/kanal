@@ -1,6 +1,7 @@
 package be.elbejjati.filezz.app
 
 import be.elbejjati.filezz.app.util.I18n
+import be.elbejjati.filezz.app.util.ltr
 import be.elbejjati.filezz.app.util.tr
 import be.elbejjati.filezz.app.util.trn
 import org.junit.After
@@ -92,6 +93,22 @@ class I18nTest {
         assertEquals("fr", I18n.resolve(""))
         I18n.set("ar"); assertTrue(I18n.rtl)
         I18n.set("pt"); assertFalse(I18n.rtl); assertEquals("BR", I18n.locale.country)
+    }
+
+    @Test fun `adresses et chemins gardes de gauche a droite en arabe`() {
+        val address = "192.168.1.42:8080/?k=7Q4M2X"
+        I18n.set("fr"); assertEquals(address, ltr(address))
+        I18n.set("ar"); assertEquals("\u2066$address\u2069", ltr(address))
+        // L'ordre affiché, calculé par l'algorithme bidirectionnel d'Unicode dans un texte arabe.
+        fun shown(s: String): String {
+            val bidi = java.text.Bidi(s, java.text.Bidi.DIRECTION_RIGHT_TO_LEFT)
+            val runs = Array(bidi.runCount) { i -> s.substring(bidi.getRunStart(i), bidi.getRunLimit(i)) }
+            java.text.Bidi.reorderVisually(ByteArray(runs.size) { bidi.getRunLevel(it).toByte() }, 0, runs, 0, runs.size)
+            return runs.joinToString("").filter { it != '\u2066' && it != '\u2069' }
+        }
+        assertTrue("sans protection, l'adresse est dans le désordre", shown(address) != address)
+        assertEquals(address, shown(ltr(address)))
+        assertEquals("/storage/emulated/0", shown(ltr("/storage/emulated/0")))
     }
 
     @Test fun `pluriels selon la langue`() {

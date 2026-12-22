@@ -1,5 +1,6 @@
 package be.elbejjati.filezz.app.server
 
+import be.elbejjati.filezz.app.util.ltr
 import be.elbejjati.filezz.app.util.tr
 
 import android.app.Notification
@@ -189,9 +190,9 @@ class TransferService : Service() {
         val s = ServerState.ui.value
         val ip = s.ip ?: tr("pas de réseau local")
         val parts = buildList {
-            s.webUrl()?.let { add(it.removePrefix("http://")) }
-            s.ftpPort?.let { add("ftp://$ip:$it") }
-            s.sftpPort?.let { add("sftp://$ip:$it") }
+            s.webUrl()?.let { add(ltr(it.removePrefix("http://"))) }
+            s.ftpPort?.let { add(ltr("ftp://$ip:$it")) }
+            s.sftpPort?.let { add(ltr("sftp://$ip:$it")) }
             if (s.quickShare) add("Quick Share")
         }
         val n = buildNotification(parts.joinToString("  ·  "))

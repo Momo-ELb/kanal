@@ -103,6 +103,13 @@ fun tr(src: String, vararg args: Any?): String = I18n.tr(src, args)
 fun trn(n: Number, one: String, other: String): String = if (I18n.isOne(n.toLong())) one else other
 
 /**
+ * Une adresse ou un chemin à afficher tel quel. Dans un texte arabe, « 192.168.1.42:8080/?k=7Q4M2X » ou « /storage/emulated/0 »
+ * seraient remis dans le désordre : les marques Unicode LRI et PDI les gardent de gauche à droite. À l'affichage seulement,
+ * jamais dans ce qui est copié ou ouvert.
+ */
+fun ltr(s: String): String = if (I18n.rtl) "\u2066$s\u2069" else s
+
+/**
  * Côté Android : la langue choisie dans Filezz (vide = celle du téléphone) est lue dans les préférences, appliquée à
  * [I18n] et au contexte (ressources, sens de lecture de droite à gauche pour l'arabe).
  */

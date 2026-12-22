@@ -23,6 +23,7 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.Locale
 import java.util.Properties
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -82,10 +83,17 @@ object SmbRepo {
         }
         val base: CIFSContext = BaseContext(PropertyConfiguration(props))
         val ctx = if (s.guest) base.withGuestCrendentials()
-        else base.withCredentials(NtlmPasswordAuthenticator(s.domain.ifBlank { null }, s.user, s.password))
+        else base.withCredentials(NtlmPasswordAuthenticator(s.domain.ifBlank { null }, ntlmUser(s.user), s.password))
         contexts[s.id] = s to ctx
         return ctx
     }
+
+    /**
+     * jcifs-ng met l'identifiant en majuscules avec la langue du téléphone pour calculer la réponse NTLM : en turc,
+     * « admin » devient « ADMİN » et le serveur refuse. On lui donne alors des majuscules déjà faites, que le turc ne
+     * change plus (l'identifiant ne tient pas compte de la casse). Dans les autres langues, il part tel quel.
+     */
+    private fun ntlmUser(user: String): String = if (user.uppercase(Locale.getDefault()) == user.uppercase()) user else user.uppercase()
 
     fun forget(id: String) {
         contexts.remove(id)?.second?.let { runCatching { it.close() } }
