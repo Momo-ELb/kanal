@@ -173,7 +173,9 @@ fun FilezzTheme(content: @Composable () -> Unit) {
         MaterialTheme(colorScheme = scheme, typography = typo) {
             // Ondulation + anneau d'accent au focus (TV, clavier) pour tous les éléments cliquables.
             val ring = androidx.compose.runtime.remember(k.accent) { be.elbejjati.filezz.app.ui.components.FocusRingIndication(k.accent) }
-            CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides ring, content = content)
+            CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides ring) {
+                be.elbejjati.filezz.app.ui.components.TvScroll(content)
+            }
         }
     }
 }

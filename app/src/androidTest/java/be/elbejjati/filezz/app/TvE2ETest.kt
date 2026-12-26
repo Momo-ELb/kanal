@@ -155,7 +155,8 @@ class TvE2ETest {
         capture(shot)
         val dump = imeDump()
         assertTrue("OK n'ouvre pas le clavier : $where\n${dump.take(4_000)}", "mInputShown=true" in dump)
-        val type = Regex("inputType=0x([0-9a-f]+)").findAll(dump).map { it.groupValues[1].toInt(16) }.firstOrNull { it != 0 }
+        // Le champ en cours, pas l'historique des champs précédents que le système affiche avant.
+        val type = Regex("inputType=0x([0-9a-f]+)").find(dump.substringAfter("mCurrentTextBoxAttribute:"))?.groupValues?.get(1)?.toInt(16)
         assertNotNull("type de clavier introuvable : $where", type)
         return type!! and InputType.TYPE_MASK_CLASS
     }

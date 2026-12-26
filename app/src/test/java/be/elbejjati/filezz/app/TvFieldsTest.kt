@@ -1,6 +1,7 @@
 package be.elbejjati.filezz.app
 
 import android.content.pm.PackageManager
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import be.elbejjati.filezz.app.ui.components.WholePixels
 import be.elbejjati.filezz.app.ui.components.rememberKeyboardOnClick
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -91,6 +93,15 @@ class TvFieldsTest {
         show(tv = false)
         field("haut").assert(typing)
         field("haut").requestFocus().assertIsFocused().assert(typing)
+    }
+
+    @Test fun `TV, le defilement vise un pixel entier et s'arrete`() {
+        val third = object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset - 0.3f * containerSize
+        }
+        val spec = WholePixels(third)
+        assertEquals(76f, spec.calculateScrollDistance(400f, 64f, 1_081f), 0f) // 75,7
+        assertEquals(0f, spec.calculateScrollDistance(324f, 64f, 1_081f), 0f) // il restait 0,3 px à poursuivre
     }
 
     @Test fun `tous les champs de l'app suivent cette regle`() {

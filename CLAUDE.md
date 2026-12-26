@@ -245,7 +245,8 @@ be.elbejjati.filezz.app
 │   │                        télécommande, feuille « Envoyer vers… » ; `ShareActivity` pour « Partager › Envoyer avec Filezz »
 │   ├── transfer/            Transfert Wi-Fi (arrêté / actif) et réglages du serveur
 │   ├── components/          Composants partagés (tuiles, boutons, cartes, interrupteurs), QR code (ZXing),
-│   │                        `FocusRingIndication` (anneau d'accent au focus : TV, clavier), `KeyboardOnClick` (TV : clavier avec OK)
+│   │                        `FocusRingIndication` (anneau d'accent au focus : TV, clavier), `KeyboardOnClick` (TV : clavier avec OK),
+│   │                        `TvScroll` (TV : défilement au pixel entier, sinon il ne s'arrête jamais sur un champ)
 │   └── theme/               Couleurs, typo, icônes
 ├── util/Util.kt             Formats français (tailles, dates), intents (ouvrir, partager), autorisations
 └── util/Media.kt            DeviceTrash, MediaScan (prévenir la galerie), TakenDates (EXIF / métadonnées vidéo)
