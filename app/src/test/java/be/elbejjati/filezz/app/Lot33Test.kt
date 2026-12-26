@@ -214,4 +214,12 @@ class FilezzLinkHttpTest {
         assertEquals("192.168.1.50" to 8080, LinkApi.parseAddress("192.168.1.50"))
         assertEquals("192.168.1.50" to 9000, LinkApi.parseAddress("http://192.168.1.50:9000/"))
     }
+
+    @Test fun `adresse et port saisis au clavier numerique`() {
+        assertEquals("192.168.1.50", LinkApi.typedAddress(" 192,168,1.50 ")) // virgule à la place du point selon la langue
+        assertEquals("192.168.1.50" to 8080, LinkApi.parseAddress(LinkApi.joinPort("192.168.1.50", "")))
+        assertEquals("192.168.1.50" to 9000, LinkApi.parseAddress(LinkApi.joinPort("192.168.1.50", "9000")))
+        // Adresse collée avec son port : c'est lui qui compte, même si le champ Port est rempli.
+        assertEquals("192.168.1.50" to 9000, LinkApi.parseAddress(LinkApi.joinPort("http://192.168.1.50:9000/?k=7Q4M2X", "8081")))
+    }
 }

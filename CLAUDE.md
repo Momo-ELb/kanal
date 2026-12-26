@@ -22,6 +22,10 @@ Kotlin 2.4, Gradle 9.6, Compose BOM 2026.12. Règle du projet : toujours la dern
   Une adresse ou un chemin affiché passe par `ltr(…)`, sinon l'arabe le remet dans le désordre.
   Registre : tutoiement en nl, tr, es, it ; « вы » en russe ; « você » en portugais. Choix de la langue : Réglages ›
   Langue (`AppLanguage`, l'app redémarre). Textes système (nom, canaux de notification) dans `res/values-*/strings.xml`.
+- Champs de texte : sur TV, le clavier ne s'ouvre qu'avec OK, jamais au focus : chaque champ passe par
+  `rememberKeyboardOnClick()`. Un champ qui n'accepte que des chiffres demande un clavier numérique
+  (`KeyboardType.Number`, `Decimal` pour une adresse IP).
+- Tirer pour actualiser : jamais sur TV (Compose garde le focus à 30 % de la hauteur et « tire » la liste à chaque appui).
 - Icône : piste E « Duo de dossiers » (dossier bleu `#2B59FF` derrière, dossier orange `#F26B1D` devant, fond `#E7EDFF`),
   dans `res/drawable/ic_launcher_*.xml` et `FilezzGlyph` / `FilezzTile` pour l'interface.
 - Style visuel : celui du canvas (fond `#F3F4F7`, cartes blanches bordées, accent `#2B59FF`, titres Space Grotesk,
@@ -120,6 +124,8 @@ arrive avec ses tests (intégration + parcours E2E).
   - `StorageTest.kt` : Filezz n'a pas de base SQL ; préférences et index JSON abîmés, tronqués ou d'une ancienne version.
   - `UxTest.kt` : `ContrastTest` (WCAG AA, thèmes clair et sombre) et `ScreensUxTest` (10 écrans sous Robolectric, en français,
     en arabe et en grand texte : tout bouton a un nom, 48 dp au toucher, état des interrupteurs annoncé, rien resté en français).
+  - `TvFieldsTest` (Robolectric, appareil déclaré TV) : le focus seul n'ouvre pas la saisie, OK, un clic ou TalkBack l'ouvrent,
+    les flèches passent d'un champ à l'autre, rien ne change sur téléphone ; chaque champ de l'app utilise `rememberKeyboardOnClick()`.
   - `I18nTest` : chaque `tr("…")` du code traduit dans les 8 langues, mêmes clés partout, mêmes modèles `%N$s` et `%%`,
     formats de date valides, langues non découpées dans le bundle Google Play, retours en anglais puis en français, codes de langue, arabe de droite à gauche, pluriels.
   - `SupportTest` : identifiants des dons (ceux de la Play Console), ordre petit → grand, inconnus et doublons écartés,
@@ -158,7 +164,9 @@ arrive avec ses tests (intégration + parcours E2E).
     Google Play sur l'émulateur), retour à l'accueil.
   - `TvE2ETest` (job `e2e-tv`, émulateur Android TV 11) : lanceur leanback et bannière, navigation à gauche,
     double volet par défaut, focus au D-pad, transfert avec QR code, appairage d'un téléphone puis télécommande
-    (« Fichiers », D-pad, « Accueil »), Quick Share accepté avec la touche OK. Ignoré sur téléphone.
+    (« Fichiers », D-pad, « Accueil »), Quick Share accepté avec la touche OK, défilement sans icône d'actualisation,
+    clavier fermé au focus et ouvert par OK, numérique pour les ports et adresses (captures dans l'archive du rapport).
+    Ignoré sur téléphone.
   - Rapport : artefact `tests-e2e`, pré-releases `e2e-buildN` et `e2e-tv-buildN`.
 - **Hors E2E** (ignorés sans leur argument d'instrumentation) : `StoreShotsTest` (captures de la fiche, `store-shots.yml`,
   branche `store-shots` ou à la main ; affiches ensuite avec `store/art/gen.py`) et `PlayVideosTest` (vidéos des déclarations Play, `play-videos.yml`, branche `play-videos`,
@@ -237,7 +245,8 @@ be.elbejjati.filezz.app
 │   │                        télécommande, feuille « Envoyer vers… » ; `ShareActivity` pour « Partager › Envoyer avec Filezz »
 │   ├── transfer/            Transfert Wi-Fi (arrêté / actif) et réglages du serveur
 │   ├── components/          Composants partagés (tuiles, boutons, cartes, interrupteurs), QR code (ZXing),
-│   │                        `FocusRingIndication` (anneau d'accent au focus : TV, clavier)
+│   │                        `FocusRingIndication` (anneau d'accent au focus : TV, clavier), `KeyboardOnClick` (TV : clavier avec OK),
+│   │                        `TvScroll` (TV : défilement au pixel entier, sinon il ne s'arrête jamais sur un champ)
 │   └── theme/               Couleurs, typo, icônes
 ├── util/Util.kt             Formats français (tailles, dates), intents (ouvrir, partager), autorisations
 └── util/Media.kt            DeviceTrash, MediaScan (prévenir la galerie), TakenDates (EXIF / métadonnées vidéo)

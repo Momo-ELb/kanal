@@ -62,11 +62,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import be.elbejjati.filezz.app.data.LanScanner
 import be.elbejjati.filezz.app.data.ConnRef
 import be.elbejjati.filezz.app.data.ConnType
+import be.elbejjati.filezz.app.data.LinkApi
 import be.elbejjati.filezz.app.ui.components.KCard
 import be.elbejjati.filezz.app.ui.components.KDivider
 import be.elbejjati.filezz.app.ui.components.KIconButton
 import be.elbejjati.filezz.app.ui.components.KSwitch
 import be.elbejjati.filezz.app.ui.components.PrimaryButton
+import be.elbejjati.filezz.app.ui.components.rememberKeyboardOnClick
 import be.elbejjati.filezz.app.ui.theme.K
 import be.elbejjati.filezz.app.ui.theme.KIcons
 import be.elbejjati.filezz.app.ui.theme.KType
@@ -299,6 +301,7 @@ private fun PairCodeForm(peer: be.elbejjati.filezz.app.data.LinkPeer, pairing: B
     BackHandler(onBack = onBack)
     var code by remember(peer.id) { mutableStateOf("") }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val kb = rememberKeyboardOnClick()
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Column(Modifier.fillMaxSize().background(k.bg).statusBarsPadding().imePadding()) {
         ToolHeader(tr("Appairer « %1\$s »", peer.name), "${be.elbejjati.filezz.app.server.LinkIdentity.label(peer.kind)} · ${peer.host}", onBack)
@@ -327,7 +330,8 @@ private fun PairCodeForm(peer: be.elbejjati.filezz.app.data.LinkPeer, pairing: B
                 supportingText = if (error != null) ({ Text(error, style = KType.meta) }) else null,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent, focusedLabelColor = k.accentInk),
-                modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().focusRequester(focus),
+                readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+                modifier = kb.modifier.widthIn(max = 320.dp).fillMaxWidth().focusRequester(focus),
             )
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(k.surface2).padding(14.dp),
@@ -348,6 +352,7 @@ private fun PairCodeForm(peer: be.elbejjati.filezz.app.data.LinkPeer, pairing: B
 private fun AddressDialog(lookingUp: Boolean, error: String?, onDismiss: () -> Unit, onLookup: (String) -> Unit) {
     val k = K.c
     var address by remember { mutableStateOf("") }
+    var port by remember { mutableStateOf("") }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = k.surface,
@@ -355,12 +360,21 @@ private fun AddressDialog(lookingUp: Boolean, error: String?, onDismiss: () -> U
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("L’adresse est affichée sur l’autre appareil, onglet Transfert (ligne WEB)."), style = KType.small, color = k.ink2)
-                FormField(tr("Adresse de l’appareil"), address, { address = it.trim() }, hint = tr("Ex. 192.168.1.50 ou 192.168.1.50:8080"), keyboard = KeyboardType.Uri)
+                // Que des chiffres et des points : clavier numérique, donc le port a son champ (pas de « : » sur ce clavier).
+                // Une adresse collée avec son port reste acceptée.
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        FormField(tr("Adresse de l’appareil"), address, { address = LinkApi.typedAddress(it) }, hint = tr("Ex. 192.168.1.50"), keyboard = KeyboardType.Decimal)
+                    }
+                    Box(Modifier.width(104.dp)) {
+                        FormField(tr("Port"), port, { v -> port = v.filter(Char::isDigit).take(5) }, hint = ConnType.FILEZZ.defaultPort.toString(), keyboard = KeyboardType.Number)
+                    }
+                }
                 if (error != null) Text(error, style = KType.small, color = k.dangerInk)
             }
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = { onLookup(address) }, enabled = address.isNotBlank() && !lookingUp) {
+            androidx.compose.material3.TextButton(onClick = { onLookup(LinkApi.joinPort(address, port)) }, enabled = address.isNotBlank() && !lookingUp) {
                 Text(if (lookingUp) tr("Recherche…") else tr("Continuer"), style = KType.labelStrong, color = k.accentInk)
             }
         },
@@ -614,6 +628,7 @@ private fun FormField(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val k = K.c
+    val kb = rememberKeyboardOnClick()
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -636,6 +651,7 @@ private fun FormField(
             focusedContainerColor = k.surface,
             disabledContainerColor = k.surface2,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+        modifier = kb.modifier.fillMaxWidth(),
     )
 }

@@ -1,0 +1,3 @@
+• TV: el icono de actualizar ya no baja al desplazarte por los archivos con el mando.
+• TV: el teclado ya no se abre solo al pasar por un campo, solo al pulsar OK.
+• Añadir un dispositivo por su dirección: teclado numérico y un campo aparte para el puerto.

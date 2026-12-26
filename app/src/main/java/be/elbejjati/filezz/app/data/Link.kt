@@ -41,6 +41,15 @@ object LinkApi {
         return if (i > 0 && t.indexOf(':') == i) t.substring(0, i) to (t.substring(i + 1).toIntOrNull() ?: defaultPort) else t to defaultPort
     }
 
+    /** Adresse en cours de saisie : selon la langue, le clavier numérique n'a qu'une virgule à la place du point. */
+    fun typedAddress(text: String): String = text.trim().replace(',', '.')
+
+    /** Adresse et port saisis à part ; un port déjà dans l'adresse (« 192.168.1.50:9000 » collé) l'emporte. */
+    fun joinPort(address: String, port: String): String {
+        val host = address.trim().removePrefix("http://").substringBefore('/')
+        return if (port.isBlank() || ':' in host) host else "$host:$port"
+    }
+
     fun info(host: String, port: Int): LinkPeer {
         val url = base(host, port).newBuilder().addPathSegments("link/info").build()
         http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->

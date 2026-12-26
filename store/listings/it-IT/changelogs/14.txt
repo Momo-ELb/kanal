@@ -1,0 +1,3 @@
+• TV: l'icona di aggiornamento non scende più quando scorri i file con il telecomando.
+• TV: la tastiera non si apre più da sola passando su un campo, solo premendo OK.
+• Aggiungere un dispositivo tramite indirizzo: tastiera numerica e un campo separato per la porta.

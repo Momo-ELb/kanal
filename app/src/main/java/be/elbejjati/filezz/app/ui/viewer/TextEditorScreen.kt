@@ -61,6 +61,7 @@ import be.elbejjati.filezz.app.data.TextDoc
 import be.elbejjati.filezz.app.data.TextDocs
 import be.elbejjati.filezz.app.data.TooLargeForEditorException
 import be.elbejjati.filezz.app.ui.components.KIconButton
+import be.elbejjati.filezz.app.ui.components.rememberKeyboardOnClick
 import be.elbejjati.filezz.app.ui.theme.K
 import be.elbejjati.filezz.app.ui.theme.KIcons
 import be.elbejjati.filezz.app.ui.theme.KType
@@ -195,6 +196,7 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
         }
         if (searching) {
             val focus = remember { FocusRequester() }
+            val kb = rememberKeyboardOnClick()
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
             Row(
                 Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).background(k.surface2).padding(start = 14.dp),
@@ -207,7 +209,8 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
                         textStyle = KType.label.copy(color = k.ink), cursorBrush = SolidColor(k.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { findNext() }),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = tr("Texte à rechercher") },
+                        readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+                        modifier = kb.modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = tr("Texte à rechercher") },
                     )
                 }
                 KIconButton(KIcons.Chevron, tr("Occurrence suivante"), { findNext() }, tint = k.ink2, iconSize = 20.dp)
@@ -215,6 +218,7 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
             }
         }
         val h = rememberScrollState()
+        val kb = rememberKeyboardOnClick()
         Box(
             Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).then(if (wrap) Modifier else Modifier.horizontalScroll(h)),
         ) {
@@ -223,8 +227,9 @@ private fun Editor(file: File, doc: TextDoc, onBack: () -> Unit) {
                 onValueChange = ::change,
                 textStyle = KType.mono.copy(color = k.ink, fontSize = KType.mono.fontSize * 0.93f, lineHeight = KType.mono.lineHeight * 1.1f),
                 cursorBrush = SolidColor(k.accent),
+                readOnly = kb.readOnly, interactionSource = kb.interactionSource,
                 // Sans retour à la ligne, le champ est dans un défilement horizontal (largeur non bornée).
-                modifier = (if (wrap) Modifier.fillMaxSize() else Modifier.widthIn(min = 360.dp).fillMaxSize())
+                modifier = (if (wrap) kb.modifier.fillMaxSize() else kb.modifier.widthIn(min = 360.dp).fillMaxSize())
                     .padding(top = 8.dp, bottom = 8.dp)
                     .semantics { contentDescription = tr("Contenu de %1\$s", file.name) },
             )

@@ -62,6 +62,7 @@ import be.elbejjati.filezz.app.data.FileItem
 import be.elbejjati.filezz.app.data.FileOps
 import be.elbejjati.filezz.app.data.Kinds
 import be.elbejjati.filezz.app.ui.components.FileThumb
+import be.elbejjati.filezz.app.ui.components.rememberKeyboardOnClick
 import be.elbejjati.filezz.app.ui.theme.K
 import be.elbejjati.filezz.app.ui.theme.KIcons
 import be.elbejjati.filezz.app.ui.theme.KType
@@ -190,6 +191,7 @@ fun NameDialog(
     var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, end))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val kb = rememberKeyboardOnClick()
     val valid = value.text.isNotBlank() && !value.text.contains('/')
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -212,7 +214,8 @@ fun NameDialog(
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value.text.trim()) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+                modifier = kb.modifier.fillMaxWidth().focusRequester(focus),
             )
         },
         confirmButton = {
@@ -339,6 +342,8 @@ fun CompressSheet(
     var protect by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     val total = items.sumOf { it.size }
+    val nameKb = rememberKeyboardOnClick()
+    val passwordKb = rememberKeyboardOnClick()
     val passwordOk = !protect || !format.canEncrypt || password.length >= 4
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = k.surface, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
         Column(
@@ -355,7 +360,8 @@ fun CompressSheet(
                 suffix = { Text(".${format.extension}", style = KType.mono, color = k.ink3) },
                 textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent),
-                modifier = Modifier.fillMaxWidth(),
+                readOnly = nameKb.readOnly, interactionSource = nameKb.interactionSource,
+                modifier = nameKb.modifier.fillMaxWidth(),
             )
             Choice(tr("Format"), ArchiveFormat.entries.filter { it.canCreate }, format, { it.label }) { format = it }
             Choice(tr("Compression"), Compression.entries, level, { it.label }) { level = it }
@@ -378,7 +384,8 @@ fun CompressSheet(
                     keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
                     textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent),
-                    modifier = Modifier.fillMaxWidth(),
+                    readOnly = passwordKb.readOnly, interactionSource = passwordKb.interactionSource,
+                    modifier = passwordKb.modifier.fillMaxWidth(),
                 )
             }
             be.elbejjati.filezz.app.ui.components.PrimaryButton(
@@ -419,6 +426,7 @@ private fun <T> Choice(label: String, options: List<T>, selected: T, text: (T) -
 @Composable
 fun PasswordDialog(archiveName: String, wrong: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     val k = K.c
+    val kb = rememberKeyboardOnClick()
     var value by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -445,7 +453,8 @@ fun PasswordDialog(archiveName: String, wrong: Boolean, onDismiss: () -> Unit, o
                     keyboardActions = KeyboardActions(onDone = { if (value.isNotEmpty()) onConfirm(value) }),
                     textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+                    modifier = kb.modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
         },

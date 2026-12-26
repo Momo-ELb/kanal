@@ -1,0 +1,3 @@
+• TV: the refresh icon no longer slides down when you scroll through files with the remote.
+• TV: the keyboard no longer pops up when you move over a field, only when you press OK.
+• Adding a device by its address: number keypad and a separate field for the port.

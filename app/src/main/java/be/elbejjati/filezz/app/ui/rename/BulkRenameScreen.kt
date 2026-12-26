@@ -59,6 +59,7 @@ import be.elbejjati.filezz.app.ui.components.KCard
 import be.elbejjati.filezz.app.ui.components.KDivider
 import be.elbejjati.filezz.app.ui.components.KSwitch
 import be.elbejjati.filezz.app.ui.components.PrimaryButton
+import be.elbejjati.filezz.app.ui.components.rememberKeyboardOnClick
 import be.elbejjati.filezz.app.ui.theme.K
 import be.elbejjati.filezz.app.ui.theme.KIcons
 import be.elbejjati.filezz.app.ui.theme.KType
@@ -227,38 +228,44 @@ private fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect:
 @Composable
 private fun Field(label: String, value: TextFieldValue, onChange: (TextFieldValue) -> Unit) {
     val k = K.c
+    val kb = rememberKeyboardOnClick()
     OutlinedTextField(
         value = value, onValueChange = onChange, singleLine = true,
         label = { Text(label, style = KType.small) },
         keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
         textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent, focusedLabelColor = k.accentInk),
-        modifier = Modifier.fillMaxWidth(),
+        readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+        modifier = kb.modifier.fillMaxWidth(),
     )
 }
 
 @Composable
 private fun TextField2(label: String, value: String, onChange: (String) -> Unit) {
     val k = K.c
+    val kb = rememberKeyboardOnClick()
     OutlinedTextField(
         value = value, onValueChange = onChange, singleLine = true,
         label = { Text(label, style = KType.small) },
         keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
         textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent, focusedLabelColor = k.accentInk),
-        modifier = Modifier.fillMaxWidth(),
+        readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+        modifier = kb.modifier.fillMaxWidth(),
     )
 }
 
 @Composable
 private fun SmallField(label: String, value: String, onChange: (String) -> Unit) {
     val k = K.c
+    val kb = rememberKeyboardOnClick()
     OutlinedTextField(
         value = value, onValueChange = onChange, singleLine = true,
         label = { Text(label, style = KType.small) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         textStyle = KType.mono.copy(color = k.ink), shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent, focusedLabelColor = k.accentInk),
-        modifier = Modifier.fillMaxWidth(),
+        readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+        modifier = kb.modifier.fillMaxWidth(),
     )
 }

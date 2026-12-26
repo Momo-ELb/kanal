@@ -1,0 +1,3 @@
+• TV: o ícone de atualização não desce mais quando você rola os arquivos com o controle remoto.
+• TV: o teclado não abre mais sozinho ao passar por um campo, só ao apertar OK.
+• Adicionar um dispositivo pelo endereço: teclado numérico e um campo separado para a porta.

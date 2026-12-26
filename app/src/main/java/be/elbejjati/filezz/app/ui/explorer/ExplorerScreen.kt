@@ -17,6 +17,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -80,9 +81,11 @@ import be.elbejjati.filezz.app.data.SortBy
 import be.elbejjati.filezz.app.ui.components.FileThumb
 import be.elbejjati.filezz.app.ui.components.KIconButton
 import be.elbejjati.filezz.app.ui.components.SelectCircle
+import be.elbejjati.filezz.app.ui.components.rememberKeyboardOnClick
 import be.elbejjati.filezz.app.ui.theme.K
 import be.elbejjati.filezz.app.ui.theme.KIcons
 import be.elbejjati.filezz.app.ui.theme.KType
+import be.elbejjati.filezz.app.util.Device
 import be.elbejjati.filezz.app.util.Fmt
 import be.elbejjati.filezz.app.util.Intents
 import java.io.File
@@ -168,8 +171,7 @@ fun ExplorerScreen(
             }
             Toolbar(ui, onSort = vm::setSort, onGrid = vm::setGrid)
 
-            PullToRefreshBox(
-                isRefreshing = false,
+            RefreshBox(
                 onRefresh = { vm.refreshVolumes(); vm.load() },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
@@ -394,6 +396,19 @@ fun ExplorerScreen(
     }
 }
 
+/**
+ * Tirer vers le bas pour actualiser, au doigt seulement. Sur TV, Compose garde l'élément qui a le focus à 30 % de la
+ * hauteur : en haut de la liste, chaque appui sur la télécommande « tirait » la liste et faisait descendre l'icône.
+ * À la télécommande, on actualise par le menu « Plus d'options ».
+ */
+@Composable
+private fun RefreshBox(onRefresh: () -> Unit, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    val context = LocalContext.current
+    val tv = remember(context) { Device.isTv(context) }
+    if (tv) Box(modifier, content = content)
+    else PullToRefreshBox(isRefreshing = false, onRefresh = onRefresh, modifier = modifier, content = content)
+}
+
 @Composable
 private fun MainHeader(
     ui: ExplorerUi,
@@ -498,6 +513,7 @@ private fun SelectionHeader(ui: ExplorerUi, onClose: () -> Unit, onSelectAll: ()
 private fun SearchHeader(query: String, where: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
     val k = K.c
     val focus = remember { FocusRequester() }
+    val kb = rememberKeyboardOnClick()
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Row(
         Modifier.fillMaxWidth().height(56.dp).padding(start = 4.dp, end = 12.dp, top = 12.dp),
@@ -525,7 +541,8 @@ private fun SearchHeader(query: String, where: String, onQuery: (String) -> Unit
                     cursorBrush = SolidColor(k.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+                    modifier = kb.modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
             if (query.isNotEmpty()) {

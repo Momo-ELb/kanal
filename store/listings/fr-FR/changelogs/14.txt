@@ -1,0 +1,3 @@
+• TV : l'icône d'actualisation ne descend plus quand tu fais défiler les fichiers à la télécommande.
+• TV : le clavier ne s'ouvre plus tout seul en passant sur un champ, seulement avec la touche OK.
+• Ajouter un appareil par son adresse : clavier numérique et champ séparé pour le port.

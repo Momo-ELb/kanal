@@ -127,6 +127,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=be.elbejjati.filezz.app.TvE2ETest --stacktrace || echo "TESTS_FAILED=1" >> $GITHUB_ENV
+            adb pull /sdcard/Pictures/filezz-e2e captures || true
             adb logcat -d -s AndroidRuntime:E TestRunner:* System.err:W FilezzServer:* > logcat.txt || true
 
       - name: Attach report to a pre-release
@@ -134,7 +135,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          zip -qr tests-e2e-tv.zip app/build/reports/androidTests/connected app/build/outputs/androidTest-results/connected logcat.txt || true
+          zip -qr tests-e2e-tv.zip app/build/reports/androidTests/connected app/build/outputs/androidTest-results/connected logcat.txt captures || true
           TAG="e2e-tv-build${{ github.run_number }}"
           gh release create "$TAG" tests-e2e-tv.zip --prerelease --target "$GITHUB_SHA" \
             --title "Tests E2E Android TV (build ${{ github.run_number }})" \

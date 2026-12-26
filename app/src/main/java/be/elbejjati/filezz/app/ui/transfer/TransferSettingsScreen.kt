@@ -54,6 +54,7 @@ import be.elbejjati.filezz.app.ui.components.KDivider
 import be.elbejjati.filezz.app.ui.components.KIconButton
 import be.elbejjati.filezz.app.ui.components.KindTile
 import be.elbejjati.filezz.app.ui.components.SettingRow
+import be.elbejjati.filezz.app.ui.components.rememberKeyboardOnClick
 import be.elbejjati.filezz.app.ui.theme.K
 import be.elbejjati.filezz.app.ui.theme.KIcons
 import be.elbejjati.filezz.app.ui.theme.KType
@@ -242,6 +243,7 @@ private fun Field(
     hidden: Boolean = false,
 ) {
     val k = K.c
+    val kb = rememberKeyboardOnClick()
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -261,6 +263,7 @@ private fun Field(
             unfocusedContainerColor = k.surface2,
             focusedContainerColor = k.surface,
         ),
-        modifier = modifier.fillMaxWidth(),
+        readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+        modifier = modifier.then(kb.modifier).fillMaxWidth(),
     )
 }
