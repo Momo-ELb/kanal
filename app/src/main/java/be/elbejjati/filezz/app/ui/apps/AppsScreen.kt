@@ -73,6 +73,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import be.elbejjati.filezz.app.data.InstalledApp
 import be.elbejjati.filezz.app.ui.components.KDivider
 import be.elbejjati.filezz.app.ui.components.KIconButton
+import be.elbejjati.filezz.app.ui.components.rememberKeyboardOnClick
 import be.elbejjati.filezz.app.ui.theme.K
 import be.elbejjati.filezz.app.ui.theme.KIcons
 import be.elbejjati.filezz.app.ui.theme.KType
@@ -119,6 +120,7 @@ fun AppsScreen(onBack: () -> Unit, vm: AppsViewModel = viewModel()) {
     Column(Modifier.fillMaxSize().background(k.surface).statusBarsPadding()) {
         if (ui.searching) {
             val focus = remember { FocusRequester() }
+            val kb = rememberKeyboardOnClick()
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
             Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 4.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 KIconButton(KIcons.Back, tr("Fermer la recherche"), { vm.setSearching(false) }, tint = k.ink)
@@ -126,7 +128,8 @@ fun AppsScreen(onBack: () -> Unit, vm: AppsViewModel = viewModel()) {
                     if (ui.query.isEmpty()) Text(tr("Rechercher une app"), style = KType.label, color = k.ink3)
                     BasicTextField(
                         ui.query, vm::setQuery, singleLine = true, textStyle = KType.label.copy(color = k.ink), cursorBrush = SolidColor(k.accent),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = tr("Nom de l’app") },
+                        readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+                        modifier = kb.modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = tr("Nom de l’app") },
                     )
                 }
             }

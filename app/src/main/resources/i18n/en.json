@@ -394,7 +394,7 @@
 "Envoyé à %1$s": "Sent to %1$s",
 "Erreur": "Error",
 "Espace utilisé": "Used space",
-"Ex. 192.168.1.50 ou 192.168.1.50:8080": "E.g. 192.168.1.50 or 192.168.1.50:8080",
+"Ex. 192.168.1.50": "E.g. 192.168.1.50",
 "Ex. cloud.exemple.be ou l’adresse WebDAV complète de Nextcloud": "E.g. cloud.example.com or the full Nextcloud WebDAV address",
 "Existe déjà dans le dossier": "Already exists in the folder",
 "Extraction": "Extraction",

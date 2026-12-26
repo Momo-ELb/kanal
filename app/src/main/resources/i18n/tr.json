@@ -394,7 +394,7 @@
 "Envoyé à %1$s": "%1$s cihazına gönderildi",
 "Erreur": "Hata",
 "Espace utilisé": "Kullanılan alan",
-"Ex. 192.168.1.50 ou 192.168.1.50:8080": "Ör. 192.168.1.50 veya 192.168.1.50:8080",
+"Ex. 192.168.1.50": "Ör. 192.168.1.50",
 "Ex. cloud.exemple.be ou l’adresse WebDAV complète de Nextcloud": "Ör. cloud.ornek.com veya Nextcloud’un tam WebDAV adresi",
 "Existe déjà dans le dossier": "Klasörde zaten var",
 "Extraction": "Çıkarma",

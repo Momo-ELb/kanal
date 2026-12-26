@@ -93,6 +93,7 @@ import be.elbejjati.filezz.app.ui.components.KIconButton
 import be.elbejjati.filezz.app.ui.components.KindTile
 import be.elbejjati.filezz.app.ui.components.PrimaryButton
 import be.elbejjati.filezz.app.ui.components.SettingRow
+import be.elbejjati.filezz.app.ui.components.rememberKeyboardOnClick
 import be.elbejjati.filezz.app.ui.explorer.NameDialog
 import be.elbejjati.filezz.app.ui.theme.K
 import be.elbejjati.filezz.app.ui.theme.KIcons
@@ -822,6 +823,7 @@ private fun PasswordField(
     val k = K.c
     var visible by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    val kb = rememberKeyboardOnClick()
     LaunchedEffect(autoFocus) { if (autoFocus) runCatching { focus.requestFocus() } }
     val support = error ?: hint
     OutlinedTextField(
@@ -840,6 +842,7 @@ private fun PasswordField(
         textStyle = KType.mono.copy(color = k.ink),
         shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = k.accent, unfocusedBorderColor = k.border, cursorColor = k.accent),
-        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        readOnly = kb.readOnly, interactionSource = kb.interactionSource,
+        modifier = kb.modifier.fillMaxWidth().focusRequester(focus),
     )
 }

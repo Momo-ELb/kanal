@@ -1,0 +1,3 @@
+• TV: Kumandayla dosyalar arasında gezinirken yenileme simgesi artık aşağı inmiyor.
+• TV: Klavye artık bir alanın üzerinden geçerken kendiliğinden açılmıyor, yalnızca OK tuşuna basınca açılıyor.
+• Adresiyle cihaz ekleme: sayısal klavye ve port için ayrı bir alan.

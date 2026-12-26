@@ -394,7 +394,7 @@
 "Envoyé à %1$s": "تم الإرسال إلى %1$s",
 "Erreur": "خطأ",
 "Espace utilisé": "المساحة المستخدمة",
-"Ex. 192.168.1.50 ou 192.168.1.50:8080": "مثل 192.168.1.50 أو 192.168.1.50:8080",
+"Ex. 192.168.1.50": "مثل 192.168.1.50",
 "Ex. cloud.exemple.be ou l’adresse WebDAV complète de Nextcloud": "مثل cloud.example.com أو عنوان WebDAV الكامل لـ Nextcloud",
 "Existe déjà dans le dossier": "موجود بالفعل في المجلد",
 "Extraction": "الاستخراج",

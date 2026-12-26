@@ -1,0 +1,3 @@
+• Tv: het vernieuwingspictogram zakt niet meer naar beneden als je met de afstandsbediening door je bestanden scrolt.
+• Tv: het toetsenbord opent niet meer vanzelf als je over een veld gaat, alleen als je op OK drukt.
+• Apparaat toevoegen via het adres: numeriek toetsenbord en een apart veld voor de poort.

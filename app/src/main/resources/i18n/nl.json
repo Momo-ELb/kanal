@@ -394,7 +394,7 @@
 "Envoyé à %1$s": "Verzonden naar %1$s",
 "Erreur": "Fout",
 "Espace utilisé": "Gebruikte ruimte",
-"Ex. 192.168.1.50 ou 192.168.1.50:8080": "Bijv. 192.168.1.50 of 192.168.1.50:8080",
+"Ex. 192.168.1.50": "Bijv. 192.168.1.50",
 "Ex. cloud.exemple.be ou l’adresse WebDAV complète de Nextcloud": "Bijv. cloud.voorbeeld.be of het volledige WebDAV-adres van Nextcloud",
 "Existe déjà dans le dossier": "Bestaat al in de map",
 "Extraction": "Uitpakken",
