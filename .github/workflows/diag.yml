@@ -1,0 +1,48 @@
+name: Diagnostic appairage (temporaire)
+on:
+  push:
+    branches: [diag-appairage]
+permissions:
+  contents: write
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: tel-36, api: 36, target: google_apis, arch: x86_64, profile: pixel_6 }
+          - { nom: tel-34, api: 34, target: google_apis, arch: x86_64, profile: pixel_6 }
+          - { nom: tv-30, api: 30, target: android-tv, arch: x86, profile: tv_1080p }
+          - { nom: tv-28, api: 28, target: android-tv, arch: x86, profile: tv_1080p }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/share/swift || true
+      - name: APK publié
+        run: curl -fsSL -o Filezz.apk https://github.com/Momo-ELb/kanal/releases/download/v1.0.3-build107/Filezz.apk
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
+          disk-size: 4096M
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r Filezz.apk
+            python3 diag/diag.py out/${{ matrix.nom }} 2>&1 | tee diag-${{ matrix.nom }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diag-${{ matrix.nom }}
+          path: |
+            out/
+            diag-*.txt
