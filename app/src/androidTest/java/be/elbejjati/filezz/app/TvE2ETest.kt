@@ -268,6 +268,27 @@ class TvE2ETest {
         LinkHub.registry.remove("tel-e2e")
     }
 
+    /** Le téléphone touche « Appairer » : la TV affiche le code sans passer par Transfert, même avec le port FTP pris. */
+    @Test fun demandeDuTelephoneAfficheLeCodeSurLaTv() {
+        LinkHub.asks.reset()
+        java.net.ServerSocket(Prefs(ctx).ftpPort).use {
+            compose.runOnUiThread { be.elbejjati.filezz.app.server.TransferService.start(compose.activity) }
+            compose.waitUntil(60_000) { ServerState.ui.value.httpPort != null }
+            val phone = be.elbejjati.filezz.app.server.LinkIdentity("tel-e2e", "Téléphone de test", "phone")
+            val peer = LinkApi.info("127.0.0.1", ServerState.ui.value.httpPort!!)
+            assertTrue("code affiché", LinkApi.ask(peer, phone))
+            compose.waitForText("« Téléphone de test » veut s’appairer")
+            val code = LinkHub.pairing.session.value!!.code
+            compose.onNode(hasContentDescription("Code d’appairage ${code.toList().joinToString(" ")}")).assertExists()
+            capture("appairage-demande")
+            LinkApi.pair(peer, code, phone)
+            compose.waitUntil(10_000) { LinkHub.asks.current.value == null }
+            LinkHub.registry.remove("tel-e2e")
+            // Le SFTP finit de démarrer derrière : l'arrêt de fin de test attend le serveur complet.
+            compose.waitUntil(120_000) { !ServerState.ui.value.starting }
+        }
+    }
+
     @Test fun quickShareSurTvAccepteALaTelecommande() {
         Prefs(ctx).quickShare = true
         compose.onNode(hasText("Transfert") and hasClickAction()).performClick()

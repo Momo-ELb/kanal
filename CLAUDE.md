@@ -94,9 +94,13 @@ arrive avec ses tests (intégration + parcours E2E).
   - `Lot33Test` (phase 3, lot 3) — `LinkPairingTest` : code à 6 chiffres, refus hors appairage, jeton gardé en
     empreinte SHA-256 seulement, code à usage unique, 5 essais puis nouveau code, expiration à 5 min, ré-appairage
     qui remplace le jeton, retrait. `FilezzLinkHttpTest` : /link/info, appairage par HTTP (code faux puis bon),
+    demande d'affichage du code (jamais dans la réponse), page web désactivée (seule la liaison répond),
     jeton obligatoire (fichiers, télécommande, fin d'envoi), touches inconnues refusées, garde-fous des opérations
     à distance (racine, sortie du dossier, dossier dans lui-même, nom existant), appareil retiré = accès coupé.
+    `PairAsksTest` : code déjà à l'écran inchangé, pause après un refus, plus rien après 3 demandes sans suite.
     Dans `RemoteFsTest` : le parcours complet contre un autre Filezz appairé (`FilezzLinkFs`), dossier d'arrivée.
+  - `TransferServiceTest` (Robolectric, vrai service et vrais serveurs) : port FTP ou page web déjà pris (l'appairage marche
+    quand même), page web désactivée, cause d'un démarrage raté gardée, arrêt pendant le démarrage sans port resté pris.
   - `Lot34Test` (phase 3, lot 4) — `QsCryptoTest` : HKDF contre le vecteur 1 de la RFC 5869, sels SHA256("D2D") et
     SHA256("SecureMessage"), code à 4 chiffres (valeurs connues), nom de service mDNS et « endpoint info ».
     `QuickShareReceiverTest` : le vrai récepteur contre `QuickShareTestSender` (`src/sharedTest`, l'expéditeur d'Android
@@ -122,7 +126,7 @@ arrive avec ses tests (intégration + parcours E2E).
   - `ManifestSecurityTest` (Robolectric) : autorisations exactes, composants ouverts aux autres apps, sauvegarde Google,
     dossiers du FileProvider. Une bibliothèque qui ajoute une autorisation le fait échouer : l'accepter ici, ou la retirer.
   - `StorageTest.kt` : Filezz n'a pas de base SQL ; préférences et index JSON abîmés, tronqués ou d'une ancienne version.
-  - `UxTest.kt` : `ContrastTest` (WCAG AA, thèmes clair et sombre) et `ScreensUxTest` (10 écrans sous Robolectric, en français,
+  - `UxTest.kt` : `ContrastTest` (WCAG AA, thèmes clair et sombre) et `ScreensUxTest` (11 écrans sous Robolectric, en français,
     en arabe et en grand texte : tout bouton a un nom, 48 dp au toucher, état des interrupteurs annoncé, rien resté en français).
   - `TvFieldsTest` (Robolectric, appareil déclaré TV) : le focus seul n'ouvre pas la saisie, OK, un clic ou TalkBack l'ouvrent,
     les flèches passent d'un champ à l'autre, rien ne change sur téléphone ; chaque champ de l'app utilise `rememberKeyboardOnClick()`.
@@ -151,7 +155,8 @@ arrive avec ses tests (intégration + parcours E2E).
     page web (QR code, envoi et téléchargement par HTTP, activité à l'écran).
   - `Lot33E2ETest` : l'émulateur s'appaire avec lui-même (127.0.0.1) : code affiché par « Appairer un appareil »,
     saisie par Connexions › adresse, parcourir l'appareil, télécommande (« Accueil » reçue et appliquée), envoi depuis
-    l'explorateur (Plus › Envoyer vers…) avec la bannière « fichier reçu » et « Ouvrir », retrait ; code faux refusé.
+    l'explorateur (Plus › Envoyer vers…) avec la bannière « fichier reçu » et « Ouvrir », retrait ; code faux refusé ;
+    code affiché avec le port FTP déjà pris ; demande d'un autre appareil (code qui s'ouvre tout seul, Refuser).
   - `Lot34E2ETest` : Quick Share : annonce mDNS trouvée sur le réseau (nom de l'appareil), envoi par
     `QuickShareTestSender` → dialogue (nom, code) → Accepter → fichiers sur le disque → bannière « reçus » → Ouvrir ;
     Refuser.
@@ -164,7 +169,7 @@ arrive avec ses tests (intégration + parcours E2E).
     Google Play sur l'émulateur), retour à l'accueil.
   - `TvE2ETest` (job `e2e-tv`, émulateur Android TV 11) : lanceur leanback et bannière, navigation à gauche,
     double volet par défaut, focus au D-pad, transfert avec QR code, appairage d'un téléphone puis télécommande
-    (« Fichiers », D-pad, « Accueil »), Quick Share accepté avec la touche OK, défilement sans icône d'actualisation,
+    (« Fichiers », D-pad, « Accueil »), code ouvert à la demande du téléphone, Quick Share accepté avec la touche OK, défilement sans icône d'actualisation,
     clavier fermé au focus et ouvert par OK, numérique pour les ports et adresses (captures dans l'archive du rapport).
     Ignoré sur téléphone.
   - Rapport : artefact `tests-e2e`, pré-releases `e2e-buildN` et `e2e-tv-buildN`.
@@ -206,14 +211,15 @@ be.elbejjati.filezz.app
 ├── backup/Backups.kt        Sauvegarde côté Android : BackupWorker (WorkManager, 15 min, Wi-Fi / charge), « maintenant »,
 │                            dossiers proposés, résumé de l'accueil
 ├── server/
-│   ├── TransferService.kt   Foreground service (type specialUse) : démarre FTP et SFTP, Wi-Fi lock, wake lock
+│   ├── TransferService.kt   Foreground service (type specialUse) : chaque serveur démarre à part, page web et liaison
+│   │                        d'abord (le code d'appairage n'attend ni FTP ni SFTP), port de secours, Wi-Fi lock, wake lock
 │   ├── FilezzFtp.kt          Apache FtpServer 1.2 : un compte + anonymous en lecture seule, passive ports 50000-50040
 │   ├── FilezzSftp.kt         Apache MINA SSHD 2.14 : sous-système SFTP seul, VirtualFileSystemFactory sur le dossier partagé
 │   ├── FilezzHttp.kt         Page web (port 8080, clé dans l'adresse) : liste, envoi, téléchargement (plages), ZIP,
 │   │                        opérations à distance ; routes « /link/… » et jeton Bearer des appareils appairés ;
 │   │                        page dans `resources/filezz-web/index.html`
 │   ├── FilezzLink.kt         Filezz Link côté hôte (JVM pur) : LinkIdentity, LinkRegistry (empreintes des jetons),
-│   │                        LinkPairing (code à 6 chiffres, 5 min, 5 essais), LinkHost / LinkEvents
+│   │                        LinkPairing (code à 6 chiffres, 5 min, 5 essais), PairAsks (demandes reçues), LinkHost / LinkEvents
 │   ├── LinkHub.kt           Filezz Link côté Android : identité, événements (touches, fichiers reçus + notification),
 │   │                        annonce et recherche sur le Wi-Fi (NSD « _filezz._tcp »)
 │   └── ServerState.kt       StateFlow partagé (clients connectés, activité), détection de l'IP locale
@@ -295,7 +301,8 @@ Lot 2 — v0.4 :
 
 Lot 3 — v0.5 : connexion directe téléphone ↔ TV (Filezz Link)
 - [x] Même Wi-Fi : chaque Filezz dont le serveur tourne s'annonce (NSD) ; ajout possible par l'adresse
-- [x] Appairage par code à 6 chiffres affiché par l'hôte (Transfert › Appairer un appareil), jeton gardé ensuite
+- [x] Appairage par code à 6 chiffres affiché par l'hôte (Transfert › Appairer un appareil, ou tout seul quand l'autre
+      appareil touche « Appairer » et que Filezz est à l'écran), jeton gardé ensuite
 - [x] Envoyer vers la TV : sélection de l'explorateur (Plus › Envoyer vers…), sélecteur de fichiers, « Partager » depuis
       n'importe quelle app ; arrivée dans Download/Filezz, notification et bannière « Ouvrir »
 - [x] Parcourir la TV depuis le téléphone (et inversement) : l'appareil appairé est une connexion de type FILEZZ

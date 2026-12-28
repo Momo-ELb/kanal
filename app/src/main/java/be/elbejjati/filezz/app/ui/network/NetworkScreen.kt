@@ -95,7 +95,7 @@ fun NetworkScreen(
     }
     val pairWith = ui.pairWith
     if (pairWith != null) {
-        PairCodeForm(pairWith, ui.pairing, ui.pairError, onBack = vm::closePair, onPair = vm::pair)
+        PairCodeForm(pairWith, ui.codeShown, ui.pairing, ui.pairError, onBack = vm::closePair, onPair = vm::pair)
         return
     }
     var addressDialog by remember { mutableStateOf(false) }
@@ -296,7 +296,7 @@ private fun PeerRow(p: be.elbejjati.filezz.app.data.LinkPeer, onPair: () -> Unit
 
 /** Saisie du code à 6 chiffres affiché par l'autre appareil. */
 @Composable
-private fun PairCodeForm(peer: be.elbejjati.filezz.app.data.LinkPeer, pairing: Boolean, error: String?, onBack: () -> Unit, onPair: (String) -> Unit) {
+private fun PairCodeForm(peer: be.elbejjati.filezz.app.data.LinkPeer, codeShown: Boolean, pairing: Boolean, error: String?, onBack: () -> Unit, onPair: (String) -> Unit) {
     val k = K.c
     BackHandler(onBack = onBack)
     var code by remember(peer.id) { mutableStateOf("") }
@@ -315,7 +315,8 @@ private fun PairCodeForm(peer: be.elbejjati.filezz.app.data.LinkPeer, pairing: B
             }
             Text(tr("Tape le code affiché sur %1\$s", if (peer.kind == be.elbejjati.filezz.app.server.LinkIdentity.TV) tr("la TV") else tr("l’appareil")), style = KType.title, color = k.ink)
             Text(
-                tr("Sur %1\$s : Transfert › Appairer un appareil. Le code change toutes les 5 minutes.", peer.name),
+                if (codeShown) tr("Le code s’affiche sur %1\$s. Il change toutes les 5 minutes.", peer.name)
+                else tr("Sur %1\$s : Transfert › Appairer un appareil. Le code change toutes les 5 minutes.", peer.name),
                 style = KType.text, color = k.ink2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             OutlinedTextField(

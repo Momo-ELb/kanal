@@ -1,0 +1,4 @@
+• Associazione: il codice appare subito e si apre da solo sull'altro dispositivo quando tocchi «Associa».
+• Se il server non parte, Filezz ti dice perché; una porta occupata non blocca più il resto.
+• TV: l'icona di aggiornamento non scende più quando scorri i file con il telecomando.
+• TV: la tastiera non si apre più da sola passando su un campo, solo premendo OK.

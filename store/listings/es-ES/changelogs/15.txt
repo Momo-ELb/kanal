@@ -1,0 +1,4 @@
+• Vinculación: el código aparece al momento y se abre solo en el otro dispositivo cuando tocas «Vincular».
+• Si el servidor no arranca, Filezz te dice por qué; un puerto ocupado ya no bloquea lo demás.
+• TV: el icono de actualizar ya no baja al desplazarte por los archivos con el mando.
+• TV: el teclado ya no se abre solo al pasar por un campo, solo al pulsar OK.

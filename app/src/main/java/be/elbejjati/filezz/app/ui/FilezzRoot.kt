@@ -119,6 +119,8 @@ fun FilezzRoot(requestedTab: MutableState<String?>) {
 
     // Quick Share : demande d'envoi et progression, par-dessus tous les écrans.
     be.elbejjati.filezz.app.ui.quickshare.QuickShareDialog()
+    // Filezz Link : un autre appareil veut s'appairer, son code à taper.
+    be.elbejjati.filezz.app.ui.link.PairAskDialog()
 
     val prefs = remember { Prefs(context) }
     val tv = remember { Device.isTv(context) }

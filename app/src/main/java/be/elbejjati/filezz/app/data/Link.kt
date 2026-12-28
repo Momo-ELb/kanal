@@ -61,6 +61,15 @@ object LinkApi {
         }
     }
 
+    /** Demande à l'autre appareil d'afficher son code ; vrai s'il est à l'écran (faux aussi avec un Filezz plus ancien). */
+    fun ask(peer: LinkPeer, me: LinkIdentity): Boolean {
+        val url = base(peer.host, peer.port).newBuilder().addPathSegments("link/ask").build()
+        val body = JSONObject().put("id", me.id).put("name", me.name).put("kind", me.kind).toString().toRequestBody(JSON)
+        return http.newCall(Request.Builder().url(url).post(body).build()).execute().use { r ->
+            r.isSuccessful && JSONObject(r.body?.string() ?: "{}").optBoolean("shown")
+        }
+    }
+
     /** Envoie le code affiché sur l'autre appareil ; renvoie la connexion à enregistrer (avec son jeton). */
     fun pair(peer: LinkPeer, code: String, me: LinkIdentity): RemoteConn {
         val url = base(peer.host, peer.port).newBuilder().addPathSegments("link/pair").build()

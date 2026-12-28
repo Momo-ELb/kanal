@@ -2,6 +2,7 @@ package be.elbejjati.filezz.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -23,6 +24,7 @@ import be.elbejjati.filezz.app.ui.apps.AppsScreen
 import be.elbejjati.filezz.app.ui.backup.BackupScreen
 import be.elbejjati.filezz.app.ui.home.HomeScreen
 import be.elbejjati.filezz.app.ui.home.HomeViewModel
+import be.elbejjati.filezz.app.ui.link.PairAskDialog
 import be.elbejjati.filezz.app.ui.link.PairScreen
 import be.elbejjati.filezz.app.ui.network.NetworkScreen
 import be.elbejjati.filezz.app.ui.support.SupportScreen
@@ -97,6 +99,10 @@ class ScreensUxTest(private val screen: String, private val variant: String) {
             "sauvegarde" to { BackupScreen(addPath = null, onPathTaken = {}, onBack = {}, onChooseFolder = {}) },
             "soutenir" to { SupportScreen(onBack = {}) },
             "appairage" to { PairScreen(onBack = {}) },
+            "demande d'appairage" to {
+                remember { LinkHub.asks.ask("tel-1", "Pixel", "phone", visible = true) }
+                PairAskDialog()
+            },
         )
 
         @JvmStatic

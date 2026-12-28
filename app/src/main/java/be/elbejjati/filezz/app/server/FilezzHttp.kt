@@ -35,7 +35,7 @@ import java.util.zip.ZipOutputStream
  * - Gestion à distance : `GET /api/stat`, `POST /api/delete`, `/api/rename`, `/api/copy`, `/api/move`.
  * - Accès protégé par une clé ([key]) donnée dans l'adresse (QR code), puis gardée dans un cookie,
  *   ou par le jeton d'un appareil Filezz appairé (`Authorization: Bearer …`, voir [LinkHost]).
- * - Filezz Link ([link]) : `GET /link/info` et `POST /link/pair` sans clé ; `POST /link/key` (télécommande)
+ * - Filezz Link ([link]) : `GET /link/info`, `POST /link/ask` (« affiche ton code ») et `POST /link/pair` sans clé ; `POST /link/key` (télécommande)
  *   et `POST /link/received` (fin d'un envoi) réservés aux appareils appairés.
  * - Impossible de sortir de [root] (chemins canoniques vérifiés).
  */
@@ -47,6 +47,8 @@ class FilezzHttp(
     private val page: () -> ByteArray = { defaultPage() },
     private val listener: Listener = object : Listener {},
     private val link: LinkHost? = null,
+    /** false : page web désactivée dans les réglages ; seuls les appareils Filezz (appairage, jeton) ont une réponse. */
+    private val web: Boolean = true,
 ) {
     interface Listener {
         fun onClient(address: String, userAgent: String?) {}
@@ -63,7 +65,12 @@ class FilezzHttp(
     fun start() {
         val s = ServerSocket()
         s.reuseAddress = true
-        s.bind(InetSocketAddress(port))
+        try {
+            s.bind(InetSocketAddress(port))
+        } catch (e: IOException) {
+            runCatching { s.close() }
+            throw e
+        }
         server = s
         running = true
         val p = Executors.newFixedThreadPool(8) { r -> Thread(r, "filezz-http").apply { isDaemon = true } }
@@ -202,6 +209,11 @@ class FilezzHttp(
             r.method == "GET" && r.path == "/link/info" -> {
                 sendJson(out, 200, h.identity().toJson().put("pairing", h.pairing.current() != null).put("port", localPort))
             }
+            // « Appairer » touché sur l'autre appareil : le code s'affiche ici, et seulement ici (jamais dans la réponse).
+            r.method == "POST" && r.path == "/link/ask" -> {
+                val o = readJson(r)
+                sendJson(out, 200, JSONObject().put("shown", h.events.onAsk(o.optString("id"), o.optString("name"), o.optString("kind"))))
+            }
             r.method == "POST" && r.path == "/link/pair" -> {
                 val o = readJson(r)
                 when (val res = h.pairing.pair(o.optString("code"), o.optString("id"), o.optString("name"), o.optString("kind"))) {
@@ -246,7 +258,7 @@ class FilezzHttp(
             return
         }
         if (r.path.startsWith("/link/")) throw HttpError(403, tr("Appareil non appairé"), auth = true)
-        if (!authorized(r)) {
+        if (!web || !authorized(r)) {
             if (r.path == "/" || r.path == "/index.html") {
                 sendBytes(out, 403, "text/html; charset=utf-8", deniedPage().toByteArray())
                 return

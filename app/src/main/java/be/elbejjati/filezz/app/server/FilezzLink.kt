@@ -164,8 +164,56 @@ class LinkPairing(
     }
 }
 
-/** Ce que l'hôte fait des demandes d'un appareil appairé (télécommande, envoi terminé, nouvel appairage). */
+/** Un autre Filezz du Wi-Fi veut s'appairer : qui, pour l'afficher à côté du code. */
+data class PairAsk(val id: String, val name: String, val kind: String)
+
+/**
+ * Demandes d'appairage reçues du Wi-Fi : elles font apparaître le code à l'écran, sans passer par Transfert › Appairer
+ * un appareil. N'importe qui sur le réseau peut demander : une seule demande à la fois, une pause après chaque refus,
+ * et plus rien après [MAX_IGNORED] demandes restées sans suite, jusqu'à ce que l'écran d'appairage soit ouvert à la main.
+ */
+class PairAsks(private val pairing: LinkPairing, private val clock: () -> Long = System::currentTimeMillis) {
+    private val _current = MutableStateFlow<PairAsk?>(null)
+    val current: StateFlow<PairAsk?> = _current.asStateFlow()
+    private var pausedUntil = 0L
+    private var ignored = 0
+
+    /** Vrai si le code est à l'écran (il y était déjà, ou la demande l'affiche). [visible] : Filezz est au premier plan. */
+    @Synchronized fun ask(id: String, name: String, kind: String, visible: Boolean): Boolean {
+        if (id.isBlank() || !visible) return false
+        if (pairing.current() != null) return true
+        if (ignored >= MAX_IGNORED || clock() < pausedUntil) return false
+        pairing.start()
+        _current.value = PairAsk(id.take(64), name.take(60).ifBlank { tr("Appareil") }, kind.take(16))
+        return true
+    }
+
+    /** Demande terminée : appairée, refusée ou restée sans suite. */
+    @Synchronized fun close(paired: Boolean) {
+        if (_current.value == null) return
+        _current.value = null
+        pairing.stop()
+        if (paired) return reset()
+        pausedUntil = clock() + PAUSE_MS
+        ignored++
+    }
+
+    /** L'écran d'appairage est ouvert à la main : les demandes suivantes sont de nouveau acceptées. */
+    @Synchronized fun reset() {
+        ignored = 0
+        pausedUntil = 0L
+    }
+
+    companion object {
+        const val PAUSE_MS = 10_000L
+        const val MAX_IGNORED = 3
+    }
+}
+
+/** Ce que l'hôte fait des demandes d'un autre Filezz (appairage, télécommande, envoi terminé). */
 interface LinkEvents {
+    /** Il demande que le code s'affiche ; vrai s'il est à l'écran. */
+    fun onAsk(id: String, name: String, kind: String): Boolean = false
     fun onKey(key: String, from: LinkClient) {}
     fun onReceived(count: Int, folder: String, from: LinkClient) {}
     fun onPaired(client: LinkClient) {}

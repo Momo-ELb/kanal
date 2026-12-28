@@ -388,6 +388,14 @@ private fun Running(state: be.elbejjati.filezz.app.server.ServerUi, prefs: Prefs
 
     if (state.quickShare) QuickShareCard()
 
+    // FTP et SFTP tous deux en échec : leur carte n'apparaît pas, la cause si.
+    if (state.error != null && state.ftpPort == null && state.sftpPort == null) {
+        Text(
+            state.error, style = KType.small, color = k.dangerInk,
+            modifier = Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(k.dangerSoft).padding(12.dp),
+        )
+    }
+
     if (state.ftpPort != null || state.sftpPort != null) KCard(Modifier.padding(top = 12.dp).fillMaxWidth(), radius = 24.dp, padding = 20.dp) {
         Text(tr("Connecte-toi depuis ton PC"), style = KType.section, color = k.ink)
         Text(tr("Avec FileZilla, WinSCP ou ton explorateur"), style = KType.small, color = k.ink3)
