@@ -1,0 +1,4 @@
+• Pairing: the code shows right away, and opens by itself on the other device when you tap “Pair”.
+• If the server can't start, Filezz tells you why; a port already in use no longer blocks everything else.
+• TV: the refresh icon no longer slides down when you scroll through files with the remote.
+• TV: the keyboard no longer pops up when you move over a field, only when you press OK.

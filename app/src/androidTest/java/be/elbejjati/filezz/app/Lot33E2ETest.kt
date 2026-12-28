@@ -86,6 +86,7 @@ class Lot33E2ETest {
         TestEnv.freshTestDir()
         File(inbox, "b.txt").delete()
         LinkHub.registry.all().forEach { LinkHub.registry.remove(it.id) }
+        LinkHub.asks.reset()
         prefs.remotes = emptyList()
         compose.waitForText("Catégories")
     }
@@ -205,5 +206,48 @@ class Lot33E2ETest {
         compose.waitForText("Code faux · encore 4 essais", timeout = 15_000)
         assertTrue(prefs.linkedDevices().isEmpty())
         assertTrue(LinkHub.registry.all().isEmpty())
+    }
+
+    private fun waitForCode(): String {
+        compose.waitUntil(30_000) { LinkHub.pairing.session.value != null }
+        val code = LinkHub.pairing.session.value!!.code
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasContentDescription("Code d’appairage ${code.toList().joinToString(" ")}")).fetchSemanticsNodes().isNotEmpty()
+        }
+        return code
+    }
+
+    /** Une autre app occupe le port FTP : l'écran restait bloqué sur « Démarrage du serveur… », sans code. */
+    @Test fun portFtpDejaPrisLeCodeSAfficheQuandMeme() {
+        java.net.ServerSocket(prefs.ftpPort).use {
+            compose.onNode(clickable("Transfert")).performClick()
+            compose.onNode(clickable("Appairer un appareil")).performScrollTo().performClick()
+            val code = waitForCode()
+            compose.waitUntil(60_000) { !ServerState.ui.value.starting }
+            assertTrue("${ServerState.ui.value}", ServerState.ui.value.running && ServerState.ui.value.ftpPort == null)
+            val peer = be.elbejjati.filezz.app.data.LinkApi.info("127.0.0.1", ServerState.ui.value.httpPort!!)
+            be.elbejjati.filezz.app.data.LinkApi.pair(peer, code, be.elbejjati.filezz.app.server.LinkIdentity("tv-e2e", "TV de test", "tv"))
+            compose.waitForText("« TV de test » est appairé")
+        }
+    }
+
+    /** « Appairer » touché sur l'autre appareil : le code s'ouvre ici tout seul ; refusé, il disparaît. */
+    @Test fun demandeDUnAutreAppareilAfficheLeCode() {
+        startServer()
+        val api = be.elbejjati.filezz.app.data.LinkApi
+        val tv = be.elbejjati.filezz.app.server.LinkIdentity("tv-e2e", "TV de test", "tv")
+        val peer = api.info("127.0.0.1", ServerState.ui.value.httpPort!!)
+        assertTrue("code affiché", api.ask(peer, tv))
+        compose.waitForText("« TV de test » veut s’appairer")
+        api.pair(peer, waitForCode(), tv)
+        compose.waitForNoText("« TV de test » veut s’appairer")
+        assertEquals("tv-e2e", LinkHub.registry.all().single().id)
+
+        assertTrue("nouvelle demande", api.ask(peer, tv))
+        waitForCode()
+        compose.onNode(dialogButton("Refuser")).performClick()
+        compose.waitForNoText("« TV de test » veut s’appairer")
+        assertTrue(LinkHub.pairing.session.value == null)
+        assertTrue("pas redemandé aussitôt", !api.ask(peer, tv))
     }
 }

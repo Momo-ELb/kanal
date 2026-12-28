@@ -1,0 +1,4 @@
+• Koppelen: de code verschijnt meteen en opent vanzelf op het andere apparaat als je op “Koppelen” tikt.
+• Start de server niet, dan zegt Filezz waarom; een bezette poort blokkeert de rest niet meer.
+• Tv: het vernieuwingspictogram zakt niet meer naar beneden als je met de afstandsbediening door je bestanden scrolt.
+• Tv: het toetsenbord opent niet meer vanzelf als je over een veld gaat, alleen als je op OK drukt.

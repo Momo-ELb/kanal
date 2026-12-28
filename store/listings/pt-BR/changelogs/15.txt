@@ -1,0 +1,4 @@
+• Pareamento: o código aparece na hora e abre sozinho no outro dispositivo quando você toca em “Parear”.
+• Se o servidor não iniciar, o Filezz diz por quê; uma porta ocupada não bloqueia mais o resto.
+• TV: o ícone de atualização não desce mais quando você rola os arquivos com o controle remoto.
+• TV: o teclado não abre mais sozinho ao passar por um campo, só ao apertar OK.

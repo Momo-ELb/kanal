@@ -166,3 +166,8 @@ en arabe, adresse de la page web coupée. Notes de version `changelogs/13.txt`.
 
 Envoi des images dans la Console : le champ du panneau « Bibliothèque de composants » n'accepte qu'un fichier à la fois et
 l'ajoute à l'emplacement ouvert ; retirer d'abord les anciennes. « Enregistrer comme brouillon », puis « Langue suivante ».
+
+## Mise à jour 1.0.4 (15) — 28 déc. 2026, pas encore envoyée
+
+La fiche publique est en 1.0.2 (13). La 1.0.3 (14) n'est jamais partie sur Google Play : les notes `changelogs/15.txt`
+annoncent aussi ses deux corrections TV (icône d'actualisation, clavier).

@@ -25,12 +25,14 @@ import be.elbejjati.filezz.app.FilezzApp
 import be.elbejjati.filezz.app.MainActivity
 import be.elbejjati.filezz.app.R
 import be.elbejjati.filezz.app.data.Prefs
+import be.elbejjati.filezz.app.data.ServerConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
+import java.net.BindException
 
 /** Service au premier plan qui fait tourner les serveurs FTP et SFTP tant que l'utilisateur ne les arrête pas. */
 class TransferService : Service() {
@@ -38,7 +40,8 @@ class TransferService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var ftp: FilezzFtp? = null
     private var sftp: FilezzSftp? = null
-    private var http: FilezzHttp? = null
+    @Volatile private var http: FilezzHttp? = null
+    @Volatile private var destroyed = false
     private var wifiLock: WifiManager.WifiLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -59,7 +62,11 @@ class TransferService : Service() {
         }
         goForeground(buildNotification(tr("Démarrage du serveur…")))
         val state = ServerState.ui.value
-        if (!state.running && !state.starting) startServers()
+        when {
+            !state.running && !state.starting -> startServers()
+            state.running && http == null && linkWanted() -> addLink()
+            state.running -> refreshNotification()
+        }
         return START_NOT_STICKY
     }
 
@@ -68,41 +75,38 @@ class TransferService : Service() {
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
     }
 
+    /**
+     * Chaque serveur démarre à part : un port déjà pris ou un démarrage lent n'empêche pas les autres. La page web
+     * passe en premier, car c'est elle qui sert l'appairage : le code s'affiche sans attendre le FTP ni le SFTP
+     * (leur premier démarrage peut prendre plus d'une minute sur une TV).
+     */
     private fun startServers() {
         ServerState.update { it.copy(starting = true, error = null) }
         scope.launch {
             val cfg = Prefs(this@TransferService).serverConfig()
             val errors = ArrayList<String>()
-            if (!File(cfg.root).isDirectory) errors += tr("Le dossier partagé n'existe plus : %1\$s", cfg.root)
-            if (errors.isEmpty() && cfg.ftpEnabled) {
+            val shared = File(cfg.root).isDirectory
+            if (!shared) errors += tr("Le dossier partagé n'existe plus : %1\$s", cfg.root)
+            if (shared && (cfg.httpEnabled || linkWanted())) {
+                startHttp(cfg)?.let { errors += tr("Page web (port %1\$s) : %2\$s", cfg.httpPort, describe(it)) }
+            }
+            if (shared && cfg.ftpEnabled) {
                 runCatching { FilezzFtp(cfg).also { it.start() } }
                     .onSuccess { ftp = it }
                     .onFailure { Log.e(TAG, "Démarrage FTP impossible", it); errors += tr("FTP (port %1\$s) : %2\$s", cfg.ftpPort, describe(it)) }
             }
-            if (errors.isEmpty() || ftp != null) {
-                if (cfg.sftpEnabled) {
-                    val key = File(filesDir, "sftp_host_key.pem").toPath()
-                    runCatching { FilezzSftp(cfg, key).also { it.start() } }
-                        .onSuccess { sftp = it }
-                        .onFailure { Log.e(TAG, "Démarrage SFTP impossible", it); errors += tr("SFTP (port %1\$s) : %2\$s", cfg.sftpPort, describe(it)) }
-                }
+            if (shared && cfg.sftpEnabled) {
+                val key = File(filesDir, "sftp_host_key.pem").toPath()
+                runCatching { FilezzSftp(cfg, key).also { it.start() } }
+                    .onSuccess { sftp = it }
+                    .onFailure { Log.e(TAG, "Démarrage SFTP impossible", it); errors += tr("SFTP (port %1\$s) : %2\$s", cfg.sftpPort, describe(it)) }
             }
-            if (errors.isEmpty() || ftp != null || sftp != null) {
-                if (cfg.httpEnabled) {
-                    runCatching {
-                        FilezzHttp(
-                            File(cfg.root), cfg.httpPort, Prefs.generateKey(),
-                            deviceName = deviceName(),
-                            listener = webListener,
-                            link = LinkHub.host(),
-                        ).also { it.start() }
-                    }
-                        .onSuccess { http = it }
-                        .onFailure { Log.e(TAG, "Démarrage de la page web impossible", it); errors += tr("Page web (port %1\$s) : %2\$s", cfg.httpPort, describe(it)) }
-                }
-            }
+            // Appairage ouvert pendant ce démarrage, page web désactivée : la liaison s'ajoute maintenant.
+            if (shared && http == null && !cfg.httpEnabled && linkWanted()) startHttp(cfg)
+            // Arrêté pendant le démarrage : ne rien laisser tourner sans service (les ports resteraient pris).
+            if (destroyed) { stopServers(); return@launch }
             var quickShare = false
-            if (cfg.quickShare && (errors.isEmpty() || ftp != null || sftp != null || http != null)) {
+            if (shared && cfg.quickShare) {
                 runCatching { be.elbejjati.filezz.app.quickshare.QuickShareHub.start(this@TransferService) }
                     .onSuccess { quickShare = true }
                     .onFailure { Log.e(TAG, "Démarrage de Quick Share impossible", it); errors += tr("Quick Share : %1\$s", describe(it)) }
@@ -115,8 +119,6 @@ class TransferService : Service() {
                     ip = Net.localIp(),
                     ftpPort = if (ftp != null) cfg.ftpPort else null,
                     sftpPort = if (sftp != null) cfg.sftpPort else null,
-                    httpPort = http?.localPort,
-                    httpKey = http?.key,
                     quickShare = quickShare,
                     startedAt = System.currentTimeMillis(),
                     error = errors.joinToString("\n").ifEmpty { null },
@@ -124,8 +126,6 @@ class TransferService : Service() {
                 )
             }
             if (ok) {
-                // Les autres Filezz du Wi-Fi voient cet appareil (appairage, envoi, télécommande).
-                http?.let { LinkHub.advertise(it.localPort) }
                 acquireLocks()
                 watchNetwork()
                 refreshNotification()
@@ -133,6 +133,49 @@ class TransferService : Service() {
                 stopForegroundCompat()
                 stopSelf()
             }
+        }
+    }
+
+    /** Un appareil appairé, ou un appairage en cours : la liaison doit répondre même si la page web est désactivée. */
+    private fun linkWanted() = LinkHub.pairing.session.value != null || LinkHub.registry.all().isNotEmpty()
+
+    /**
+     * Page web et liaison entre appareils Filezz. Port déjà pris par une autre app : l'un des suivants (l'annonce sur
+     * le Wi-Fi, le QR code et l'adresse affichée donnent le bon). Renvoie la cause en cas d'échec.
+     */
+    @Synchronized private fun startHttp(cfg: ServerConfig): Throwable? {
+        if (http != null) return null
+        var cause: Throwable? = null
+        for (port in (cfg.httpPort..(cfg.httpPort + SPARE_PORTS).coerceAtMost(65535)) + 0) {
+            val server = FilezzHttp(
+                File(cfg.root), port, Prefs.generateKey(),
+                deviceName = deviceName(),
+                listener = webListener,
+                link = LinkHub.host(),
+                web = cfg.httpEnabled,
+            )
+            val failure = runCatching { server.start() }.exceptionOrNull()
+            if (failure == null) {
+                if (destroyed) { server.stop(); return null }
+                http = server
+                ServerState.update { it.copy(ip = Net.localIp(), httpPort = server.localPort, httpKey = if (cfg.httpEnabled) server.key else null) }
+                // Les autres Filezz du Wi-Fi voient cet appareil (appairage, envoi, télécommande).
+                LinkHub.advertise(server.localPort)
+                return null
+            }
+            Log.w(TAG, "Page web impossible sur le port $port", failure)
+            cause = cause ?: failure
+            if (failure !is BindException) break
+        }
+        return cause
+    }
+
+    /** « Appairer un appareil » alors que le serveur tourne déjà sans page web : la liaison s'ajoute. */
+    private fun addLink() {
+        scope.launch {
+            val cfg = Prefs(this@TransferService).serverConfig()
+            startHttp(cfg)?.let { e -> ServerState.update { it.copy(error = tr("Page web (port %1\$s) : %2\$s", cfg.httpPort, describe(e))) } }
+            refreshNotification()
         }
     }
 
@@ -257,10 +300,14 @@ class TransferService : Service() {
         }
     }
 
-    private fun stopEverything() {
+    private fun stopServers() {
         ftp?.stop(); ftp = null
         sftp?.stop(); sftp = null
         http?.stop(); http = null
+    }
+
+    private fun stopEverything() {
+        stopServers()
         LinkHub.stopAdvertising()
         LinkHub.pairing.stop()
         be.elbejjati.filezz.app.quickshare.QuickShareHub.stop()
@@ -279,6 +326,7 @@ class TransferService : Service() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         stopEverything()
         scope.cancel()
         super.onDestroy()
@@ -291,6 +339,8 @@ class TransferService : Service() {
         const val EXTRA_QS_ID = "quickshare_id"
         private const val TAG = "FilezzServer"
         private const val NOTIFICATION_ID = 42
+        /** Ports essayés après celui des réglages, s'il est déjà pris ; ensuite, n'importe quel port libre. */
+        private const val SPARE_PORTS = 10
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, TransferService::class.java))

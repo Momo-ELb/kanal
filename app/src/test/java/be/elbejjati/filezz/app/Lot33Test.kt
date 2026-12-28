@@ -13,6 +13,7 @@ import be.elbejjati.filezz.app.server.LinkHost
 import be.elbejjati.filezz.app.server.LinkIdentity
 import be.elbejjati.filezz.app.server.LinkPairing
 import be.elbejjati.filezz.app.server.LinkRegistry
+import be.elbejjati.filezz.app.server.PairAsks
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,6 +100,62 @@ class LinkPairingTest {
     }
 }
 
+/** Demandes d'appairage venues du Wi-Fi : elles affichent le code, sans pouvoir harceler l'écran ni rouvrir les essais. */
+class PairAsksTest {
+
+    @get:Rule val tmp = TemporaryFolder()
+    private var now = 1_000_000L
+    private lateinit var pairing: LinkPairing
+    private lateinit var asks: PairAsks
+
+    @Before fun setUp() {
+        pairing = LinkPairing(LinkRegistry(File(tmp.root, "c.json")), clock = { now })
+        asks = PairAsks(pairing) { now }
+    }
+
+    private fun ask(visible: Boolean = true) = asks.ask("tel-1", "Pixel de Momo", "phone", visible)
+
+    @Test fun `demande - le code s'affiche avec le nom de l'appareil`() {
+        assertTrue(ask())
+        assertEquals("Pixel de Momo", asks.current.value?.name)
+        assertTrue(pairing.pair(pairing.session.value!!.code, "tel-1", "Pixel", "phone") is LinkPairing.Result.Ok)
+        asks.close(paired = true)
+        assertNull(asks.current.value)
+        assertTrue("un appareil appairé n'impose pas de pause au suivant", ask())
+    }
+
+    @Test fun `Filezz en arriere-plan ou appareil sans identifiant - rien ne s'ouvre`() {
+        assertFalse(ask(visible = false))
+        assertFalse(asks.ask(" ", "Inconnu", "phone", visible = true))
+        assertNull(asks.current.value)
+        assertNull(pairing.session.value)
+    }
+
+    @Test fun `code deja a l'ecran - il ne change pas et les essais restent comptes`() {
+        val open = pairing.start()
+        val wrong = if (open.code == "000000") "111111" else "000000"
+        pairing.pair(wrong, "x", "x", "phone")
+        val before = pairing.session.value
+        assertTrue(ask())
+        assertEquals(before, pairing.session.value)
+        assertNull("pas de deuxième fenêtre", asks.current.value)
+    }
+
+    @Test fun `refus - pause, puis plus rien apres trois demandes sans suite, sauf ecran ouvert a la main`() {
+        repeat(PairAsks.MAX_IGNORED) {
+            assertTrue("demande ${it + 1}", ask())
+            asks.close(paired = false)
+            assertNull(pairing.session.value)
+            assertFalse("pendant la pause", ask())
+            now += PairAsks.PAUSE_MS
+        }
+        now += 3_600_000
+        assertFalse(ask())
+        asks.reset()
+        assertTrue(ask())
+    }
+}
+
 /** Routes « /link/… » de la page web : présentation, appairage par HTTP, jeton, télécommande, fin d'envoi. */
 class FilezzLinkHttpTest {
 
@@ -110,6 +167,7 @@ class FilezzLinkHttpTest {
     private val keys = ArrayList<String>()
     private val received = ArrayList<String>()
     private val paired = ArrayList<String>()
+    private val asked = ArrayList<String>()
     private val me = LinkIdentity("tel-1", "Pixel de Momo", LinkIdentity.PHONE)
 
     @Before fun setUp() {
@@ -122,6 +180,7 @@ class FilezzLinkHttpTest {
             override fun onKey(key: String, from: LinkClient) { keys += "$key:${from.name}" }
             override fun onReceived(count: Int, folder: String, from: LinkClient) { received += "$count:$folder:${from.name}" }
             override fun onPaired(client: LinkClient) { paired += client.name }
+            override fun onAsk(id: String, name: String, kind: String): Boolean { asked += "$id:$name:$kind"; pairing.start(); return true }
         }
         http = FilezzHttp(root, 0, key = "WEBKEY", link = LinkHost({ LinkIdentity("tv-1", "TV du salon", LinkIdentity.TV) }, reg, pairing, events))
         http.start()
@@ -164,6 +223,36 @@ class FilezzLinkHttpTest {
         assertEquals("TV du salon", conn.label)
         assertEquals(reg.all().single(), reg.find(conn.password))
         assertEquals("tel-1", reg.all().single().id)
+    }
+
+    @Test fun `demander le code - il s'affiche sur l'hote et n'est jamais dans la reponse`() {
+        assertTrue(LinkApi.ask(peer, me))
+        assertEquals(listOf("tel-1:Pixel de Momo:phone"), asked)
+        val c = URL("http://127.0.0.1:${http.localPort}/link/ask").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.outputStream.use { it.write("""{"id":"x","name":"x","kind":"phone"}""".toByteArray()) }
+        val answer = c.inputStream.reader().readText()
+        assertEquals("""{"shown":true}""", answer)
+        assertFalse(answer.contains(pairing.session.value!!.code))
+        // Un Filezz plus ancien ne connaît pas la demande : 403, et l'appairage à la main reste possible.
+        val old = FilezzHttp(root, 0, key = "WEBKEY")
+        old.start()
+        try { assertFalse(LinkApi.ask(peer.copy(port = old.localPort), me)) } finally { old.stop() }
+    }
+
+    @Test fun `page web desactivee - l'appairage marche, la page et sa cle non`() {
+        val only = FilezzHttp(root, 0, key = "WEBKEY", web = false, link = LinkHost({ LinkIdentity("tv-1", "TV", LinkIdentity.TV) }, reg, pairing))
+        only.start()
+        try {
+            val conn = LinkApi.pair(peer.copy(port = only.localPort), pairing.start().code, me)
+            assertEquals(listOf("Movies"), FilezzLinkFs(conn).list("").map { it.name })
+            for (path in listOf("/?k=WEBKEY", "/api/list?path=&k=WEBKEY")) {
+                assertEquals(path, 403, (URL("http://127.0.0.1:${only.localPort}$path").openConnection() as HttpURLConnection).responseCode)
+            }
+        } finally {
+            only.stop()
+        }
     }
 
     @Test fun `jeton - fichiers oui, sans jeton non, telecommande et fin d'envoi`() {

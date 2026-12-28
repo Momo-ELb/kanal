@@ -36,7 +36,10 @@ data class ServerUi(
     val ip: String? = null,
     val ftpPort: Int? = null,
     val sftpPort: Int? = null,
-    /** Page web : port et clé d'accès (dans l'adresse et le QR code). */
+    /**
+     * Page web : port et clé d'accès (dans l'adresse et le QR code). Le port est connu dès qu'elle répond, même si les
+     * autres serveurs démarrent encore ([starting]). Port sans clé : page désactivée, seule la liaison entre Filezz répond.
+     */
     val httpPort: Int? = null,
     val httpKey: String? = null,
     /** Réception Quick Share active (Filezz visible dans le partage des téléphones Android). */
@@ -66,7 +69,8 @@ object ServerState {
 
     fun event(e: TransferEvent) = _ui.update { s -> s.copy(events = (listOf(e) + s.events).take(30)) }
 
-    fun reset() = _ui.update { ServerUi(ip = it.ip) }
+    /** Serveur arrêté. Après un démarrage raté, la cause reste affichée jusqu'au prochain essai. */
+    fun reset() = _ui.update { ServerUi(ip = it.ip, error = if (it.running || it.starting) null else it.error) }
 }
 
 object Net {

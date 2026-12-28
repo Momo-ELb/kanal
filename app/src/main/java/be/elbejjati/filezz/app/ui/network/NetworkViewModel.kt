@@ -111,6 +111,8 @@ data class NetworkUi(
     /** Appareil Filezz en cours d'appairage (écran du code). */
     val pairWith: LinkPeer? = null,
     val pairing: Boolean = false,
+    /** L'autre appareil affiche son code (il l'a confirmé). */
+    val codeShown: Boolean = false,
     val pairError: String? = null,
     /** « Ajouter un appareil Filezz par son adresse » : en cours de recherche / erreur. */
     val lookingUp: Boolean = false,
@@ -148,16 +150,23 @@ class NetworkViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(lookingUp = true, lookupError = null) }
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { LinkApi.info(host, port) } }
-            r.onSuccess { peer -> _ui.update { it.copy(lookingUp = false, pairWith = peer, pairError = null) } }
+            r.onSuccess { peer -> _ui.update { it.copy(lookingUp = false) }; startPair(peer) }
                 .onFailure { e -> _ui.update { it.copy(lookingUp = false, lookupError = Remotes.describe(e)) } }
         }
     }
 
     fun clearLookup() = _ui.update { it.copy(lookupError = null, lookingUp = false) }
 
-    fun startPair(peer: LinkPeer) = _ui.update { it.copy(pairWith = peer, pairError = null, pairing = false) }
+    /** Écran du code, et demande à l'autre appareil d'afficher le sien. */
+    fun startPair(peer: LinkPeer) {
+        _ui.update { it.copy(pairWith = peer, pairError = null, pairing = false, codeShown = false) }
+        viewModelScope.launch {
+            val shown = withContext(Dispatchers.IO) { runCatching { LinkApi.ask(peer, LinkHub.identity()) }.getOrDefault(false) }
+            _ui.update { if (it.pairWith?.id == peer.id) it.copy(codeShown = shown) else it }
+        }
+    }
 
-    fun closePair() = _ui.update { it.copy(pairWith = null, pairError = null, pairing = false) }
+    fun closePair() = _ui.update { it.copy(pairWith = null, pairError = null, pairing = false, codeShown = false) }
 
     fun pair(code: String) {
         val peer = _ui.value.pairWith ?: return

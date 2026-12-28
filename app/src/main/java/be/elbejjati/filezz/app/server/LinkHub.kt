@@ -20,6 +20,7 @@ import be.elbejjati.filezz.app.R
 import be.elbejjati.filezz.app.data.LinkPeer
 import be.elbejjati.filezz.app.data.Prefs
 import be.elbejjati.filezz.app.util.Device
+import be.elbejjati.filezz.app.util.Intents
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,12 @@ object LinkHub {
         private set
     lateinit var pairing: LinkPairing
         private set
+    /** Demandes d'appairage venues du Wi-Fi, affichées par-dessus l'écran en cours (PairAskDialog). */
+    lateinit var asks: PairAsks
+        private set
+
+    /** Filezz est au premier plan (MainActivity) : un code peut être montré. */
+    @Volatile var visible = false
 
     /** Fichiers reçus (appareil appairé ou Quick Share) : bannière « 3 fichiers reçus · Ouvrir ». [dir] : dossier sur le disque. */
     data class Received(val count: Int, val folder: String, val from: String, val at: Long, val dir: String)
@@ -61,6 +68,7 @@ object LinkHub {
         app = context.applicationContext
         registry = LinkRegistry(File(app.filesDir, "link_clients.json"))
         pairing = LinkPairing(registry)
+        asks = PairAsks(pairing)
     }
 
     fun identity(): LinkIdentity = LinkIdentity(Prefs(app).deviceId, deviceName(app), kind(app))
@@ -79,6 +87,8 @@ object LinkHub {
     fun consumeReceived() { _received.value = null }
 
     val events = object : LinkEvents {
+        override fun onAsk(id: String, name: String, kind: String) = asks.ask(id, name, kind, visible)
+
         override fun onKey(key: String, from: LinkClient) {
             _remote.value = Remote(from.name, System.currentTimeMillis())
             keys.tryEmit(key)
@@ -89,6 +99,10 @@ object LinkHub {
         }
 
         override fun onPaired(client: LinkClient) {
+            if (asks.current.value != null) {
+                asks.close(paired = true)
+                Intents.toast(app, tr("« %1\$s » appairé", client.name))
+            }
             paired.tryEmit(client)
         }
     }

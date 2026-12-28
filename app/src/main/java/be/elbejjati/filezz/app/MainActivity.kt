@@ -54,10 +54,12 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         be.elbejjati.filezz.app.data.VaultSession.onForeground()
+        LinkHub.visible = true
     }
 
     override fun onStop() {
         super.onStop()
+        LinkHub.visible = false
         // Le coffre se referme une minute après que Filezz passe en arrière-plan (pas lors d'une rotation).
         if (!isChangingConfigurations) be.elbejjati.filezz.app.data.VaultSession.onBackground(this)
     }

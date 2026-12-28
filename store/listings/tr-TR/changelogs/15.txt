@@ -1,0 +1,4 @@
+• Eşleme: kod hemen görünüyor, “Eşle”ye dokununca diğer cihazda kendiliğinden açılıyor.
+• Sunucu başlamazsa Filezz nedenini söylüyor; kullanımda olan bir port artık gerisini engellemiyor.
+• TV: Kumandayla dosyalar arasında gezinirken yenileme simgesi artık aşağı inmiyor.
+• TV: Klavye artık bir alanın üzerinden geçerken kendiliğinden açılmıyor, yalnızca OK tuşuna basınca açılıyor.
