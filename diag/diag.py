@@ -75,12 +75,13 @@ def dpad(name):
         sh("input keyevent 20"); shot(f"{name}-{i}")
     print("  ", texts(nodes())[:30], flush=True)
 print(sh("getprop ro.build.version.sdk").strip(), sh("getprop ro.product.model").strip())
-if MODE == "avant":
-    for v in ("102", "103"):
-        adb("uninstall", PKG); print(adb("install", "-r", f"Filezz-{v}.apk", t=180).strip()); grants()
+TV = "atv" in sh("getprop ro.product.name").lower() or "tv" in sh("getprop ro.build.characteristics").lower()
+if TV:
+    for v in ("102", "103", "104"):
+        adb("uninstall", PKG); print(v, adb("install", "-r", f"Filezz-{v}.apk", t=180).strip()); grants()
         dpad(f"dpad-{v}")
-grants()
+adb("uninstall", PKG); print(adb("install", "-r", "Filezz-104.apk", t=180).strip()); grants()
 scenario("1-direct")
-scenario("2-serveur-dabord", start_first=True)
 scenario("3-port-ftp-pris", before=busy(2121))
 scenario("4-ports-ftp-sftp-web-pris", before=lambda: (busy(2222)(), busy(8080)()))
+print(sh(f"dumpsys package {PKG} | grep -m1 versionName").strip())

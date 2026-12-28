@@ -4,6 +4,7 @@ on:
     branches: [diag-appairage]
 permissions:
   contents: write
+  actions: read
 jobs:
   diag:
     runs-on: ubuntu-latest
@@ -12,6 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { nom: tel-36, api: 36, target: google_apis, arch: x86_64, profile: pixel_6 }
           - { nom: tv-30, api: 30, target: android-tv, arch: x86, profile: tv_1080p }
           - { nom: tv-28, api: 28, target: android-tv, arch: x86, profile: tv_1080p }
     steps:
@@ -26,6 +28,10 @@ jobs:
         run: |
           curl -fsSL -o Filezz-102.apk https://github.com/Momo-ELb/kanal/releases/download/v1.0.2-build104/Filezz.apk
           curl -fsSL -o Filezz-103.apk https://github.com/Momo-ELb/kanal/releases/download/v1.0.3-build107/Filezz.apk
+          gh run download 52368915384 -n filezz-apk -D pr && mv pr/Filezz.apk Filezz-104.apk
+          for f in Filezz-*.apk; do echo "$f"; $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -1)/apksigner verify --print-certs "$f" | grep SHA-256; done
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -37,11 +43,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            python3 diag/diag.py out/${{ matrix.nom }} avant 2>&1 | tee diag-${{ matrix.nom }}.txt
-      - uses: actions/upload-artifact@v4
+            python3 diag/diag.py out/${{ matrix.nom }} apres 2>&1 | tee diag-${{ matrix.nom }}.txt
+      - name: Captures en pré-release
         if: always()
-        with:
-          name: diag-${{ matrix.nom }}
-          path: |
-            out/
-            diag-*.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && cp diag-*.txt out/ || true
+          cp Filezz-104.apk out/ || true
+          zip -qr diag-${{ matrix.nom }}.zip out
+          gh release create "diag-${{ matrix.nom }}-${{ github.run_number }}" diag-${{ matrix.nom }}.zip --prerelease --target "$GITHUB_SHA" --title "Diagnostic ${{ matrix.nom }} (temporaire)" --notes "Temporaire"
