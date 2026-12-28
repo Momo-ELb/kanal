@@ -12,8 +12,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: tel-36, api: 36, target: google_apis, arch: x86_64, profile: pixel_6 }
-          - { nom: tel-34, api: 34, target: google_apis, arch: x86_64, profile: pixel_6 }
           - { nom: tv-30, api: 30, target: android-tv, arch: x86, profile: tv_1080p }
           - { nom: tv-28, api: 28, target: android-tv, arch: x86, profile: tv_1080p }
     steps:
@@ -25,7 +23,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/share/swift || true
       - name: APK publié
-        run: curl -fsSL -o Filezz.apk https://github.com/Momo-ELb/kanal/releases/download/v1.0.3-build107/Filezz.apk
+        run: |
+          curl -fsSL -o Filezz-102.apk https://github.com/Momo-ELb/kanal/releases/download/v1.0.2-build104/Filezz.apk
+          curl -fsSL -o Filezz-103.apk https://github.com/Momo-ELb/kanal/releases/download/v1.0.3-build107/Filezz.apk
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -37,8 +37,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            adb install -r Filezz.apk
-            python3 diag/diag.py out/${{ matrix.nom }} 2>&1 | tee diag-${{ matrix.nom }}.txt
+            python3 diag/diag.py out/${{ matrix.nom }} avant 2>&1 | tee diag-${{ matrix.nom }}.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

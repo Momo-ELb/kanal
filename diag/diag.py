@@ -19,6 +19,7 @@ def nodes():
             except ET.ParseError: pass
         time.sleep(1)
     return []
+EN = {"Transfert": "Transfer", "Fichiers": "Files", "Démarrer le serveur": "Start the server", "Appairer un appareil": "Pair a device"}
 def texts(ns): return [n.get("text") or n.get("content-desc") for n in ns if (n.get("text") or n.get("content-desc"))]
 def shot(name):
     with open(f"{OUT}/{name}.png", "wb") as f:
@@ -26,7 +27,7 @@ def shot(name):
 def tap(label, scroll=6):
     for i in range(scroll + 1):
         for n in nodes():
-            if label in ((n.get("text") or ""), (n.get("content-desc") or "")):
+            if {label, EN.get(label, label)} & {n.get("text") or "", n.get("content-desc") or ""}:
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
                 if y2 - y1 > 8:
                     sh(f"input tap {(x1+x2)//2} {(y1+y2)//2}"); return True
@@ -48,22 +49,38 @@ def scenario(name, before=None, start_first=False):
     for wait in (3, 12, 35):
         time.sleep(max(0, wait - (time.time() - t0)))
         ns = nodes(); tt = texts(ns)
-        code = [x for x in tt if "Code d" in x]
+        code = [x for x in tt if re.search(r"(\d ){5}\d", x)]
         print(f"  à {wait:2d} s : {'CODE ' + code[0] if code else 'PAS DE CODE'} | {tt[:14]}", flush=True)
         shot(f"{name}-{wait}s")
     log = adb("logcat", "-d", "-v", "time")
     open(f"{OUT}/{name}.log", "w").write(log)
     for l in [l for l in log.splitlines() if re.search(r"FilezzServer|FilezzLink|AndroidRuntime|ForegroundService.*filezz|FATAL", l)][:40]: print("   ", l)
-sh("settings put global device_name 'Appareil de test'")
-print(sh("getprop ro.build.version.sdk").strip(), sh("getprop ro.product.model").strip())
-sh(f"pm grant {PKG} android.permission.READ_EXTERNAL_STORAGE"); sh(f"pm grant {PKG} android.permission.WRITE_EXTERNAL_STORAGE")
-sh(f"appops set {PKG} MANAGE_EXTERNAL_STORAGE allow")
-sh(f"cmd locale set-app-locales {PKG} --locales fr-FR")
-scenario("1-direct")
-scenario("2-serveur-dabord", start_first=True)
+MODE = sys.argv[2]
+def grants():
+    sh(f"pm grant {PKG} android.permission.READ_EXTERNAL_STORAGE"); sh(f"pm grant {PKG} android.permission.WRITE_EXTERNAL_STORAGE")
+    sh(f"appops set {PKG} MANAGE_EXTERNAL_STORAGE allow")
 def busy(port):
     def f():
         subprocess.Popen(["adb", "shell", f"toybox nc -L -p {port} cat || toybox nc -l -p {port}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(2); print("  port", port, ":", sh(f"cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | grep -i ':{port:04X} ' | head -2").strip())
+        time.sleep(2)
     return f
+def dpad(name):
+    """Descendre dans un dossier à la télécommande : l'icône d'actualisation apparaît-elle ?"""
+    print(f"== {name}", flush=True)
+    sh("mkdir -p /sdcard/0-Diag; for i in $(seq 10 60); do echo x > /sdcard/0-Diag/fichier-$i.txt; done")
+    sh(f"am force-stop {PKG}"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(6)
+    tap("Fichiers"); time.sleep(3); tap("0-Diag"); time.sleep(3)
+    sh("input keyevent 20")
+    for i in range(1, 9):
+        sh("input keyevent 20"); shot(f"{name}-{i}")
+    print("  ", texts(nodes())[:30], flush=True)
+print(sh("getprop ro.build.version.sdk").strip(), sh("getprop ro.product.model").strip())
+if MODE == "avant":
+    for v in ("102", "103"):
+        adb("uninstall", PKG); print(adb("install", "-r", f"Filezz-{v}.apk", t=180).strip()); grants()
+        dpad(f"dpad-{v}")
+grants()
+scenario("1-direct")
+scenario("2-serveur-dabord", start_first=True)
 scenario("3-port-ftp-pris", before=busy(2121))
+scenario("4-ports-ftp-sftp-web-pris", before=lambda: (busy(2222)(), busy(8080)()))
